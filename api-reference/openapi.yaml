@@ -2693,7 +2693,7 @@ paths:
       tags:
       - Agents API
       summary: Start an outbound conversation with a Contact as a given Agent
-      description: "Start an outbound conversation with a known Contact, answered by the given Agent.\n\nWorks for LeadScout and Service Agents. The Contact is resolved first, then the Agent, which must exist in\nthe workspace and be available (see `GET /agents`). The template is referenced by `template.id` or\n`template.name` (the id wins when both are sent), must exist and be APPROVED, and a\n`handoffOverride` Bridge User must be valid. If `template.media.mediaId` is unknown, the request fails\nwith 400 `BRIDGE_AI_LEADSCOUT_0016` only after the conversation was created or recovered, so a retry after\nthat error may answer differently. Body rules (`consent.status=GRANTED` without `capturedAt`, `template.media`\nwithout exactly one of `mediaId` or `url`) fail with 400 `BRIDGE_CORE_0103`.\n\nThe conversation opens on one of the Agent's active WhatsApp lines, controlled by the Agent, with the template\nas its first message. A line is picked in this order:\n- A free line.\n- Otherwise, a line holding a released conversation with this Contact that can be recovered. Recovering\n  returns `recovered=true` and replaces the previous outbound context and `agentContext`. This happens even\n  with `forceSend=false`.\n- Otherwise, when no line is free or recoverable: `forceSend=false` (default) fails with 409\n  `BRIDGE_AI_LEADSCOUT_0008`; `forceSend=true` reuses a line occupied by an active conversation with this\n  Contact, preferring one this Agent controls. If the chosen conversation is held by another Agent or a\n  Bridge User, the call fails with 409 `BRIDGE_AI_AGENT_OUTBOUND_0006` and nothing is written. Release it\n  first, then retry. Lines whose conversation is blocked or was released without recovery are never used, so\n  if no line is occupied by an active conversation the call fails with 409 `BRIDGE_AI_LEADSCOUT_0008` even\n  with `forceSend=true`.\n\n`contact.providerChannelId` is a preference: the pinned line is used when it is free or recoverable;\notherwise the same order applies over all the Agent's lines. Among occupied lines, one this Agent controls\ncomes first; if none does, the pinned line is the one reused (and may fail with 0006).\n\nReusing a conversation depends on the Agent type:\n- LeadScout: if its LeadScout session is still open and not expired, the call fails with 409\n  `BRIDGE_AI_LEADSCOUT_0017` (`extra` carries `conversationId`, `sessionId` and `stage`). If an expired\n  session cannot be finalized, it fails with 409 `BRIDGE_AI_LEADSCOUT_0018`.\n- Service Agent: an open, unexpired service session is continued; an expired one is closed as abandoned and a\n  new one opens.\n\nSee [the complete outbound guide](/guides/agent-outbound) for prerequisites, the forceSend decision table, recovery, partial work and safe retry decisions."
+      description: "Start an outbound conversation with a known Contact, answered by the given Agent.\n\nWorks for LeadScout and Service Agents. The Contact is resolved first, then the Agent, which must exist in\nthe workspace and be available (see `GET /agents`). The template is referenced by `template.id` or\n`template.name` (the id wins when both are sent), must exist and be APPROVED, and a\n`handoffOverride` Bridge User must be valid. If `template.media.mediaId` is unknown, the request fails\nwith 400 `BRIDGE_AI_LEADSCOUT_0016` only after the conversation was created or recovered, so a retry after\nthat error may answer differently. Body rules (`consent.status=GRANTED` without `capturedAt`, `template.media`\nwithout exactly one of `mediaId` or `url`, `campaignName` without `campaignId`) fail with 400\n`BRIDGE_CORE_0103`; a `campaignName` over 200 characters fails with 422.\n\nThe conversation opens on one of the Agent's active WhatsApp lines, controlled by the Agent, with the template\nas its first message. A line is picked in this order:\n- A free line.\n- Otherwise, a line holding a released conversation with this Contact that can be recovered. Recovering\n  returns `recovered=true` and replaces the previous outbound context and `agentContext`. This happens even\n  with `forceSend=false`.\n- Otherwise, when no line is free or recoverable: `forceSend=false` (default) fails with 409\n  `BRIDGE_AI_LEADSCOUT_0008`; `forceSend=true` reuses a line occupied by an active conversation with this\n  Contact, preferring one this Agent controls. If the chosen conversation is held by another Agent or a\n  Bridge User, the call fails with 409 `BRIDGE_AI_AGENT_OUTBOUND_0006` and nothing is written. Release it\n  first, then retry. Lines whose conversation is blocked or was released without recovery are never used, so\n  if no line is occupied by an active conversation the call fails with 409 `BRIDGE_AI_LEADSCOUT_0008` even\n  with `forceSend=true`.\n\n`contact.providerChannelId` is a preference: the pinned line is used when it is free or recoverable;\notherwise the same order applies over all the Agent's lines. Among occupied lines, one this Agent controls\ncomes first; if none does, the pinned line is the one reused (and may fail with 0006).\n\nReusing a conversation depends on the Agent type:\n- LeadScout: if its LeadScout session is still open and not expired, the call fails with 409\n  `BRIDGE_AI_LEADSCOUT_0017` (`extra` carries `conversationId`, `sessionId` and `stage`). If an expired\n  session cannot be finalized, it fails with 409 `BRIDGE_AI_LEADSCOUT_0018`.\n- Service Agent: an open, unexpired service session is continued; an expired one is closed as abandoned and a\n  new one opens.\n\nSee [the complete outbound guide](/guides/agent-outbound) for prerequisites, the forceSend decision table, recovery, partial work and safe retry decisions."
       operationId: start_agent_outbound_bridge_api_v1_workspaces__workspaceId__agents__agentId__outbound_post
       security:
       - x-api-key: []
@@ -4346,6 +4346,16 @@ components:
           examples:
           - null
           - spring_promo_2026
+        campaignName:
+          anyOf:
+          - type: string
+            maxLength: 200
+          - type: 'null'
+          title: Campaign Name
+          description: 'Optional campaign name stored with `campaignId` for reporting. Accepted only together with `campaignId`; surrounding spaces are trimmed, a blank name is treated as absent, and at most 200 characters are allowed. When the same campaign arrives with different names, reports show the most recent one.'
+          examples:
+          - null
+          - Spring promo 2026
         forceSend:
           type: boolean
           title: Force Send
@@ -5458,6 +5468,7 @@ components:
       - IMAGE
       - VIDEO
       - GIF
+      - DOCUMENT
       title: HeaderFileType
     InternalOperationRequest:
       properties:
@@ -5862,6 +5873,16 @@ components:
           examples:
           - null
           - spring_promo_2026
+        campaignName:
+          anyOf:
+          - type: string
+            maxLength: 200
+          - type: 'null'
+          title: Campaign Name
+          description: 'Optional campaign name stored with `campaignId` for reporting. Accepted only together with `campaignId`; surrounding spaces are trimmed, a blank name is treated as absent, and at most 200 characters are allowed. When the same campaign arrives with different names, reports show the most recent one.'
+          examples:
+          - null
+          - Spring promo 2026
         forceSend:
           type: boolean
           title: Force Send
@@ -5973,8 +5994,10 @@ components:
           - $ref: '#/components/schemas/OutboundTemplateMedia'
           - type: 'null'
           title: Header Media
-          description: Optional header media (image/video) to attach to the template
-            message. Accepts either a preloaded mediaId or a public url.
+          description: >-
+            Optional header media (image, video or PDF document) to attach to
+            the template message. Accepts either a preloaded mediaId or a public
+            url.
       type: object
       title: LeadscoutOutboundTemplateRef
       description: References the Meta-approved template that will open the conversation.
@@ -6290,11 +6313,14 @@ components:
         type:
           $ref: '#/components/schemas/HeaderFileType'
           title: Media Type
-          description: Header media kind. Must match the template header type configured
-            in Meta.
+          description: >-
+            Header media kind. Must match the template header type configured in
+            Meta. A `DOCUMENT` header takes a PDF: a preloaded file whose name
+            does not end in `.pdf` is refused.
           examples:
           - IMAGE
           - VIDEO
+          - DOCUMENT
         mediaId:
           anyOf:
           - type: string
@@ -6315,6 +6341,20 @@ components:
           examples:
           - null
           - https://cdn.example.com/promo.jpg
+        fileName:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: File Name
+          description: >-
+            Name the Contact sees on the PDF of a `DOCUMENT` header. Only valid
+            for `DOCUMENT`; it cannot be blank, takes at most 240 characters and
+            must end in `.pdf`. Without it the Contact sees the preloaded file's
+            name or the last segment of the `url` path, with `.pdf` added when
+            it is missing.
+          examples:
+          - null
+          - Catalogo temporada.pdf
       type: object
       required:
       - type

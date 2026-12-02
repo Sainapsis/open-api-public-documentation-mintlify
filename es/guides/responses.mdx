@@ -2,7 +2,7 @@
 title: "Respuestas, errores y reintentos"
 sidebarTitle: "Respuestas y reintentos"
 description: "Interpreta creación, aceptación, respuestas vacías, validación y señales de reintento sin confundir los contratos REST y de Custom Connections."
-keywords: ["201", "202", "204", "422", "429", "reintento", "requestId", "trackingId", "entrega", "HTTPValidationError", "Problem"]
+keywords: ["201", "202", "204", "422", "429", "reintento", "requestId", "trackingId", "entrega", "HTTPValidationError", "Problem", "X-Correlation-Id", "ID de correlación"]
 ---
 
 <a id="read-the-result-for-this-operation"></a>
@@ -16,14 +16,60 @@ El estado HTTP y el cuerpo de respuesta describen la operación solicitada. No t
 | Crear un mensaje | `201`, con `messageId` | Conserva el ID del mensaje. La respuesta publicada no incluye una confirmación de entrega del proveedor; no lo marques como entregado basándote solo en ella. |
 | Enviar una plantilla a una conversación | `201`, con `messageId` | Conserva el ID del mensaje. Significa que Bridge guardó el mensaje para enviarlo: la respuesta publicada no incluye una confirmación de entrega del proveedor, así que no lo marques como entregado. Tras un tiempo de espera agotado, reintenta con la misma `Idempotency-Key`: una repetición responde `201` con `Idempotent-Replayed: true`. |
 | Liberar una conversación | `204`, sin cuerpo de respuesta | Trátalo como éxito y no intentes interpretar el cuerpo vacío como JSON. |
-| Solicitar una transferencia de LeadScout | `202`, con `trackingId`, `conversationId`, `status` y `assignees` | Conserva el ID de correlación. La asignación es asíncrona: los destinatarios reflejan la solicitud y no demuestran que haya terminado su resolución o asignación posterior. |
+| Solicitar una transferencia de LeadScout | `202`, con `trackingId`, `conversationId`, `status` y `assignees` | Conserva el `trackingId`. La asignación es asíncrona: los destinatarios reflejan la solicitud y no demuestran que haya terminado su resolución o asignación posterior. |
 | Enviar un lead de Custom Connections | `202`, con `requestId` | Conserva el ID de solicitud. Muestra que el lead fue aceptado; otro servicio envía el mensaje inicial de WhatsApp después. |
 
 La referencia de cada operación sigue siendo la autoridad: [mensajes](/es/api-reference/messages-api/crear-mensaje), [liberación](/es/api-reference/conversations-api/liberar-conversaci%C3%B3n), [transferencia](/es/api-reference/leadscout-api/solicitar-transferencia-manual-de-leadscout-a-usuarios-internos) y [Custom Connections](/es/api-reference/campaign-leads/registrar-un-lead-de-campa%C3%B1a).
 
 <Note>
-  Un ID de correlación no es una URL de estado. El contrato publicado no define un endpoint de consulta periódica para `trackingId` ni `requestId`. Consérvalo para correlación y soporte; no construyas un endpoint nuevo a partir de él.
+  Estos IDs no son URLs de estado. El contrato publicado no define un endpoint de consulta periódica para `trackingId` ni `requestId`. Consérvalos para correlación y soporte; no construyas un endpoint nuevo a partir de ellos.
 </Note>
+
+<a id="trace-a-request-with-its-correlation-id"></a>
+<a id="trace-a-request-with-x-correlation-id"></a>
+
+## Rastrea una solicitud con `X-Correlation-Id`
+
+Toda respuesta que devuelve la API REST de integraciones, de éxito o de error, incluye el encabezado `X-Correlation-Id`. Su valor es un UUID que Bridge genera para esa llamada HTTP y con el que la ubica en sus propios registros.
+
+```bash
+curl -i "https://api-connect-us.bridge.new/bridge/api/v1/workspaces/$WORKSPACE/contacts?limit=1" \
+  -H "x-api-key: $BRIDGE_API_KEY"
+
+# HTTP/2 200
+# x-correlation-id: 019a9e5c-3f2b-7c41-9d0e-6b2f8a1c4e57
+```
+
+- Guárdalo junto a la solicitud en tus propios logs, para encontrar cada llamada después.
+- Inclúyelo cuando escribas a [soporte de Bridge](mailto:support@sainapsis.com) sobre una solicitud concreta. Identifica la llamada directamente, sin tener que buscarla por un rango de tiempo o por su contenido.
+- Trátalo como una cadena opaca. Cada solicitud recibe un valor nuevo, también el reintento de una misma solicitud.
+- Bridge siempre lo genera: un encabezado `X-Correlation-Id` enviado en tu solicitud no se usa como ID.
+
+`X-Correlation-Id` identifica una llamada HTTP. No es el `trackingId` de una transferencia, que identifica la transferencia, ni el `traceId` que traen algunos cuerpos de error. Cuando una respuesta traiga más de uno, envíalos todos a soporte. Las respuestas de Custom Connections no incluyen el encabezado; para soporte, sigue [su referencia de errores](/es/lead-capture/errors).
+
+<a id="responses-without-the-header"></a>
+
+### Respuestas sin el encabezado
+
+Algunas respuestas no traen `X-Correlation-Id`. Lo que significan para tu solicitud depende del estado.
+
+**Rechazadas antes de llegar a la API.** La solicitud no se procesó.
+
+| Respuesta | Causa |
+| --- | --- |
+| `401` o `403` con un cuerpo como `{"message": "Forbidden"}` | API Key ausente o inválida |
+| `413` | La solicitud es demasiado grande |
+
+**Recibidas por la API, pero su respuesta no regresó.** La operación pudo completarse.
+
+| Respuesta | Causa |
+| --- | --- |
+| `502` | La API falló antes de devolver su respuesta |
+| `504` | La API no respondió en 29 segundos; la solicitud puede terminar después |
+
+Antes de repetir una solicitud que recibió `502` o `504` y tiene efectos externos, como crear un mensaje, verifica si ya surtió efecto. Consulta [Decide si reintentar según la operación y la causa](#make-retry-decisions-by-operation-and-cause).
+
+En cualquiera de estos casos, envía a soporte la hora de la solicitud con su zona horaria, el método y la ruta, el estado y el `traceId` si el cuerpo lo incluye.
 
 <a id="parse-the-error-shape-the-endpoint-publishes"></a>
 
