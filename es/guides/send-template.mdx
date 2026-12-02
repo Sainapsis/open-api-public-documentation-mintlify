@@ -162,7 +162,7 @@ Consulta la [referencia completa de errores de plantillas](/es/templates-and-par
 
 ## Envía una plantilla a una conversación existente
 
-Usa `POST .../conversations/{conversationId}/send-template` para enviar una plantilla de proveedor a una conversación que ya existe, por ejemplo una actualización de pedido a un contacto con el que ya hablas. Bridge escribe un mensaje, que leen todos los contactos de WhatsApp de la conversación. El remitente es el sistema, no un Usuario de Bridge.
+Usa `POST .../conversations/{conversationId}/send-template` para enviar una plantilla de proveedor a una conversación que ya existe, por ejemplo una actualización de pedido a un contacto con el que ya hablas. Bridge escribe un mensaje, que leen todos los contactos de WhatsApp de la conversación. El remitente es tu API key, con su nombre de remitente, no un Usuario de Bridge.
 
 | Qué quieres hacer | Qué usar |
 | --- | --- |
@@ -171,12 +171,16 @@ Usa `POST .../conversations/{conversationId}/send-template` para enviar una plan
 
 `send-template` nunca inicia ni recupera una conversación.
 
+<a id="before-you-send"></a>
+
 ### Antes de enviar
 
 - La conversación está abierta. Se rechaza una conversación liberada o bloqueada, una eliminada o una que atiende un Agente. `GET .../conversations/{conversationId}` devuelve su `status`.
 - La conversación tiene al menos un contacto de WhatsApp. Ya envió su plantilla inicial, o la plantilla que envías es de marketing o de utilidad y pasa a ser su plantilla inicial (consulta más abajo).
 - La plantilla es una plantilla de proveedor de tu workspace, aprobada para la línea de cada contacto de WhatsApp de la conversación, en el idioma en que Bridge la envía a ese contacto. Consulta sus variables como en el paso 1.
 - Tienes una `Idempotency-Key` para este envío.
+
+<a id="send-it"></a>
 
 ### Envíala
 
@@ -250,15 +254,19 @@ Una solicitud correcta responde `201`:
 
 Conserva `messageId`. `201` significa que Bridge guardó el mensaje para enviarlo; [Respuestas y reintentos](/es/guides/responses) explica qué no te dice.
 
+<a id="the-opening-template-and-the-promotional-cooldown"></a>
+
 ### La plantilla inicial y el periodo de espera promocional
 
-Una conversación puede no tener todavía plantilla inicial, por ejemplo una iniciada por una llamada o por correo electrónico. Una plantilla de marketing o de utilidad enviada a ella pasa a ser su plantilla inicial. Hasta entonces, una plantilla de otra categoría se rechaza con `BRIDGE_CONVERSATION_0609`. Si dos solicitudes intentan abrir a la vez la misma conversación pendiente, solo una envía. La otra se rechaza con `BRIDGE_CONVERSATION_0613`, o con `BRIDGE_CONVERSATION_0406` cuando la primera ya tiene reservado el periodo de espera del contacto en un workspace que lo tiene. Reintenta en unos segundos.
+Una conversación puede no tener todavía plantilla inicial, por ejemplo una iniciada por una llamada o por correo electrónico. Una plantilla de marketing o de utilidad enviada a ella pasa a ser su plantilla inicial. Hasta entonces, una plantilla de otra categoría se rechaza con `BRIDGE_CONVERSATION_0609`. Si dos solicitudes intentan abrir a la vez la misma conversación pendiente, solo una envía. La otra se rechaza con `BRIDGE_CONVERSATION_0406`, o con `BRIDGE_CONVERSATION_0613` cuando llega mientras la plantilla de la primera aún se está enviando. Para entonces la primera solicitud ya abrió la conversación: envía de nuevo solo si aún necesitas una segunda plantilla, pasado `Retry-After` en el caso de `0406`.
 
 Cuando la conversación ya tiene su plantilla inicial, cualquier plantilla sigue pasando las comprobaciones habituales: el periodo de espera promocional (`BRIDGE_CONVERSATION_0406`), una plantilla inicial que aún se está enviando (`BRIDGE_CONVERSATION_0613`), el consentimiento del contacto y la aprobación de WhatsApp.
 
-Una plantilla de marketing o de utilidad también está sujeta al periodo de espera promocional del workspace, la misma configuración que Bridge aplica a estos envíos en la app, con su valor predeterminado cuando el workspace no lo ha cambiado. Si otro envío ya tiene reservado el periodo de espera de algún contacto de la conversación, la solicitud falla con `BRIDGE_CONVERSATION_0406` y no envía nada a ningún contacto: `extra.contactIds` lista esos contactos y `extra.retryAfterSeconds` es la espera más larga que queda, también en la cabecera `Retry-After`. `BRIDGE_CONVERSATION_0406` significa que otro envío tiene reservado el periodo de espera del contacto, no que WhatsApp lo haya entregado: Bridge cuenta los envíos que registró o está registrando. Cada envío correcto se registra para cada contacto, así que cuenta para el periodo de espera igual que un envío desde la app de Bridge.
+Una plantilla de marketing o de utilidad también está sujeta al periodo de espera promocional del workspace, la misma configuración que Bridge aplica a estos envíos en la app, con su valor predeterminado cuando el workspace no lo ha cambiado. Si otro envío ya tiene reservado el periodo de espera de algún contacto de la conversación, la solicitud falla con `BRIDGE_CONVERSATION_0406` y no envía nada a ningún contacto: `extra.contactIds` lista esos contactos y `extra.retryAfterSeconds` es la espera más larga que queda, también en la cabecera `Retry-After`. `BRIDGE_CONVERSATION_0406` significa que otro envío tiene reservado el periodo de espera de un contacto de esta conversación, no que WhatsApp lo haya entregado: Bridge cuenta los envíos que registró o está registrando. Cada envío correcto se registra para cada contacto, así que cuenta para el periodo de espera igual que un envío desde la app de Bridge.
 
-Bridge reserva el periodo de espera de cada contacto antes de guardar el mensaje, así que dos envíos de marketing o de utilidad que compiten por el mismo contacto no pueden salir los dos: uno recibe `BRIDGE_CONVERSATION_0406`.
+Bridge reserva el periodo de espera de cada contacto de la conversación antes de guardar el mensaje, así que dos envíos de marketing o de utilidad que compiten por el mismo contacto en la misma conversación no pueden salir los dos: uno recibe `BRIDGE_CONVERSATION_0406`.
+
+<a id="retry-with-the-same-key"></a>
 
 ### Reintenta con la misma clave
 
@@ -273,6 +281,8 @@ Bridge reserva el periodo de espera de cada contacto antes de guardar el mensaje
 | La primera solicitud falló antes de guardar nada | Bridge libera la clave | Corrige la causa y reintenta con la misma clave. |
 | La primera solicitud se interrumpió después de guardar el mensaje | `409` `BRIDGE_CORE_1201` hasta por 24 horas | El mensaje puede existir. La API no tiene una operación para listar mensajes: pídele a un Usuario de Bridge que revise la conversación antes de enviar de nuevo con una clave nueva. |
 
+<a id="if-the-request-is-rejected"></a>
+
 ### Si se rechaza la solicitud
 
 | Error | Qué hacer |
@@ -283,10 +293,10 @@ Bridge reserva el periodo de espera de cada contacto antes de guardar el mensaje
 | `BRIDGE_CONVERSATION_0011` | Un Agente está atendiendo la conversación. Consúltala con `GET .../conversations/{conversationId}` y reintenta cuando su `status` sea `ACTIVE`. |
 | `BRIDGE_CONVERSATION_0004` | La conversación no está activa. Reintenta solo cuando su `status` sea `ACTIVE`. |
 | `BRIDGE_CONVERSATION_0609` | La conversación aún no tiene plantilla inicial y esta plantilla no es de marketing ni de utilidad. Envía una plantilla de marketing o de utilidad: pasa a ser la plantilla inicial. |
-| `BRIDGE_CONVERSATION_0613` | Otra solicitud está abriendo la conversación con su plantilla inicial, o esa plantilla aún se está enviando. Reintenta en unos segundos: el bloqueo dura como máximo 120 segundos desde que se creó la plantilla inicial. Dos solicitudes que abren a la vez la misma conversación pendiente no pueden enviar las dos: una recibe este error, o `BRIDGE_CONVERSATION_0406` cuando la otra tiene reservado antes el periodo de espera del contacto en un workspace que lo tiene. |
+| `BRIDGE_CONVERSATION_0613` | Otra solicitud está abriendo la conversación con su plantilla inicial, o esa plantilla aún se está enviando. Reintenta en unos segundos: el bloqueo dura como máximo 120 segundos desde que se creó la plantilla inicial. Dos solicitudes que abren a la vez la misma conversación pendiente no pueden enviar las dos: una recibe este error, o `BRIDGE_CONVERSATION_0406`. La primera solicitud ya abrió la conversación: envía de nuevo solo si aún necesitas una segunda plantilla. |
 | `BRIDGE_CONVERSATION_0201` | La conversación no tiene ningún contacto de WhatsApp. Envía a una conversación que tenga uno: `GET .../conversations/{conversationId}` lista sus participantes. |
 | `BRIDGE_COMMERCIAL_CONSENT_0203` | Un contacto no acepta mensajes que inicia Bridge. No reintentes: deja de enviar plantillas a esta conversación hasta que el contacto vuelva a aceptar mensajes. La [referencia de errores](/es/error-codes#commercial-consent-error-codes) explica cuándo ocurre. |
-| `BRIDGE_CONVERSATION_0406` | La plantilla es de marketing o de utilidad y un contacto de la conversación está dentro del periodo de espera promocional del workspace: otro envío ya lo tiene reservado. Bridge cuenta los envíos que registró o está registrando, no si WhatsApp los entregó. `extra.contactIds` lista esos contactos y `extra.retryAfterSeconds` es la espera más larga que queda, también en la cabecera `Retry-After`. No se envió nada a ningún contacto. Reintenta pasados esos segundos. |
+| `BRIDGE_CONVERSATION_0406` | A un contacto de esta conversación ya se le envió una plantilla de marketing o de utilidad dentro del periodo de espera promocional del workspace: otro envío ya lo tiene reservado. Bridge cuenta los envíos que registró o está registrando, no si WhatsApp los entregó. `extra.contactIds` lista esos contactos y `extra.retryAfterSeconds` es la espera más larga que queda, también en la cabecera `Retry-After`. No se envió nada a ningún contacto. Reintenta pasados esos segundos. |
 | `BRIDGE_TEMPLATE_0006` | La plantilla no está aprobada para la línea y el idioma de al menos un contacto de WhatsApp, o la línea de un contacto no tiene cuenta de WhatsApp Business. Usa una plantilla aprobada para la línea y el idioma de cada contacto de la conversación. |
 | `BRIDGE_TEMPLATE_0007`, `0009`, `0010` | Corrige los valores de la plantilla. La [referencia de errores](/es/error-codes#template-error-codes) describe cada uno. |
 | `BRIDGE_TEMPLATE_0011`, `0012` | Corrige `template.media`: envíalo solo para una plantilla con encabezado multimedia, con un `type` que coincida y, con `mediaId`, un archivo de ese tipo (un PDF para un encabezado `DOCUMENT`). La [referencia de errores](/es/error-codes#template-error-codes) describe cada uno. |

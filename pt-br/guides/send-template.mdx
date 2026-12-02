@@ -162,7 +162,7 @@ Leia a [referência completa de erros de templates](/pt-br/templates-and-paramet
 
 ## Envie um template para uma conversa existente
 
-Use `POST .../conversations/{conversationId}/send-template` para enviar um template de provedor a uma conversa que já existe, por exemplo uma atualização de pedido a um contato com quem você já conversa. O Bridge grava uma mensagem, lida por todos os contatos de WhatsApp da conversa. O remetente é o sistema, não um Usuário do Bridge.
+Use `POST .../conversations/{conversationId}/send-template` para enviar um template de provedor a uma conversa que já existe, por exemplo uma atualização de pedido a um contato com quem você já conversa. O Bridge grava uma mensagem, lida por todos os contatos de WhatsApp da conversa. O remetente é a sua API key, com o nome de remetente dela, não um Usuário do Bridge.
 
 | O que você quer fazer | O que usar |
 | --- | --- |
@@ -171,12 +171,16 @@ Use `POST .../conversations/{conversationId}/send-template` para enviar um templ
 
 `send-template` nunca inicia nem recupera uma conversa.
 
+<a id="before-you-send"></a>
+
 ### Antes de enviar
 
 - A conversa está aberta. Uma conversa liberada ou bloqueada, uma excluída ou uma atendida por um Agente é recusada. `GET .../conversations/{conversationId}` retorna o `status` dela.
 - A conversa tem pelo menos um contato de WhatsApp. Ela já enviou o template inicial, ou o template que você envia é de marketing ou de utilidade e passa a ser o template inicial (veja abaixo).
 - O template é um template de provedor do seu workspace, aprovado para a linha de cada contato de WhatsApp da conversa, no idioma em que o Bridge o envia a esse contato. Descubra as variáveis dele como no passo 1.
 - Você tem uma `Idempotency-Key` para este envio.
+
+<a id="send-it"></a>
 
 ### Envie
 
@@ -250,15 +254,19 @@ Uma requisição bem-sucedida responde `201`:
 
 Guarde `messageId`. `201` significa que o Bridge gravou a mensagem para envio; [Respostas e novas tentativas](/pt-br/guides/responses) explica o que ele não informa.
 
+<a id="the-opening-template-and-the-promotional-cooldown"></a>
+
 ### O template inicial e o período de espera promocional
 
-Uma conversa pode ainda não ter template inicial, por exemplo uma iniciada por uma chamada ou por e-mail. Um template de marketing ou de utilidade enviado a ela passa a ser o template inicial. Até lá, um template de outra categoria é recusado com `BRIDGE_CONVERSATION_0609`. Se duas requisições tentam abrir ao mesmo tempo a mesma conversa pendente, só uma envia. A outra é recusada com `BRIDGE_CONVERSATION_0613`, ou com `BRIDGE_CONVERSATION_0406` quando a primeira já reservou o período de espera do contato em um workspace que o tem. Tente de novo em alguns segundos.
+Uma conversa pode ainda não ter template inicial, por exemplo uma iniciada por uma chamada ou por e-mail. Um template de marketing ou de utilidade enviado a ela passa a ser o template inicial. Até lá, um template de outra categoria é recusado com `BRIDGE_CONVERSATION_0609`. Se duas requisições tentam abrir ao mesmo tempo a mesma conversa pendente, só uma envia. A outra é recusada com `BRIDGE_CONVERSATION_0406`, ou com `BRIDGE_CONVERSATION_0613` quando chega enquanto o template da primeira ainda está sendo enviado. Até lá, a primeira requisição já abriu a conversa: envie de novo só se você ainda precisar de um segundo template, depois de `Retry-After` no caso de `0406`.
 
 Quando a conversa já tem seu template inicial, qualquer template ainda passa pelas verificações habituais: o período de espera promocional (`BRIDGE_CONVERSATION_0406`), um template inicial que ainda está sendo enviado (`BRIDGE_CONVERSATION_0613`), o consentimento do contato e a aprovação do WhatsApp.
 
-Um template de marketing ou de utilidade também está sujeito ao período de espera promocional do workspace, a mesma configuração que o Bridge aplica a esses envios no app, com seu valor padrão quando o workspace não a alterou. Se outro envio já reservou o período de espera de algum contato da conversa, a requisição falha com `BRIDGE_CONVERSATION_0406` e não envia nada a nenhum contato: `extra.contactIds` lista esses contatos e `extra.retryAfterSeconds` é a maior espera restante, também no header `Retry-After`. `BRIDGE_CONVERSATION_0406` significa que outro envio reservou o período de espera do contato, não que o WhatsApp o tenha entregue: o Bridge conta os envios que registrou ou está registrando. Cada envio bem-sucedido é registrado para cada contato, então conta para o período de espera como um envio feito pelo app do Bridge.
+Um template de marketing ou de utilidade também está sujeito ao período de espera promocional do workspace, a mesma configuração que o Bridge aplica a esses envios no app, com seu valor padrão quando o workspace não a alterou. Se outro envio já reservou o período de espera de algum contato da conversa, a requisição falha com `BRIDGE_CONVERSATION_0406` e não envia nada a nenhum contato: `extra.contactIds` lista esses contatos e `extra.retryAfterSeconds` é a maior espera restante, também no header `Retry-After`. `BRIDGE_CONVERSATION_0406` significa que outro envio reservou o período de espera de um contato desta conversa, não que o WhatsApp o tenha entregue: o Bridge conta os envios que registrou ou está registrando. Cada envio bem-sucedido é registrado para cada contato, então conta para o período de espera como um envio feito pelo app do Bridge.
 
-O Bridge reserva o período de espera de cada contato antes de gravar a mensagem, então dois envios de marketing ou de utilidade que disputam o mesmo contato não podem sair ambos: um recebe `BRIDGE_CONVERSATION_0406`.
+O Bridge reserva o período de espera de cada contato da conversa antes de gravar a mensagem, então dois envios de marketing ou de utilidade que disputam o mesmo contato na mesma conversa não podem sair ambos: um recebe `BRIDGE_CONVERSATION_0406`.
+
+<a id="retry-with-the-same-key"></a>
 
 ### Tente de novo com a mesma chave
 
@@ -273,6 +281,8 @@ O Bridge reserva o período de espera de cada contato antes de gravar a mensagem
 | A primeira requisição falhou antes de gravar qualquer coisa | O Bridge libera a chave | Corrija a causa e tente de novo com a mesma chave. |
 | A primeira requisição foi interrompida depois de gravar a mensagem | `409` `BRIDGE_CORE_1201` por até 24 horas | A mensagem pode existir. A API não tem operação para listar mensagens: peça a um Usuário do Bridge que confira a conversa antes de enviar de novo com uma chave nova. |
 
+<a id="if-the-request-is-rejected"></a>
+
 ### Se a requisição for rejeitada
 
 | Erro | O que fazer |
@@ -283,10 +293,10 @@ O Bridge reserva o período de espera de cada contato antes de gravar a mensagem
 | `BRIDGE_CONVERSATION_0011` | Um Agente está atendendo a conversa. Consulte-a com `GET .../conversations/{conversationId}` e tente de novo quando o `status` for `ACTIVE`. |
 | `BRIDGE_CONVERSATION_0004` | A conversa não está ativa. Tente de novo só quando o `status` for `ACTIVE`. |
 | `BRIDGE_CONVERSATION_0609` | A conversa ainda não tem template inicial e este template não é de marketing nem de utilidade. Envie um template de marketing ou de utilidade: ele passa a ser o template inicial. |
-| `BRIDGE_CONVERSATION_0613` | Outra requisição está abrindo a conversa com seu template inicial, ou esse template ainda está sendo enviado. Tente de novo em alguns segundos: o bloqueio dura no máximo 120 segundos depois que o template inicial foi criado. Duas requisições que abrem ao mesmo tempo a mesma conversa pendente não podem ambas enviar: uma recebe este erro, ou `BRIDGE_CONVERSATION_0406` quando a outra reservou antes o período de espera do contato em um workspace que o tem. |
+| `BRIDGE_CONVERSATION_0613` | Outra requisição está abrindo a conversa com seu template inicial, ou esse template ainda está sendo enviado. Tente de novo em alguns segundos: o bloqueio dura no máximo 120 segundos depois que o template inicial foi criado. Duas requisições que abrem ao mesmo tempo a mesma conversa pendente não podem ambas enviar: uma recebe este erro, ou `BRIDGE_CONVERSATION_0406`. A primeira requisição já abriu a conversa: envie de novo só se você ainda precisar de um segundo template. |
 | `BRIDGE_CONVERSATION_0201` | A conversa não tem nenhum contato de WhatsApp. Envie para uma conversa que tenha um: `GET .../conversations/{conversationId}` lista seus participantes. |
 | `BRIDGE_COMMERCIAL_CONSENT_0203` | Um contato não aceita mensagens iniciadas pelo Bridge. Não tente de novo: pare de enviar templates para esta conversa até que o contato volte a aceitar mensagens. A [referência de erros](/pt-br/error-codes#commercial-consent-error-codes) explica quando isso acontece. |
-| `BRIDGE_CONVERSATION_0406` | O template é de marketing ou de utilidade e um contato da conversa está dentro do período de espera promocional do workspace: outro envio já o reservou. O Bridge conta os envios que registrou ou está registrando, não se o WhatsApp os entregou. `extra.contactIds` lista esses contatos e `extra.retryAfterSeconds` é a maior espera restante, também no header `Retry-After`. Nada foi enviado a nenhum contato. Tente de novo depois desse número de segundos. |
+| `BRIDGE_CONVERSATION_0406` | Um contato desta conversa já recebeu um template de marketing ou de utilidade dentro do período de espera promocional do workspace: outro envio já o reservou. O Bridge conta os envios que registrou ou está registrando, não se o WhatsApp os entregou. `extra.contactIds` lista esses contatos e `extra.retryAfterSeconds` é a maior espera restante, também no header `Retry-After`. Nada foi enviado a nenhum contato. Tente de novo depois desse número de segundos. |
 | `BRIDGE_TEMPLATE_0006` | O template não está aprovado para a linha e o idioma de pelo menos um contato de WhatsApp, ou a linha de um contato não tem conta do WhatsApp Business. Use um template aprovado para a linha e o idioma de cada contato da conversa. |
 | `BRIDGE_TEMPLATE_0007`, `0009`, `0010` | Corrija os valores do template. A [referência de erros](/pt-br/error-codes#template-error-codes) descreve cada um. |
 | `BRIDGE_TEMPLATE_0011`, `0012` | Corrija `template.media`: envie-o só para um template com cabeçalho de mídia, com um `type` que corresponda e, com `mediaId`, um arquivo desse tipo (um PDF para um cabeçalho `DOCUMENT`). A [referência de erros](/pt-br/error-codes#template-error-codes) descreve cada um. |
