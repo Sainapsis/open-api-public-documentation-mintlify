@@ -1,0 +1,192 @@
+---
+title: "Eventos de sesiones de LeadScout"
+sidebarTitle: "Sesiones de LeadScout"
+description: "Eventos de webhook de sesiones de LeadScout: tipos de evento, campos del payload, transiciones de etapa, detalles de traspaso y de abandono, y cuándo no se envía ningún evento."
+keywords: ["webhook", "LeadScout", "leadscout_session_updates", "lead", "etapa", "traspaso", "calificado", "sequence"]
+---
+
+<span className="bridge-version-badge">v1</span>
+
+Suscríbete a las actualizaciones de sesiones de LeadScout para seguir cada sesión de LeadScout de tu workspace: cuándo empieza, cuándo cambia de etapa, cuándo se traspasa o se abandona y cuándo se elimina. Cada evento usa la [estructura común](/es/webhooks/events#common-event-structure), y su `payload` trae la sesión como queda después del cambio.
+
+---
+
+<a id="event-types"></a>
+
+## Tipos de evento
+
+| Tipo de evento | Entidad | Cuándo se envía |
+| --- | --- | --- |
+| `leadscout_session.created` | `leadscout_session` | Se creó una sesión |
+| `leadscout_session.updated` | `leadscout_session` | Cambió un campo que dispara eventos. Consulta [Cuándo se envía un evento](#when-an-event-is-sent) |
+| `leadscout_session.deleted` | `leadscout_session` | La sesión se marcó como eliminada: `deletedAt` pasó de vacío a tener valor |
+
+Los cambios en una sesión que ya estaba marcada como eliminada no emiten nada, y tampoco una sesión que se borra sin haberse marcado antes como eliminada.
+
+---
+
+<a id="envelope"></a>
+
+## Estructura
+
+| Campo | Valor |
+| --- | --- |
+| `eventId` | Identificador del evento |
+| `eventType` | Uno de los tipos de evento de arriba |
+| `entity` | `leadscout_session` |
+| `workspaceId` | Tu workspace |
+| `timestamp` | Cuándo se actualizó la sesión por última vez, o cuándo se creó si nunca se ha actualizado |
+| `payload` | Los campos de abajo |
+
+---
+
+<a id="payload"></a>
+
+## Payload
+
+Los campos sin valor, o con un valor vacío, no aparecen en el payload. Nunca se envía ningún otro atributo de la sesión.
+
+| Campo | Eventos | Significado |
+| --- | --- | --- |
+| `id` | Todos | Identificador de la sesión |
+| `conversationId` | Todos | Conversación en la que corre la sesión |
+| `externalUserId` | Cuando la sesión tiene uno | Contacto (lead) de la sesión |
+| `stage` | Todos | Etapa actual, por ejemplo `STARTED`, `ENGAGED`, `QUALIFIED`, `HANDED_OFF` o `DROPPED` |
+| `origin` | Cuando la sesión tiene uno | Origen de la sesión, por ejemplo `INBOUND` |
+| `campaignCaptureStatus` | Cuando la sesión tiene uno | Estado de captura de campaña de la sesión |
+| `finalized` | Cuando la sesión tiene uno | Booleano: si la sesión está finalizada |
+| `durationSeconds` | Cuando la sesión tiene uno | Duración de la sesión en segundos, un número. Nunca dispara un evento por sí solo |
+| `startedAt`, `engagedAt`, `qualifiedAt`, `handedOffAt`, `droppedAt` | Cuando la sesión llegó a esa etapa | Cuándo llegó la sesión a cada etapa |
+| `deletedAt` | `leadscout_session.deleted` y posteriores | Cuándo se marcó la sesión como eliminada |
+| `handedOffReason`, `handedOffReasonDetail`, `handedOffOperatedBy`, `handedOffOperatedByType` | Cuando la sesión se traspasó | Por qué se traspasó, más detalle y quién hizo el traspaso. Consulta [la nota de abajo](#handedoffoperatedby-is-not-the-receiving-advisor) |
+| `droppedReason`, `droppedReasonDetail`, `droppedLastStage`, `droppedOperatedByType` | Cuando la sesión se abandonó | Por qué se abandonó, más detalle, la última etapa que alcanzó y qué tipo de actor la abandonó |
+| `externalUserPhone` | Cuando se puede resolver | El teléfono del lead. Consulta [Teléfono](#phone) |
+| `changedFields` | `leadscout_session.updated`, `leadscout_session.deleted` | Campos del payload cuyo valor cambió. Un campo que se quitó cuenta como cambiado |
+| `stageTransition` | Cuando cambió `stage` | `{ "from": "<previous stage>", "to": "<new stage>" }` |
+| `sequence` | Todos | Un texto para ordenar los eventos de una misma sesión. Consulta [el orden](/es/webhooks/receive-events#ordering-and-reconciliation) |
+
+<a id="phone"></a>
+
+### Teléfono
+
+`externalUserPhone` se resuelve en la medida de lo posible: el teléfono del contacto de `externalUserId`; si no, el teléfono del único participante externo de la conversación. Cuando ninguno da un teléfono, el campo no se incluye y el evento se envía igual. Un cambio de teléfono puede tardar unos minutos en verse en los eventos.
+
+<a id="handedoffoperatedby-is-not-the-receiving-advisor"></a>
+
+### `handedOffOperatedBy` no es el asesor que recibe
+
+`handedOffOperatedBy` y `handedOffOperatedByType` identifican quién hizo el traspaso, normalmente el agente de IA. No dicen qué asesor recibió el lead. Para saber qué asesor lo recibe, suscríbete también a las [actualizaciones de conversaciones](/es/webhooks/conversations): el traspaso se ve allí como `participantsDelta.added.internals` en el `conversationId` de la sesión.
+
+---
+
+<a id="when-an-event-is-sent"></a>
+
+## Cuándo se envía un evento
+
+- Solo un cambio en `stage`, en una marca de tiempo de etapa (`startedAt`, `engagedAt`, `qualifiedAt`, `handedOffAt`, `droppedAt`), en los detalles de traspaso o de abandono, en `externalUserId`, `origin`, `campaignCaptureStatus`, `finalized` o `deletedAt` produce `leadscout_session.updated`.
+- Un cambio solo en `id`, `conversationId` o `durationSeconds` no produce un evento, ni tampoco un cambio en cualquier atributo que el payload no trae.
+- No se envía un `leadscout_session.updated` cuyo `changedFields` esté vacío.
+
+<a id="ordering"></a>
+
+## Orden
+
+La entrega puede duplicarse o llegar desordenada. `sequence` ordena los eventos de **una sola sesión**; no lo compares entre sesiones.
+
+- Aplica un evento solo si su `sequence` es mayor que el último que guardaste para esa sesión.
+- Compara `sequence` como un entero grande o como un texto rellenado con ceros, nunca como un número de punto flotante.
+- Trata una actualización de una sesión que aún no has visto como una inserción. Las sesiones que existían antes de suscribirte aparecen con su primer cambio.
+
+---
+
+<a id="examples"></a>
+
+## Ejemplos
+
+<CodeGroup>
+
+```json Created
+{
+  "eventId": "evt_leadscout_001",
+  "eventType": "leadscout_session.created",
+  "entity": "leadscout_session",
+  "workspaceId": "ws_123",
+  "timestamp": "2026-11-01T10:00:00+00:00",
+  "payload": {
+    "id": "session_123",
+    "conversationId": "conv_123",
+    "externalUserId": "contact_1",
+    "stage": "STARTED",
+    "origin": "INBOUND",
+    "finalized": false,
+    "startedAt": "2026-11-01T10:00:00+00:00",
+    "externalUserPhone": "+15555550123",
+    "sequence": "200000000000000001"
+  }
+}
+```
+
+```json Handed off
+{
+  "eventId": "evt_leadscout_002",
+  "eventType": "leadscout_session.updated",
+  "entity": "leadscout_session",
+  "workspaceId": "ws_123",
+  "timestamp": "2026-11-01T10:12:34+00:00",
+  "payload": {
+    "id": "session_123",
+    "conversationId": "conv_123",
+    "externalUserId": "contact_1",
+    "stage": "HANDED_OFF",
+    "origin": "INBOUND",
+    "finalized": true,
+    "durationSeconds": 754,
+    "startedAt": "2026-11-01T10:00:00+00:00",
+    "qualifiedAt": "2026-11-01T10:10:00+00:00",
+    "handedOffAt": "2026-11-01T10:12:34+00:00",
+    "handedOffReason": "QUALIFIED_LEAD",
+    "handedOffOperatedBy": "ai_agent_1",
+    "handedOffOperatedByType": "AI_AGENT",
+    "externalUserPhone": "+15555550123",
+    "changedFields": ["stage", "finalized", "handedOffAt", "handedOffReason", "handedOffOperatedBy", "handedOffOperatedByType"],
+    "stageTransition": { "from": "QUALIFIED", "to": "HANDED_OFF" },
+    "sequence": "200000000000000007"
+  }
+}
+```
+
+```json Deleted
+{
+  "eventId": "evt_leadscout_003",
+  "eventType": "leadscout_session.deleted",
+  "entity": "leadscout_session",
+  "workspaceId": "ws_123",
+  "timestamp": "2026-11-03T09:00:00+00:00",
+  "payload": {
+    "id": "session_123",
+    "conversationId": "conv_123",
+    "externalUserId": "contact_1",
+    "stage": "STARTED",
+    "origin": "INBOUND",
+    "finalized": false,
+    "startedAt": "2026-11-01T10:00:00+00:00",
+    "deletedAt": "2026-11-03T09:00:00+00:00",
+    "externalUserPhone": "+15555550123",
+    "changedFields": ["deletedAt"],
+    "sequence": "200000000000000009"
+  }
+}
+```
+
+</CodeGroup>
+
+---
+
+<a id="related-topics"></a>
+
+## Temas relacionados
+
+- [Referencia de eventos](/es/webhooks/events)
+- [Eventos de conversaciones](/es/webhooks/conversations)
+- [Recepción de eventos](/es/webhooks/receive-events)
+- [Configuración en la consola](/es/webhooks/configuration)

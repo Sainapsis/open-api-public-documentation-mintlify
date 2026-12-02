@@ -85,7 +85,9 @@
               "webhooks/receive-events",
               "webhooks/configuration",
               "webhooks/events",
-              "webhooks/pipeline-records"
+              "webhooks/pipeline-records",
+              "webhooks/conversations",
+              "webhooks/leadscout-sessions"
             ]
           },
           {
@@ -198,7 +200,9 @@
               "es/webhooks/receive-events",
               "es/webhooks/configuration",
               "es/webhooks/events",
-              "es/webhooks/pipeline-records"
+              "es/webhooks/pipeline-records",
+              "es/webhooks/conversations",
+              "es/webhooks/leadscout-sessions"
             ]
           },
           {
@@ -312,7 +316,9 @@
               "pt-br/webhooks/receive-events",
               "pt-br/webhooks/configuration",
               "pt-br/webhooks/events",
-              "pt-br/webhooks/pipeline-records"
+              "pt-br/webhooks/pipeline-records",
+              "pt-br/webhooks/conversations",
+              "pt-br/webhooks/leadscout-sessions"
             ]
           },
           {

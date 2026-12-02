@@ -463,6 +463,48 @@
     <xhtml:link rel="alternate" hreflang="x-default" href="https://docs.bridge.new/webhooks/pipeline-records" />
   </url>
   <url>
+    <loc>https://docs.bridge.new/webhooks/conversations</loc>
+    <xhtml:link rel="alternate" hreflang="en" href="https://docs.bridge.new/webhooks/conversations" />
+    <xhtml:link rel="alternate" hreflang="es" href="https://docs.bridge.new/es/webhooks/conversations" />
+    <xhtml:link rel="alternate" hreflang="pt-BR" href="https://docs.bridge.new/pt-br/webhooks/conversations" />
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://docs.bridge.new/webhooks/conversations" />
+  </url>
+  <url>
+    <loc>https://docs.bridge.new/es/webhooks/conversations</loc>
+    <xhtml:link rel="alternate" hreflang="en" href="https://docs.bridge.new/webhooks/conversations" />
+    <xhtml:link rel="alternate" hreflang="es" href="https://docs.bridge.new/es/webhooks/conversations" />
+    <xhtml:link rel="alternate" hreflang="pt-BR" href="https://docs.bridge.new/pt-br/webhooks/conversations" />
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://docs.bridge.new/webhooks/conversations" />
+  </url>
+  <url>
+    <loc>https://docs.bridge.new/pt-br/webhooks/conversations</loc>
+    <xhtml:link rel="alternate" hreflang="en" href="https://docs.bridge.new/webhooks/conversations" />
+    <xhtml:link rel="alternate" hreflang="es" href="https://docs.bridge.new/es/webhooks/conversations" />
+    <xhtml:link rel="alternate" hreflang="pt-BR" href="https://docs.bridge.new/pt-br/webhooks/conversations" />
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://docs.bridge.new/webhooks/conversations" />
+  </url>
+  <url>
+    <loc>https://docs.bridge.new/webhooks/leadscout-sessions</loc>
+    <xhtml:link rel="alternate" hreflang="en" href="https://docs.bridge.new/webhooks/leadscout-sessions" />
+    <xhtml:link rel="alternate" hreflang="es" href="https://docs.bridge.new/es/webhooks/leadscout-sessions" />
+    <xhtml:link rel="alternate" hreflang="pt-BR" href="https://docs.bridge.new/pt-br/webhooks/leadscout-sessions" />
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://docs.bridge.new/webhooks/leadscout-sessions" />
+  </url>
+  <url>
+    <loc>https://docs.bridge.new/es/webhooks/leadscout-sessions</loc>
+    <xhtml:link rel="alternate" hreflang="en" href="https://docs.bridge.new/webhooks/leadscout-sessions" />
+    <xhtml:link rel="alternate" hreflang="es" href="https://docs.bridge.new/es/webhooks/leadscout-sessions" />
+    <xhtml:link rel="alternate" hreflang="pt-BR" href="https://docs.bridge.new/pt-br/webhooks/leadscout-sessions" />
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://docs.bridge.new/webhooks/leadscout-sessions" />
+  </url>
+  <url>
+    <loc>https://docs.bridge.new/pt-br/webhooks/leadscout-sessions</loc>
+    <xhtml:link rel="alternate" hreflang="en" href="https://docs.bridge.new/webhooks/leadscout-sessions" />
+    <xhtml:link rel="alternate" hreflang="es" href="https://docs.bridge.new/es/webhooks/leadscout-sessions" />
+    <xhtml:link rel="alternate" hreflang="pt-BR" href="https://docs.bridge.new/pt-br/webhooks/leadscout-sessions" />
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://docs.bridge.new/webhooks/leadscout-sessions" />
+  </url>
+  <url>
     <loc>https://docs.bridge.new/lead-capture</loc>
     <xhtml:link rel="alternate" hreflang="en" href="https://docs.bridge.new/lead-capture" />
     <xhtml:link rel="alternate" hreflang="es" href="https://docs.bridge.new/es/lead-capture" />

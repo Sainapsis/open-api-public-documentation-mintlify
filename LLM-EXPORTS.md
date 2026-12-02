@@ -4,14 +4,14 @@ These generated files give HTTP-capable assistants direct access to all three do
 
 | Public file | Contents at the current reviewed source |
 | --- | --- |
-| `/llms.txt` | 180 page links: 60 English, 60 Spanish, 60 Brazilian Portuguese; six separate OpenAPI links; agent guidance and locale exports |
-| `/llms-full.txt` | Combined content of those 180 sources |
-| `/llms-en.json`, `/llms-es.json`, `/llms-pt-br.json` | Structured index with 60 page records and two OpenAPI links per language |
-| `/llms-full-en.json`, `/llms-full-es.json`, `/llms-full-pt-br.json` | 60 collected records per language; read each `pages[].contentMarkdown` string |
+| `/llms.txt` | 186 page links: 62 English, 62 Spanish, 62 Brazilian Portuguese; six separate OpenAPI links; agent guidance and locale exports |
+| `/llms-full.txt` | Combined content of those 186 sources |
+| `/llms-en.json`, `/llms-es.json`, `/llms-pt-br.json` | Structured index with 62 page records and two OpenAPI links per language |
+| `/llms-full-en.json`, `/llms-full-es.json`, `/llms-full-pt-br.json` | 62 collected records per language; read each `pages[].contentMarkdown` string |
 | `/llms-manifest.json` | Source/output SHA-256 fingerprints and the generated page/operation inventory |
-| `/sitemap.xml` | 180 canonical URLs with reciprocal English, Spanish, Brazilian Portuguese and English fallback alternates |
+| `/sitemap.xml` | 186 canonical URLs with reciprocal English, Spanish, Brazilian Portuguese and English fallback alternates |
 
-`skill.md` is linked separately as agent guidance and does not change the 180-page inventory. Collections contain editorial content and operation descriptions, **not every API schema**. Read the exact linked OpenAPI specification before generating a request. A larger corpus can exceed an assistant's context limit; the small index and individual `.md` pages are usually the better starting point.
+`skill.md` is linked separately as agent guidance and does not change the 186-page inventory. Collections contain editorial content and operation descriptions, **not every API schema**. Read the exact linked OpenAPI specification before generating a request. A larger corpus can exceed an assistant's context limit; the small index and individual `.md` pages are usually the better starting point.
 
 The two root TXT resources remain plain Markdown. Locale resources use JSON, which Mintlify supports on every plan; additional static TXT files require Enterprise. Each JSON has `formatVersion`, `format`, `language`, localized instructions, `schemaScope`, `pages` and `specs`. Index records contain `title`, `source`, `markdownUrl`, `description` and `kind`; collection records add `contentMarkdown`. Parse JSON before using that Markdown: escaped newlines and quotes decode back to their exact original characters. The full content is stored once per page, without a second duplicate corpus string.
 

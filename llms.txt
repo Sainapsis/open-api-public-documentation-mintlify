@@ -30,7 +30,7 @@ Read these public sources directly by HTTP; no MCP configuration or Bridge crede
 
 - [Bridge integration guidance for AI agents](https://docs.bridge.new/skill.md)
 
-## English (62 pages)
+## English (64 pages)
 
 - [Integrate with Bridge](https://docs.bridge.new/index.md): Connect your CRM, automation, or landing page with the REST API, webhooks, and Custom Connections.
 - [Connect your AI coding assistant](https://docs.bridge.new/connect-your-agent.md): Connect Codex, Claude Code, Cursor or GitHub Copilot to current Bridge documentation, then build from the exact API contract.
@@ -54,6 +54,8 @@ Read these public sources directly by HTTP; no MCP configuration or Bridge crede
 - [Configure webhooks](https://docs.bridge.new/webhooks/configuration.md): Configure a callback URL, webhook credentials and event subscriptions in the Bridge Admin Console.
 - [Webhook events](https://docs.bridge.new/webhooks/events.md): Event families, payload examples and subscription versions for Bridge webhooks.
 - [Pipeline record events](https://docs.bridge.new/webhooks/pipeline-records.md): Webhook events for pipeline records and stage actions: event types, payload fields, triggers, close reasons and action result codes.
+- [Conversation events](https://docs.bridge.new/webhooks/conversations.md): Webhook events for conversations: event types, payload fields, participant changes, lifecycle transitions and when no event is sent.
+- [LeadScout session events](https://docs.bridge.new/webhooks/leadscout-sessions.md): Webhook events for LeadScout sessions: event types, payload fields, stage transitions, hand-off and drop details, and when no event is sent.
 - [Custom Connections](https://docs.bridge.new/lead-capture/index.md): Use Custom Connections to register leads from your landing page and queue an opening WhatsApp message.
 - [Consent requirements](https://docs.bridge.new/lead-capture/consent.md): What your opt-in must say, and what you are attesting to when you send consent.status GRANTED.
 - [Template requirements](https://docs.bridge.new/lead-capture/templates.md): Supported template categories and guidelines for opening conversations through Custom Connections.
@@ -95,7 +97,7 @@ Read these public sources directly by HTTP; no MCP configuration or Bridge crede
 - [Reopen a closed pipeline record](https://docs.bridge.new/api-reference/pipeline-records-api/reopen-a-closed-pipeline-record.md): Take a closed record back to the open stage it was in before it was closed, and clear its close reason.
 - [Register a campaign lead](https://docs.bridge.new/api-reference/campaign-leads/register-a-campaign-lead.md): Registers a lead captured by a tenant's landing page and queues the first outbound WhatsApp message. A 202 means the lead was accepted, not that a message was sent.
 
-## Español (62 pages)
+## Español (64 pages)
 
 - [Integra tus sistemas con Bridge](https://docs.bridge.new/es/index.md): Conecta tu CRM, automatizaciones o landing page mediante la API REST, los webhooks y Custom Connections.
 - [Conecta tu asistente de programación con IA](https://docs.bridge.new/es/connect-your-agent.md): Conecta Codex, Claude Code, Cursor o GitHub Copilot a la documentación actual de Bridge e implementa a partir del contrato exacto de la API.
@@ -119,6 +121,8 @@ Read these public sources directly by HTTP; no MCP configuration or Bridge crede
 - [Configura los webhooks](https://docs.bridge.new/es/webhooks/configuration.md): Configura una URL de recepción, las credenciales del webhook y las suscripciones de eventos en la consola de administración de Bridge.
 - [Eventos de webhook](https://docs.bridge.new/es/webhooks/events.md): Familias de eventos, ejemplos de cuerpos y versiones de suscripción de los webhooks de Bridge.
 - [Eventos de registros de pipeline](https://docs.bridge.new/es/webhooks/pipeline-records.md): Eventos de webhook de registros de pipeline y acciones de etapa: tipos de evento, campos del payload, triggers, motivos de cierre y códigos de resultado de las acciones.
+- [Eventos de conversaciones](https://docs.bridge.new/es/webhooks/conversations.md): Eventos de webhook de conversaciones: tipos de evento, campos del payload, cambios de participantes, transiciones del ciclo de vida y cuándo no se envía ningún evento.
+- [Eventos de sesiones de LeadScout](https://docs.bridge.new/es/webhooks/leadscout-sessions.md): Eventos de webhook de sesiones de LeadScout: tipos de evento, campos del payload, transiciones de etapa, detalles de traspaso y de abandono, y cuándo no se envía ningún evento.
 - [Custom Connections](https://docs.bridge.new/es/lead-capture/index.md): Usa Custom Connections para registrar leads desde tu landing page y encolar un mensaje inicial de WhatsApp.
 - [Requisitos de consentimiento](https://docs.bridge.new/es/lead-capture/consent.md): Qué debe decir la autorización y qué declaras cuando envías consent.status GRANTED.
 - [Requisitos de plantillas](https://docs.bridge.new/es/lead-capture/templates.md): Categorías de plantillas admitidas y recomendaciones para abrir conversaciones mediante Custom Connections.
@@ -160,7 +164,7 @@ Read these public sources directly by HTTP; no MCP configuration or Bridge crede
 - [Reabrir un registro de pipeline cerrado](https://docs.bridge.new/es/api-reference/pipeline-records-api/reabrir-un-registro-de-pipeline-cerrado.md): Devuelve un registro cerrado a la etapa abierta en la que estaba antes de cerrarse y borra su motivo de cierre.
 - [Registrar un lead de campaña](https://docs.bridge.new/es/api-reference/campaign-leads/registrar-un-lead-de-campa%C3%B1a.md): Registra un lead captado por la página de destino de un tenant y pone en cola el primer mensaje saliente de WhatsApp. Un 202 significa que el lead fue aceptado, no que se haya enviado un mensaje.
 
-## Português do Brasil (62 pages)
+## Português do Brasil (64 pages)
 
 - [Integre seus sistemas ao Bridge](https://docs.bridge.new/pt-br/index.md): Conecte seu CRM, automações ou landing page ao Bridge com a API REST, webhooks e Custom Connections.
 - [Conecte seu assistente de programação com IA](https://docs.bridge.new/pt-br/connect-your-agent.md): Conecte Codex, Claude Code, Cursor ou GitHub Copilot à documentação atual do Bridge e implemente com base no contrato exato da API.
@@ -184,6 +188,8 @@ Read these public sources directly by HTTP; no MCP configuration or Bridge crede
 - [Configure webhooks](https://docs.bridge.new/pt-br/webhooks/configuration.md): Configure a URL de callback, as credenciais de webhook e as assinaturas de eventos no console administrativo do Bridge.
 - [Eventos de webhook](https://docs.bridge.new/pt-br/webhooks/events.md): Famílias de eventos, exemplos de payload e versões de assinatura dos webhooks do Bridge.
 - [Eventos de registros de pipeline](https://docs.bridge.new/pt-br/webhooks/pipeline-records.md): Eventos de webhook de registros de pipeline e ações de etapa: tipos de evento, campos do payload, triggers, motivos de fechamento e códigos de resultado das ações.
+- [Eventos de conversas](https://docs.bridge.new/pt-br/webhooks/conversations.md): Eventos de webhook de conversas: tipos de evento, campos do payload, mudanças de participantes, transições do ciclo de vida e quando nenhum evento é enviado.
+- [Eventos de sessões LeadScout](https://docs.bridge.new/pt-br/webhooks/leadscout-sessions.md): Eventos de webhook de sessões LeadScout: tipos de evento, campos do payload, transições de etapa, dados de transferência e de abandono e quando nenhum evento é enviado.
 - [Custom Connections](https://docs.bridge.new/pt-br/lead-capture/index.md): Use Custom Connections para registrar leads da sua landing page e colocar uma mensagem inicial de WhatsApp na fila de envio.
 - [Requisitos de consentimento](https://docs.bridge.new/pt-br/lead-capture/consent.md): O que o aceite deve informar e o que você declara ao enviar consent.status GRANTED.
 - [Requisitos de templates](https://docs.bridge.new/pt-br/lead-capture/templates.md): Categorias de templates aceitas e orientações para abrir conversas por Custom Connections.

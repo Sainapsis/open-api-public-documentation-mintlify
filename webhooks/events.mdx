@@ -74,7 +74,7 @@ Triggered once per day, per conversation, when Bridge AI generates the daily sum
 
 Triggered when tasks are created or their state changes (status, assignment, reminders).
 
-Payloads vary by event type. The `details` field in the payload describes what changed for that specific event.
+Payloads vary by event type. The `details` field in the payload describes what changed for that specific event. The `task`, `assignees`, `conversations` and `details` blocks, and each key inside `task`, appear only when they have a value.
 
 <Tabs>
   <Tab title="Event types">
@@ -283,14 +283,16 @@ Triggered when contact records are created, updated, or deleted.
     | `contact.deleted` | A contact record was deleted |
   </Tab>
   <Tab title="Example payloads">
-    Ownership fields depend on whether the contact is linked to an external CRM:
+    The payload carries `id`, `firstName`, `lastName`, `email`, `cellphone`, `languageCode`, `openAttributes`, `closedAttributes`, `internalUserOwnerId`, `internalUserOwnerEmail`, `crmContactId`, `crmLastSyncedAt`, `createdAt` and `updatedAt`. Fields with no value are left out.
 
-    - **CRM-synced contacts** carry `crmContactId` and `crmLastSyncedAt` (the contact's identity is owned by the CRM, not by an internal Bridge user).
-    - **Bridge-native contacts** (no CRM link) carry `internalUserOwnerId` instead — the Bridge user that owns the record.
+    Ownership fields:
 
-    These groups are mutually exclusive: a synced contact will not include `internalUserOwnerId`, and a non-synced contact will not include `crmContactId` or `crmLastSyncedAt`.
+    - `crmContactId` and `crmLastSyncedAt` are present when the contact is linked to an external CRM.
+    - `internalUserOwnerId` is present when a Bridge user owns the record. `internalUserOwnerEmail` is that user's email, resolved on a best-effort basis: it is left out when the email cannot be resolved.
 
-    Each entry in `openAttributes` and `closedAttributes` includes a human-readable `name` alongside the `customAttributeId`. For closed attributes, `closedCustomAttributeIds` is an array of `{ id, content }` objects, where `content` is the selected option's display label.
+    Each of these fields is sent whenever the contact has a value for it; Bridge does not guarantee that the CRM group and the owner group exclude each other. Read each one independently.
+
+    Each entry in `openAttributes` and `closedAttributes` carries the `customAttributeId` and, when the attribute has one, a human-readable `name`. For closed attributes, `closedCustomAttributeIds` is an array of `{ id, content }` objects, where `content` is the selected option's display label; an option whose label cannot be resolved is left out of the array.
 
     <CodeGroup>
 
@@ -378,6 +380,7 @@ Triggered when contact records are created, updated, or deleted.
           }
         ],
         "internalUserOwnerId": "user_789",
+        "internalUserOwnerEmail": "owner@example.com",
         "createdAt": "2026-01-05T15:47:49.000Z",
         "updatedAt": "2026-01-15T10:32:00.000Z"
       }
@@ -396,6 +399,8 @@ Triggered when contact records are created, updated, or deleted.
 
 Triggered as a call moves through its lifecycle. Bridge emits at most one webhook per lifecycle phase per call, so your integration receives a clean four-phase timeline (created, ringing, started, finished) rather than every intermediate state transition Bridge writes internally.
 
+The event type does not name the phase: `call.created` is sent when the call record is created, and `call.updated` every time it is modified afterwards. Several phases therefore arrive as `call.updated`; read the phase from the payload as the table below shows.
+
 The current phase is derivable from the call state and the participants' statuses:
 
 | Phase    | How to detect                                                            |
@@ -407,6 +412,8 @@ The current phase is derivable from the call state and the participants' statuse
 
 Missed calls (nobody answered) skip the started phase — the integration receives created, ringing, and finished only.
 
+Fields with no value are left out of the payload. `errorReason` is present only when the call ended with an error, for example `NO_ANSWER`. `participants.internal` and `participants.external` are each left out when they have no participants, and `participants` is left out when both are empty. In each participant, `userId` is always present; `name`, `email`, `status`, `joinedAt` and `leftAt` appear only when they have a value.
+
 Once a call finishes, Bridge runs the recording through an asynchronous AI transcription pipeline. When the transcript is ready, the integration receives an additional `call.transcription.created` event with the full transcript broken down into time-coded segments per speaker. This event arrives **after** the `call.updated (finished)` event, typically several seconds to a few minutes later depending on call length. Diarization (multi-speaker labelling) depends on the audio source quality — mono recordings may produce a single speaker label for the entire transcript.
 
 <Tabs>
@@ -414,7 +421,7 @@ Once a call finishes, Bridge runs the recording through an asynchronous AI trans
     | Event Type                    | Description                                                 |
     | ----------------------------- | ----------------------------------------------------------- |
     | `call.created`                | A new call was provisioned                                  |
-    | `call.updated`                | A call lifecycle phase changed (ringing, started, finished) |
+    | `call.updated`                | The call changed; carries the ringing, started and finished phases |
     | `call.transcription.created`  | The AI transcript for a finished call is ready              |
   </Tab>
   <Tab title="Example payloads">
@@ -559,7 +566,7 @@ Once a call finishes, Bridge runs the recording through an asynchronous AI trans
 
     </CodeGroup>
 
-    Each transcript segment carries the diarized `speaker` label (typically `"0"`, `"1"`, ...), the `text`, and `start`/`end` offsets in seconds from the call start.
+    Each transcript segment carries the diarized `speaker` label (typically `"0"`, `"1"`, ...), the `text`, and `start`/`end` offsets in seconds from the call start. `start` and `end` are numbers, and each is left out when Bridge cannot read it as a number. In the transcription payload, `transcriptionId`, `conversationId`, `duration`, `startedAt` and `finishedAt` are each left out when they have no value.
   </Tab>
 </Tabs>
 
@@ -570,6 +577,8 @@ Once a call finishes, Bridge runs the recording through an asynchronous AI trans
 <span className="bridge-version-badge">v1</span>
 
 Triggered when a meeting reaches the CREATED state. Meeting cancellations are surfaced through the corresponding email notification.
+
+Fields with no value are left out of the payload, `description` included. `provider` is present only when `providerType` is `TEAMS`, and it carries only the keys that have a value (`joinUrl`, `calendarEventId`, `chatId`, `providerMeetingId`).
 
 <Tabs>
   <Tab title="Event types">
@@ -590,6 +599,7 @@ Triggered when a meeting reaches the CREATED state. Meeting cancellations are su
         "conversationId": "conv_xyz",
         "messageId": "msg_xyz",
         "subject": "Meeting with John Smith",
+        "description": "Product demo and next steps",
         "providerType": "TEAMS",
         "status": "CREATED",
         "organizerInternalUserId": "user_internal_1",
@@ -621,6 +631,8 @@ Triggered once an email has been processed and the AI summary is available.
 
 The `sentFromBridge` field indicates direction: true for outbound emails sent from the workspace, false for inbound emails received.
 
+Fields with no value are left out of the payload. `recipientsCC` and `recipientsBCC` list the copied and blind-copied recipients in the same shape as `recipients`, and are left out when empty. Each recipient carries `recipientEmail` and, when Bridge has it, `recipientName`.
+
 <Tabs>
   <Tab title="Event types">
     | Event Type      | Description                                          |
@@ -644,7 +656,10 @@ The `sentFromBridge` field indicates direction: true for outbound emails sent fr
         "subject": "Project update",
         "sender": "jane@example.com",
         "recipients": [
-          { "recipientEmail": "john@example.com" }
+          { "recipientName": "John Smith", "recipientEmail": "john@example.com" }
+        ],
+        "recipientsCC": [
+          { "recipientName": "Ana Garcia", "recipientEmail": "ana@example.com" }
         ],
         "summary": "Jane confirms the project is on track and shares next steps.",
         "importance": "NORMAL",
@@ -745,6 +760,124 @@ Triggered when a pipeline record changes and when a stage action runs. [Pipeline
 
 ---
 
+## Conversation Updates
+
+<span className="bridge-version-badge">v1</span>
+
+Triggered when a conversation with external participants is created or changes: its status, its participants, a release, a reopen or a recreation. [Conversation events](/webhooks/conversations) describes every field, the lifecycle transitions and when no event is sent.
+
+<Tabs>
+  <Tab title="Event types">
+    | Event Type | Description |
+    | --- | --- |
+    | `conversation.created` | A conversation was created |
+    | `conversation.updated` | A payload field changed or the conversation was released, reopened or recreated |
+    | `conversation.deleted` | Part of the contract; no current flow emits it |
+  </Tab>
+  <Tab title="Example payloads">
+    <CodeGroup>
+
+    ```json Created
+    {
+      "eventId": "evt_conversation_001",
+      "eventType": "conversation.created",
+      "entity": "conversation",
+      "workspaceId": "ws_123",
+      "timestamp": "2026-01-15T10:00:00+00:00",
+      "payload": {
+        "id": "conv_123",
+        "conversationType": "ONE_EXTERNAL",
+        "conversationStateType": "ACTIVE",
+        "status": "ACTIVE",
+        "participants": {
+          "internals": ["user_1"],
+          "externals": ["contact_1"]
+        },
+        "sequence": "100000000000000001"
+      }
+    }
+    ```
+
+    ```json Released
+    {
+      "eventId": "evt_conversation_003",
+      "eventType": "conversation.updated",
+      "entity": "conversation",
+      "workspaceId": "ws_123",
+      "timestamp": "2026-01-15T11:00:00+00:00",
+      "payload": {
+        "id": "conv_123",
+        "conversationType": "ONE_EXTERNAL",
+        "conversationStateType": "ACTIVE",
+        "status": "RELEASED",
+        "participants": {
+          "internals": ["user_1", "user_2"],
+          "externals": ["contact_1"]
+        },
+        "releasedAt": "2026-01-15T11:00:00+00:00",
+        "releasedByType": "AI_AGENT",
+        "releasedRecoverable": true,
+        "changedFields": ["status", "releasedAt", "releasedByType", "releasedRecoverable"],
+        "lifecycle": { "transition": "released", "release": { "type": "SOFT" } },
+        "sequence": "100000000000000003"
+      }
+    }
+    ```
+
+    </CodeGroup>
+  </Tab>
+</Tabs>
+
+---
+
+## LeadScout Session Updates
+
+<span className="bridge-version-badge">v1</span>
+
+Triggered when a LeadScout session is created, changes stage or other tracked details, or is marked deleted. [LeadScout session events](/webhooks/leadscout-sessions) describes every field, the hand-off and drop details and when no event is sent.
+
+<Tabs>
+  <Tab title="Event types">
+    | Event Type | Description |
+    | --- | --- |
+    | `leadscout_session.created` | A session was created |
+    | `leadscout_session.updated` | A tracked field changed, for example the stage |
+    | `leadscout_session.deleted` | The session was marked deleted |
+  </Tab>
+  <Tab title="Example payload">
+    ```json
+    {
+      "eventId": "evt_leadscout_002",
+      "eventType": "leadscout_session.updated",
+      "entity": "leadscout_session",
+      "workspaceId": "ws_123",
+      "timestamp": "2026-11-01T10:12:34+00:00",
+      "payload": {
+        "id": "session_123",
+        "conversationId": "conv_123",
+        "externalUserId": "contact_1",
+        "stage": "HANDED_OFF",
+        "origin": "INBOUND",
+        "finalized": true,
+        "durationSeconds": 754,
+        "startedAt": "2026-11-01T10:00:00+00:00",
+        "qualifiedAt": "2026-11-01T10:10:00+00:00",
+        "handedOffAt": "2026-11-01T10:12:34+00:00",
+        "handedOffReason": "QUALIFIED_LEAD",
+        "handedOffOperatedBy": "ai_agent_1",
+        "handedOffOperatedByType": "AI_AGENT",
+        "externalUserPhone": "+15555550123",
+        "changedFields": ["stage", "finalized", "handedOffAt", "handedOffReason", "handedOffOperatedBy", "handedOffOperatedByType"],
+        "stageTransition": { "from": "QUALIFIED", "to": "HANDED_OFF" },
+        "sequence": "200000000000000007"
+      }
+    }
+    ```
+  </Tab>
+</Tabs>
+
+---
+
 ## Notes
 
 - Bridge may add new event categories in the future.
@@ -759,3 +892,5 @@ Triggered when a pipeline record changes and when a stage action runs. [Pipeline
 - [Verifying Signatures](/webhooks/verifying-signatures)
 - [Console Configuration](/webhooks/configuration)
 - [Pipeline record events](/webhooks/pipeline-records)
+- [Conversation events](/webhooks/conversations)
+- [LeadScout session events](/webhooks/leadscout-sessions)
