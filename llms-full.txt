@@ -5338,117 +5338,48 @@ Source: https://docs.bridge.new/api-reference/conversations-api/send-a-template
 
 **operationId:** `send_template_bridge_api_v1_workspaces__workspaceId__conversations__conversationId__send_template_post`
 
-Send one WhatsApp provider template into an existing conversation, as a single message.
+Send one WhatsApp provider template into an existing conversation, as one message read by every WhatsApp Contact of
+the conversation. The sender is the API key, shown in Bridge with its sender name, not a Bridge User. To start a
+conversation with a template, use `POST /bridge/api/v1/workspaces/{workspaceId}/conversations` with
+`onboardingTemplates`.
 
-Bridge writes one message, read by every WhatsApp Contact of the conversation. The sender is the system, not a
-Bridge User. To start a conversation with a template, use
-`POST /bridge/api/v1/workspaces/{workspaceId}/conversations` with `onboardingTemplates`.
+The conversation must be active, not handled by an Agent, and have at least one WhatsApp Contact. The template must
+be a provider template of the workspace, approved for the line and language of every WhatsApp Contact. Send it by
+`template.id` (the request takes no `name`), with `template.parameters` keyed as
+`GET /bridge/api/v1/workspaces/{workspaceId}/templates/{templateId}` returns them. To replace the header file, send
+`template.media` with its `type` and a `mediaId` or a public `https` `url`.
 
-The template must be a provider template of the workspace, approved for the WhatsApp line of every Contact of the
-conversation, in the language Bridge sends to that Contact. A marketing or utility template is also subject to the
-workspace's promotional cooldown: Bridge sends it only when no Contact of the conversation is inside it, and
-records the send for each Contact, as it does for a send from the Bridge app. The cooldown is the same setting
-Bridge applies to these sends in the app, with its default when the workspace has not changed it. The conversation
-must belong to the workspace of the API key, have at least one WhatsApp Contact and have sent its opening template,
-unless this template opens it (see below). It must not be released, handled by an Agent or otherwise not active.
+A marketing or utility template is subject to the workspace's promotional cooldown for each Contact of the
+conversation, and it opens a conversation that has no opening template yet. The `Idempotency-Key` header is
+required: 1 to 255 characters, kept for 24 hours. The same key with the same send answers 201 with
+`Idempotent-Replayed: true` and sends nothing again. A 201 means Bridge stored the message for sending; see
+[Responses and retries](https://docs.bridge.new/guides/responses.md).
 
-A conversation can have no opening template yet, for example one started by a call or an email. A marketing or
-utility template sent into it becomes its opening template. Once the conversation has its opening template, every
-template still passes the usual checks: the promotional cooldown (`BRIDGE_CONVERSATION_0406`), an opening
-template that is still being sent (`BRIDGE_CONVERSATION_0613`), Contact consent and WhatsApp approval. A template
-of another category cannot open the conversation and is refused until it has its opening template.
+Errors:
+- 403 `BRIDGE_CORE_0301`: `workspaceId` is not the workspace of the API key. 422 with the field in `errors[]`: the
+  body or the `Idempotency-Key` header is invalid.
+- 404 `BRIDGE_CONVERSATION_0001`, `BRIDGE_TEMPLATE_0001`, `BRIDGE_PRELOAD_FILE_0001 | PRELOAD_FILE_NOT_FOUND`: the
+  conversation, template or file is not in the workspace.
+- 409 `BRIDGE_CONVERSATION_0007`: the conversation was released. 409 `BRIDGE_CONVERSATION_0011`: an Agent is
+  handling it. 409 `BRIDGE_CONVERSATION_0004`: its `status` is `BLOCKED` or `GHOST` (created with `status` `GHOST`
+  or by a campaign). Do not send templates into it; to write to the Contact, start a conversation with
+  `POST /bridge/api/v1/workspaces/{workspaceId}/conversations`.
+- 409 `BRIDGE_CONVERSATION_0609`: the conversation has no opening template and this template is not marketing or
+  utility. 409 `BRIDGE_CONVERSATION_0613`: the opening template is still being sent.
+- 409 `BRIDGE_CONVERSATION_0406`: a Contact is inside the promotional cooldown; `Retry-After` gives the wait.
+- 409 `BRIDGE_CORE_1201`: a request with this `Idempotency-Key` is still running or was cut off. 422
+  `BRIDGE_CORE_1202`: the key was used for another send.
+- 422 `BRIDGE_CONVERSATION_0201`: the conversation has no WhatsApp Contact. 422 `BRIDGE_COMMERCIAL_CONSENT_0203`: a
+  Contact opted out of commercial messages.
+- 400 `BRIDGE_TEMPLATE_0006`: the template is not approved for a Contact's line and language. 400
+  `BRIDGE_PRELOAD_FILE_0002 | PRELOAD_FILE_IS_PENDING`: the file is not usable yet.
+- 422 `BRIDGE_TEMPLATE_0007`, `BRIDGE_TEMPLATE_0010`, `BRIDGE_TEMPLATE_0009`: a variable is missing, unknown or has
+  an invalid value.
+- 422 `BRIDGE_TEMPLATE_0011`, `BRIDGE_TEMPLATE_0012`, `BRIDGE_TEMPLATE_0013`: header media sent to a template
+  without a media header, of the wrong type (a document must be a PDF), or missing when the template needs it.
 
-`template.id` is required: the request takes no template name, and a body with `template.name` fails with 422.
-If you only know the template's name, `GET /bridge/api/v1/workspaces/{workspaceId}/templates/{templateId}` accepts
-the name in place of `templateId` and returns the `id`. `template.parameters` holds the values of the template's
-variables, keyed by the variable `key` that `GET /bridge/api/v1/workspaces/{workspaceId}/templates/{templateId}`
-returns. A template whose header is an
-image, video, GIF or PDF document sends that file. To send your own file as the template's header (the file shown
-at the top of the message) instead, send `template.media` with its `type` (`IMAGE`, `VIDEO`, `GIF` or `DOCUMENT`,
-the type of the header) and either the `mediaId` of a file uploaded with `POST /bridge/api/v1/workspaces/{workspaceId}/files` or a
-public `https` `url`. With `url`, Bridge downloads the file asynchronously: the result of the download is not part
-of the 201 response, and a download that fails is not reported in it. A document header must be a PDF.
-
-The `Idempotency-Key` header is required: 1 to 255 characters, kept for 24 hours. Use a new key for each send and
-reuse it only to retry that send. Two requests are the same send when they have the same `conversationId`,
-`template.id`, `parameters` and `media`.
-
-- The `Idempotency-Key` header is missing, empty or longer than 255 characters: 422 with the field in `errors[]`.
-  Send a valid key.
-- Same key and same send: 201 with the first message and `Idempotent-Replayed: true`. Bridge sends nothing
-  again.
-- Same key and a different send, such as another body or another conversation: 422 `BRIDGE_CORE_1202`. Use a new
-  key for the new send.
-- Same key while the first request is still running: 409 `BRIDGE_CORE_1201`. Retry with the same key after a
-  pause.
-- First request failed before it stored anything: Bridge frees the key. Fix the cause and retry with the same
-  key.
-- First request cut off after it stored the message: the key answers 409 `BRIDGE_CORE_1201` for up to 24 hours.
-  The message may exist: ask a Bridge User to check the conversation before you send again with a new key.
-
-Errors. A request with several problems is answered with the first one Bridge finds, so fix that error and send
-again: another may follow.
-
-- 404 `BRIDGE_TEMPLATE_0001`: no provider template of the workspace has that `id`. Send the `id` of a provider
-  template of the workspace.
-- 404 `BRIDGE_PRELOAD_FILE_0001 | PRELOAD_FILE_NOT_FOUND`: `template.media.mediaId` is not a file of the
-  workspace. Upload the file with `POST /bridge/api/v1/workspaces/{workspaceId}/files` and send the `mediaId` it
-  returns.
-- 400 `BRIDGE_PRELOAD_FILE_0002 | PRELOAD_FILE_IS_PENDING`: the file is not usable yet. If it is still uploading,
-  finish the upload and retry with the same `mediaId`. If its upload was cancelled, upload a new file and send
-  the new `mediaId`.
-- 404 `BRIDGE_CONVERSATION_0001`: the conversation does not exist in the workspace. Send the `conversationId` of a
-  conversation of the workspace.
-- 409 `BRIDGE_CONVERSATION_0007`: the conversation was released. This operation does not recover it. Start it
-  again with `POST /bridge/api/v1/workspaces/{workspaceId}/conversations`, requesting the same Contacts and
-  lines: Bridge recovers a released conversation when it can.
-- 409 `BRIDGE_CONVERSATION_0011`: an Agent is handling the conversation. Check it with
-  `GET /bridge/api/v1/workspaces/{workspaceId}/conversations/{conversationId}` and retry when its `status` is
-  `ACTIVE`.
-- 409 `BRIDGE_CONVERSATION_0004`: the conversation is not active, for example blocked or deleted. Check its
-  `status` with `GET /bridge/api/v1/workspaces/{workspaceId}/conversations/{conversationId}` and retry only when
-  it is `ACTIVE`.
-- 409 `BRIDGE_CONVERSATION_0609`: the conversation's opening template has not been sent, and this template is not
-  a marketing or utility one. Send a marketing or utility template: it becomes the opening template.
-- 409 `BRIDGE_CONVERSATION_0613`: another request is opening the conversation with its opening template, or that
-  template is still being sent. Retry in a few seconds: the block lasts at most 120 seconds after the opening
-  template was created. Two requests that open the same pending conversation at the same time cannot both send:
-  one of them gets this error. In a workspace with a cooldown, it can get `BRIDGE_CONVERSATION_0406` instead, when
-  the other request reserved the Contact's cooldown first.
-- 422 `BRIDGE_CONVERSATION_0201`: the conversation has no WhatsApp Contact. Send into a conversation that has one:
-  `GET /bridge/api/v1/workspaces/{workspaceId}/conversations/{conversationId}` lists its participants.
-- 422 `BRIDGE_COMMERCIAL_CONSENT_0203`: the workspace enforces commercial consent and a Contact opted out or
-  revoked it. Bridge sends no template of any category to any Contact of the conversation. Do not retry: it fails
-  the same way while that consent state stays, so stop sending templates into this conversation until the Contact
-  accepts messages again.
-- 409 `BRIDGE_CONVERSATION_0406`: the template is a marketing or utility template and a Contact of the
-  conversation is inside the workspace's promotional cooldown, the same setting that throttles these sends in
-  Bridge, with its default when the workspace has not changed it. It means another send already holds the
-  Contact's cooldown: Bridge counts the sends it recorded or is recording, not whether WhatsApp delivered them.
-  `extra.contactIds` lists those Contacts and `extra.retryAfterSeconds` is the longest wait left, also in the
-  `Retry-After` header. Bridge sent nothing to any Contact. Retry after that many seconds. Bridge reserves each
-  Contact's cooldown before it stores the message, so two marketing or utility sends that compete for the same
-  Contact cannot both go out: one of them gets this error.
-- 400 `BRIDGE_TEMPLATE_0006`: the template is not approved for the line and language of at least one WhatsApp
-  Contact of the conversation, or a Contact's line has no WhatsApp Business account. Use a template approved for
-  the line and language of every Contact of the conversation.
-- 422 `BRIDGE_TEMPLATE_0007`: a required variable is missing. Send every variable marked `callerMustSupply: true`
-  in `template.parameters`.
-- 422 `BRIDGE_TEMPLATE_0010`: a key is not a variable of the template, or the template takes no parameters. Send
-  only the keys that `GET /bridge/api/v1/workspaces/{workspaceId}/templates/{templateId}` returns.
-- 422 `BRIDGE_TEMPLATE_0009`: a value breaks WhatsApp's rules for a variable. Correct the value, following
-  [WhatsApp value rules](https://docs.bridge.new/templates-and-parameters.md#whatsapp-value-rules).
-- 422 `BRIDGE_TEMPLATE_0011`: you sent `template.media` and the template has no media header. Remove
-  `template.media`.
-- 422 `BRIDGE_TEMPLATE_0012`: `template.media.type` is not the type of the template's header, in the template's
-  language or in a Contact's, or the uploaded file is not of that `type`, or it is a document header and the uploaded file is not a
-  PDF. `extra` carries `expectedType` and `providedType` (the file's extension, such as `DOCX`, for a document
-  that is not a PDF). Send `type` equal to `expectedType` and, with `mediaId`, upload a file of that type; for a
-  `DOCUMENT` header, upload a PDF.
-- 422 `BRIDGE_TEMPLATE_0013`: the template has a media header (image, video, GIF or document) and no
-  file to send. Send `template.media`, or ask for a file to be configured on the template.
-
-See [Send a template](https://docs.bridge.new/guides/send-template.md#send-a-template-into-an-existing-conversation).
+What to do for each error: [Send a template](https://docs.bridge.new/guides/send-template.md#if-the-request-is-rejected). Retries with the
+same key: [Retry with the same key](https://docs.bridge.new/guides/send-template.md#retry-with-the-same-key).
 
 [Exact OpenAPI contract](https://docs.bridge.new/api-reference/openapi.yaml)
 
@@ -11303,52 +11234,25 @@ Source: https://docs.bridge.new/es/api-reference/conversations-api/enviar-planti
 
 **operationId:** `send_template_bridge_api_v1_workspaces__workspaceId__conversations__conversationId__send_template_post`
 
-Envía una plantilla de proveedor de WhatsApp a una conversación existente, como un único mensaje.
+Envía una plantilla de proveedor de WhatsApp a una conversación existente, como un único mensaje que leen todos los contactos de WhatsApp de la conversación. El remitente es la API key, que Bridge muestra con su nombre de remitente, no un Usuario de Bridge. Para iniciar una conversación con una plantilla, usa `POST /bridge/api/v1/workspaces/{workspaceId}/conversations` con `onboardingTemplates`.
 
-Bridge escribe un mensaje, que leen todos los contactos de WhatsApp de la conversación. El remitente es el sistema, no un Usuario de Bridge. Para iniciar una conversación con una plantilla, usa
-`POST /bridge/api/v1/workspaces/{workspaceId}/conversations` con `onboardingTemplates`.
+La conversación debe estar activa, no atendida por un Agente y tener al menos un contacto de WhatsApp. La plantilla debe ser una plantilla de proveedor del workspace, aprobada para la línea y el idioma de cada contacto de WhatsApp. Envíala por `template.id` (la solicitud no admite `name`), con `template.parameters` indexados como los devuelve `GET /bridge/api/v1/workspaces/{workspaceId}/templates/{templateId}`. Para reemplazar el archivo del encabezado, envía `template.media` con su `type` y un `mediaId` o una `url` `https` pública.
 
-La plantilla debe ser una plantilla de proveedor del workspace, aprobada para la línea de WhatsApp de cada contacto de la conversación, en el idioma en que Bridge la envía a ese contacto. Una plantilla de marketing o de utilidad también está sujeta al periodo de espera promocional del workspace: Bridge solo la envía cuando ningún contacto de la conversación está dentro de él, y registra el envío de cada contacto, como hace con un envío desde la app de Bridge. El periodo de espera es la misma configuración que Bridge aplica a estos envíos en la app, con su valor predeterminado cuando el workspace no lo ha cambiado. La conversación debe pertenecer al workspace de la API key, tener al menos un contacto de WhatsApp y haber enviado su plantilla inicial, salvo que esta plantilla la abra (ver más abajo). No debe estar liberada, atendida por un Agente ni inactiva por otro motivo.
+Una plantilla de marketing o de utilidad está sujeta al periodo de espera promocional del workspace para cada contacto de la conversación, y abre una conversación que aún no tiene plantilla inicial. El encabezado `Idempotency-Key` es obligatorio: de 1 a 255 caracteres, se conserva 24 horas. La misma clave con el mismo envío responde 201 con `Idempotent-Replayed: true` y no vuelve a enviar nada. Un 201 significa que Bridge guardó el mensaje para enviarlo; consulta [Respuestas, errores y reintentos](https://docs.bridge.new/es/guides/responses.md).
 
-Una conversación puede no tener todavía plantilla inicial, por ejemplo una iniciada por una llamada o por correo electrónico. Una plantilla de marketing o de utilidad enviada a ella pasa a ser su plantilla inicial. Cuando la conversación ya tiene su plantilla inicial, cualquier plantilla sigue pasando las comprobaciones habituales: el periodo de espera promocional (`BRIDGE_CONVERSATION_0406`), una plantilla inicial que aún se está enviando (`BRIDGE_CONVERSATION_0613`), el consentimiento del contacto y la aprobación de WhatsApp. Una plantilla de otra categoría no puede abrir la conversación y se rechaza hasta que esta tenga su plantilla inicial.
+Errores:
+- 403 `BRIDGE_CORE_0301`: `workspaceId` no es el workspace de la API key. 422 con el campo en `errors[]`: el cuerpo o el encabezado `Idempotency-Key` no es válido.
+- 404 `BRIDGE_CONVERSATION_0001`, `BRIDGE_TEMPLATE_0001`, `BRIDGE_PRELOAD_FILE_0001 | PRELOAD_FILE_NOT_FOUND`: la conversación, la plantilla o el archivo no está en el workspace.
+- 409 `BRIDGE_CONVERSATION_0007`: la conversación fue liberada. 409 `BRIDGE_CONVERSATION_0011`: la atiende un Agente. 409 `BRIDGE_CONVERSATION_0004`: su `status` es `BLOCKED` o `GHOST` (creada con `status` `GHOST` o por una campaña). No envíes plantillas en ella; para escribir al contacto, inicia una conversación con `POST /bridge/api/v1/workspaces/{workspaceId}/conversations`.
+- 409 `BRIDGE_CONVERSATION_0609`: la conversación no tiene plantilla inicial y esta plantilla no es de marketing ni de utilidad. 409 `BRIDGE_CONVERSATION_0613`: la plantilla inicial aún se está enviando.
+- 409 `BRIDGE_CONVERSATION_0406`: un contacto está dentro del periodo de espera promocional; `Retry-After` indica la espera.
+- 409 `BRIDGE_CORE_1201`: una solicitud con este `Idempotency-Key` sigue en curso o se cortó. 422 `BRIDGE_CORE_1202`: la clave se usó para otro envío.
+- 422 `BRIDGE_CONVERSATION_0201`: la conversación no tiene contacto de WhatsApp. 422 `BRIDGE_COMMERCIAL_CONSENT_0203`: un contacto rechazó los mensajes comerciales.
+- 400 `BRIDGE_TEMPLATE_0006`: la plantilla no está aprobada para la línea y el idioma de un contacto. 400 `BRIDGE_PRELOAD_FILE_0002 | PRELOAD_FILE_IS_PENDING`: el archivo aún no se puede usar.
+- 422 `BRIDGE_TEMPLATE_0007`, `BRIDGE_TEMPLATE_0010`, `BRIDGE_TEMPLATE_0009`: falta una variable, es desconocida o tiene un valor no válido.
+- 422 `BRIDGE_TEMPLATE_0011`, `BRIDGE_TEMPLATE_0012`, `BRIDGE_TEMPLATE_0013`: se envió multimedia de encabezado a una plantilla sin encabezado multimedia, de un tipo incorrecto (un documento debe ser PDF), o falta cuando la plantilla la necesita.
 
-`template.id` es obligatorio: la solicitud no admite el nombre de la plantilla, y un cuerpo con `template.name` falla con 422. Si solo conoces el nombre de la plantilla, `GET /bridge/api/v1/workspaces/{workspaceId}/templates/{templateId}` acepta el nombre en lugar de `templateId` y devuelve el `id`. `template.parameters` contiene los valores de las variables de la plantilla, indexados por la `key` de la variable que devuelve
-`GET /bridge/api/v1/workspaces/{workspaceId}/templates/{templateId}`. Una plantilla cuyo encabezado es una imagen, un video, un GIF o un documento PDF envía ese archivo. Para enviar tu propio archivo como encabezado de la plantilla (el archivo que se muestra en la parte superior del mensaje), envía `template.media` con su `type` (`IMAGE`, `VIDEO`, `GIF` o `DOCUMENT`, el tipo del encabezado) y el `mediaId` de un archivo subido con `POST /bridge/api/v1/workspaces/{workspaceId}/files` o una `url` `https` pública. Con `url`, Bridge descarga el archivo de forma asíncrona: el resultado de la descarga no forma parte de la respuesta 201, y una descarga que falla no se informa en ella. Un encabezado de documento debe ser un PDF.
-
-La cabecera HTTP `Idempotency-Key` es obligatoria: de 1 a 255 caracteres, y Bridge la conserva 24 horas. Usa una clave nueva para cada envío y reutilízala solo para reintentar ese envío. Dos solicitudes son el mismo envío cuando tienen el mismo `conversationId`, el mismo `template.id`, los mismos `parameters` y el mismo `media`.
-
-- La cabecera HTTP `Idempotency-Key` falta, está vacía o tiene más de 255 caracteres: 422 con el campo en `errors[]`. Envía una clave válida.
-- Misma clave y mismo envío: 201 con el primer mensaje y `Idempotent-Replayed: true`. Bridge no envía nada de nuevo.
-- Misma clave y un envío distinto, por ejemplo otro cuerpo u otra conversación: 422 `BRIDGE_CORE_1202`. Usa una clave nueva para el envío nuevo.
-- Misma clave mientras la primera solicitud sigue en curso: 409 `BRIDGE_CORE_1201`. Reintenta con la misma clave después de una pausa.
-- La primera solicitud falló antes de guardar nada: Bridge libera la clave. Corrige la causa y reintenta con la misma clave.
-- La primera solicitud se interrumpió después de guardar el mensaje: la clave responde 409 `BRIDGE_CORE_1201` hasta por 24 horas. El mensaje puede existir: pídele a un Usuario de Bridge que revise la conversación antes de enviar de nuevo con una clave nueva.
-
-Errores. Una solicitud con varios problemas se responde con el primero que Bridge encuentra, así que corrige ese error y envía de nuevo: puede aparecer otro.
-
-- 404 `BRIDGE_TEMPLATE_0001`: ninguna plantilla de proveedor del workspace tiene ese `id`. Envía el `id` de una plantilla de proveedor del workspace.
-- 404 `BRIDGE_PRELOAD_FILE_0001 | PRELOAD_FILE_NOT_FOUND`: `template.media.mediaId` no es un archivo del workspace. Sube el archivo con `POST /bridge/api/v1/workspaces/{workspaceId}/files` y envía el `mediaId` que devuelve.
-- 400 `BRIDGE_PRELOAD_FILE_0002 | PRELOAD_FILE_IS_PENDING`: el archivo aún no se puede usar. Si todavía se está subiendo, termina la carga y reintenta con el mismo `mediaId`. Si se canceló su carga, sube un archivo nuevo y envía el nuevo `mediaId`.
-- 404 `BRIDGE_CONVERSATION_0001`: la conversación no existe en el workspace. Envía el `conversationId` de una conversación del workspace.
-- 409 `BRIDGE_CONVERSATION_0007`: la conversación fue liberada. Esta operación no la recupera. Vuelve a iniciarla con `POST /bridge/api/v1/workspaces/{workspaceId}/conversations`, solicitando los mismos contactos y líneas: Bridge recupera una conversación liberada cuando puede.
-- 409 `BRIDGE_CONVERSATION_0011`: un Agente está atendiendo la conversación. Consúltala con
-  `GET /bridge/api/v1/workspaces/{workspaceId}/conversations/{conversationId}` y reintenta cuando su `status` sea
-  `ACTIVE`.
-- 409 `BRIDGE_CONVERSATION_0004`: la conversación no está activa, por ejemplo porque está bloqueada o eliminada. Consulta su `status` con `GET /bridge/api/v1/workspaces/{workspaceId}/conversations/{conversationId}` y reintenta solo cuando sea `ACTIVE`.
-- 409 `BRIDGE_CONVERSATION_0609`: la plantilla inicial de la conversación no se ha enviado y esta plantilla no es de marketing ni de utilidad. Envía una plantilla de marketing o de utilidad: pasa a ser la plantilla inicial.
-- 409 `BRIDGE_CONVERSATION_0613`: otra solicitud está abriendo la conversación con su plantilla inicial, o esa plantilla aún se está enviando. Reintenta en unos segundos: el bloqueo dura como máximo 120 segundos desde que se creó la plantilla inicial. Dos solicitudes que abren a la vez la misma conversación pendiente no pueden enviar las dos: una recibe este error. En un workspace con periodo de espera, puede recibir en su lugar `BRIDGE_CONVERSATION_0406`, cuando la otra solicitud reservó antes el periodo de espera del contacto.
-- 422 `BRIDGE_CONVERSATION_0201`: la conversación no tiene ningún contacto de WhatsApp. Envía a una conversación que tenga uno: `GET /bridge/api/v1/workspaces/{workspaceId}/conversations/{conversationId}` lista sus participantes.
-- 422 `BRIDGE_COMMERCIAL_CONSENT_0203`: el workspace exige consentimiento comercial y un contacto lo rechazó o lo revocó. Bridge no envía ninguna plantilla, de ninguna categoría, a ningún contacto de la conversación. No reintentes: falla igual mientras ese estado de consentimiento se mantenga, así que deja de enviar plantillas a esta conversación hasta que el contacto vuelva a aceptar mensajes.
-- 409 `BRIDGE_CONVERSATION_0406`: la plantilla es de marketing o de utilidad y un contacto de la conversación está dentro del periodo de espera promocional del workspace, la misma configuración que limita estos envíos en Bridge, con su valor predeterminado cuando el workspace no lo ha cambiado. Significa que otro envío ya tiene reservado el periodo de espera del contacto: Bridge cuenta los envíos que registró o está registrando, no si WhatsApp los entregó. `extra.contactIds` lista esos contactos y `extra.retryAfterSeconds` es la espera más larga que queda, también en la cabecera `Retry-After`. Bridge no envió nada a ningún contacto. Reintenta pasados esos segundos. Bridge reserva el periodo de espera de cada contacto antes de guardar el mensaje, así que dos envíos de marketing o de utilidad que compiten por el mismo contacto no pueden salir los dos: uno recibe este error.
-- 400 `BRIDGE_TEMPLATE_0006`: la plantilla no está aprobada para la línea y el idioma de al menos un contacto de WhatsApp de la conversación, o la línea de un contacto no tiene cuenta de WhatsApp Business. Usa una plantilla aprobada para la línea y el idioma de cada contacto de la conversación.
-- 422 `BRIDGE_TEMPLATE_0007`: falta una variable obligatoria. Envía en `template.parameters` todas las variables marcadas con `callerMustSupply: true`.
-- 422 `BRIDGE_TEMPLATE_0010`: una clave no es una variable de la plantilla, o la plantilla no admite parámetros. Envía solo las claves que devuelve `GET /bridge/api/v1/workspaces/{workspaceId}/templates/{templateId}`.
-- 422 `BRIDGE_TEMPLATE_0009`: un valor incumple las reglas de WhatsApp para una variable. Corrige el valor siguiendo las [reglas de valores de WhatsApp](https://docs.bridge.new/es/templates-and-parameters.md#whatsapp-value-rules).
-- 422 `BRIDGE_TEMPLATE_0011`: enviaste `template.media` y la plantilla no tiene encabezado multimedia. Quita `template.media`.
-- 422 `BRIDGE_TEMPLATE_0012`: `template.media.type` no es el tipo del encabezado de la plantilla, en el idioma de la plantilla o en el de algún contacto, o el archivo subido no es de ese `type`, o es un encabezado de documento y el archivo subido no es un PDF. `extra` incluye `expectedType` y `providedType` (la extensión del archivo, como `DOCX`, para un documento que no es PDF). Envía un `type` igual a `expectedType` y, con `mediaId`, sube un archivo de ese tipo; para un encabezado `DOCUMENT`, sube un PDF.
-- 422 `BRIDGE_TEMPLATE_0013`: la plantilla tiene un encabezado multimedia (imagen, video, GIF o documento) y no hay archivo que enviar. Envía `template.media` o pide que se configure un archivo en la plantilla.
-
-Consulta [Enviar plantilla](https://docs.bridge.new/es/guides/send-template.md#send-a-template-into-an-existing-conversation).
+Qué hacer con cada error: [Enviar una plantilla](https://docs.bridge.new/es/guides/send-template.md#if-the-request-is-rejected). Reintentos con la misma clave: [Reintenta con la misma clave](https://docs.bridge.new/es/guides/send-template.md#retry-with-the-same-key).
 
 [Contrato OpenAPI exacto](https://docs.bridge.new/es/api-reference/openapi.yaml)
 
@@ -17170,52 +17074,25 @@ Source: https://docs.bridge.new/pt-br/api-reference/conversations-api/enviar-mod
 
 **operationId:** `send_template_bridge_api_v1_workspaces__workspaceId__conversations__conversationId__send_template_post`
 
-Envia um template de provedor do WhatsApp para uma conversa existente, como uma única mensagem.
+Envia um template de provedor do WhatsApp para uma conversa existente, como uma única mensagem lida por todos os contatos de WhatsApp da conversa. O remetente é a API key, que o Bridge mostra com o nome de remetente dela, não um Usuário do Bridge. Para iniciar uma conversa com um template, use `POST /bridge/api/v1/workspaces/{workspaceId}/conversations` com `onboardingTemplates`.
 
-O Bridge grava uma mensagem, lida por todos os contatos de WhatsApp da conversa. O remetente é o sistema, não um Usuário do Bridge. Para iniciar uma conversa com um template, use
-`POST /bridge/api/v1/workspaces/{workspaceId}/conversations` com `onboardingTemplates`.
+A conversa deve estar ativa, não atendida por um Agente e ter pelo menos um contato de WhatsApp. O template deve ser um template de provedor do workspace, aprovado para a linha e o idioma de cada contato de WhatsApp. Envie-o por `template.id` (a requisição não aceita `name`), com `template.parameters` indexados como `GET /bridge/api/v1/workspaces/{workspaceId}/templates/{templateId}` os retorna. Para substituir o arquivo do cabeçalho, envie `template.media` com seu `type` e um `mediaId` ou uma `url` `https` pública.
 
-O template deve ser um template de provedor do workspace, aprovado para a linha de WhatsApp de cada contato da conversa, no idioma em que o Bridge o envia a esse contato. Um template de marketing ou de utilidade também está sujeito ao período de espera promocional do workspace: o Bridge só o envia quando nenhum contato da conversa está dentro dele, e registra o envio de cada contato, como faz com um envio feito pelo app do Bridge. O período de espera é a mesma configuração que o Bridge aplica a esses envios no app, com seu valor padrão quando o workspace não o alterou. A conversa deve pertencer ao workspace da API key, ter pelo menos um contato de WhatsApp e já ter enviado seu template inicial, a menos que este template a abra (veja abaixo). Ela não pode estar liberada, atendida por um Agente nem inativa por outro motivo.
+Um template de marketing ou de utilidade está sujeito ao período de espera promocional do workspace para cada contato da conversa, e abre uma conversa que ainda não tem template inicial. O cabeçalho `Idempotency-Key` é obrigatório: de 1 a 255 caracteres, mantido por 24 horas. A mesma chave com o mesmo envio responde 201 com `Idempotent-Replayed: true` e não envia nada de novo. Um 201 significa que o Bridge guardou a mensagem para envio; veja [Respostas, erros e novas tentativas](https://docs.bridge.new/pt-br/guides/responses.md).
 
-Uma conversa pode ainda não ter template inicial, por exemplo uma iniciada por uma chamada ou por e-mail. Um template de marketing ou de utilidade enviado a ela passa a ser seu template inicial. Quando a conversa já tem seu template inicial, qualquer template ainda passa pelas verificações habituais: o período de espera promocional (`BRIDGE_CONVERSATION_0406`), um template inicial que ainda está sendo enviado (`BRIDGE_CONVERSATION_0613`), o consentimento do contato e a aprovação do WhatsApp. Um template de outra categoria não pode abrir a conversa e é recusado até que ela tenha seu template inicial.
+Erros:
+- 403 `BRIDGE_CORE_0301`: `workspaceId` não é o workspace da API key. 422 com o campo em `errors[]`: o corpo ou o cabeçalho `Idempotency-Key` é inválido.
+- 404 `BRIDGE_CONVERSATION_0001`, `BRIDGE_TEMPLATE_0001`, `BRIDGE_PRELOAD_FILE_0001 | PRELOAD_FILE_NOT_FOUND`: a conversa, o template ou o arquivo não está no workspace.
+- 409 `BRIDGE_CONVERSATION_0007`: a conversa foi liberada. 409 `BRIDGE_CONVERSATION_0011`: um Agente a está atendendo. 409 `BRIDGE_CONVERSATION_0004`: o `status` dela é `BLOCKED` ou `GHOST` (criada com `status` `GHOST` ou por uma campanha). Não envie templates nela; para escrever ao contato, inicie uma conversa com `POST /bridge/api/v1/workspaces/{workspaceId}/conversations`.
+- 409 `BRIDGE_CONVERSATION_0609`: a conversa não tem template inicial e este template não é de marketing nem de utilidade. 409 `BRIDGE_CONVERSATION_0613`: o template inicial ainda está sendo enviado.
+- 409 `BRIDGE_CONVERSATION_0406`: um contato está dentro do período de espera promocional; `Retry-After` informa a espera.
+- 409 `BRIDGE_CORE_1201`: uma requisição com este `Idempotency-Key` ainda está em andamento ou foi interrompida. 422 `BRIDGE_CORE_1202`: a chave foi usada para outro envio.
+- 422 `BRIDGE_CONVERSATION_0201`: a conversa não tem contato de WhatsApp. 422 `BRIDGE_COMMERCIAL_CONSENT_0203`: um contato recusou mensagens comerciais.
+- 400 `BRIDGE_TEMPLATE_0006`: o template não está aprovado para a linha e o idioma de um contato. 400 `BRIDGE_PRELOAD_FILE_0002 | PRELOAD_FILE_IS_PENDING`: o arquivo ainda não pode ser usado.
+- 422 `BRIDGE_TEMPLATE_0007`, `BRIDGE_TEMPLATE_0010`, `BRIDGE_TEMPLATE_0009`: uma variável está ausente, é desconhecida ou tem um valor inválido.
+- 422 `BRIDGE_TEMPLATE_0011`, `BRIDGE_TEMPLATE_0012`, `BRIDGE_TEMPLATE_0013`: mídia de cabeçalho enviada para um template sem cabeçalho de mídia, de tipo errado (um documento deve ser PDF), ou ausente quando o template precisa dela.
 
-`template.id` é obrigatório: a requisição não aceita o nome do template, e um corpo com `template.name` falha com 422. Se você só conhece o nome do template, `GET /bridge/api/v1/workspaces/{workspaceId}/templates/{templateId}` aceita o nome no lugar de `templateId` e devolve o `id`. `template.parameters` contém os valores das variáveis do template, indexados pela `key` da variável que
-`GET /bridge/api/v1/workspaces/{workspaceId}/templates/{templateId}` devolve. Um template cujo cabeçalho é uma imagem, um vídeo, um GIF ou um documento PDF envia esse arquivo. Para enviar seu próprio arquivo como cabeçalho do template (o arquivo exibido no topo da mensagem), envie `template.media` com seu `type` (`IMAGE`, `VIDEO`, `GIF` ou `DOCUMENT`, o tipo do cabeçalho) e o `mediaId` de um arquivo enviado com `POST /bridge/api/v1/workspaces/{workspaceId}/files` ou uma `url` `https` pública. Com `url`, o Bridge baixa o arquivo de forma assíncrona: o resultado do download não faz parte da resposta 201, e um download que falha não é informado nela. Um cabeçalho de documento deve ser um PDF.
-
-O header HTTP `Idempotency-Key` é obrigatório: de 1 a 255 caracteres, e o Bridge o mantém por 24 horas. Use uma chave nova para cada envio e reutilize-a apenas para repetir esse envio. Duas requisições são o mesmo envio quando têm o mesmo `conversationId`, o mesmo `template.id`, os mesmos `parameters` e o mesmo `media`.
-
-- O header HTTP `Idempotency-Key` está ausente, vazio ou tem mais de 255 caracteres: 422 com o campo em `errors[]`. Envie uma chave válida.
-- Mesma chave e mesmo envio: 201 com a primeira mensagem e `Idempotent-Replayed: true`. O Bridge não envia nada de novo.
-- Mesma chave e um envio diferente, por exemplo outro corpo ou outra conversa: 422 `BRIDGE_CORE_1202`. Use uma chave nova para o novo envio.
-- Mesma chave enquanto a primeira requisição ainda está em andamento: 409 `BRIDGE_CORE_1201`. Tente de novo com a mesma chave depois de uma pausa.
-- A primeira requisição falhou antes de gravar qualquer coisa: o Bridge libera a chave. Corrija a causa e tente de novo com a mesma chave.
-- A primeira requisição foi interrompida depois de gravar a mensagem: a chave responde 409 `BRIDGE_CORE_1201` por até 24 horas. A mensagem pode existir: peça a um Usuário do Bridge que confira a conversa antes de enviar de novo com uma chave nova.
-
-Erros. Uma requisição com vários problemas é respondida com o primeiro que o Bridge encontra, então corrija esse erro e envie de novo: outro pode aparecer.
-
-- 404 `BRIDGE_TEMPLATE_0001`: nenhum template de provedor do workspace tem esse `id`. Envie o `id` de um template de provedor do workspace.
-- 404 `BRIDGE_PRELOAD_FILE_0001 | PRELOAD_FILE_NOT_FOUND`: `template.media.mediaId` não é um arquivo do workspace. Faça o upload do arquivo com `POST /bridge/api/v1/workspaces/{workspaceId}/files` e envie o `mediaId` que ele devolve.
-- 400 `BRIDGE_PRELOAD_FILE_0002 | PRELOAD_FILE_IS_PENDING`: o arquivo ainda não pode ser usado. Se ainda está sendo enviado, termine o upload e tente de novo com o mesmo `mediaId`. Se o upload foi cancelado, faça o upload de um arquivo novo e envie o novo `mediaId`.
-- 404 `BRIDGE_CONVERSATION_0001`: a conversa não existe no workspace. Envie o `conversationId` de uma conversa do workspace.
-- 409 `BRIDGE_CONVERSATION_0007`: a conversa foi liberada. Esta operação não a recupera. Inicie-a de novo com `POST /bridge/api/v1/workspaces/{workspaceId}/conversations`, solicitando os mesmos contatos e linhas: o Bridge recupera uma conversa liberada quando consegue.
-- 409 `BRIDGE_CONVERSATION_0011`: um Agente está atendendo a conversa. Consulte-a com
-  `GET /bridge/api/v1/workspaces/{workspaceId}/conversations/{conversationId}` e tente de novo quando seu `status` for
-  `ACTIVE`.
-- 409 `BRIDGE_CONVERSATION_0004`: a conversa não está ativa, por exemplo porque está bloqueada ou excluída. Consulte seu `status` com `GET /bridge/api/v1/workspaces/{workspaceId}/conversations/{conversationId}` e tente de novo só quando for `ACTIVE`.
-- 409 `BRIDGE_CONVERSATION_0609`: o template inicial da conversa não foi enviado e este template não é de marketing nem de utilidade. Envie um template de marketing ou de utilidade: ele passa a ser o template inicial.
-- 409 `BRIDGE_CONVERSATION_0613`: outra requisição está abrindo a conversa com seu template inicial, ou esse template ainda está sendo enviado. Tente de novo em alguns segundos: o bloqueio dura no máximo 120 segundos depois que o template inicial foi criado. Duas requisições que abrem ao mesmo tempo a mesma conversa pendente não podem ambas enviar: uma recebe este erro. Em um workspace com período de espera, ela pode receber `BRIDGE_CONVERSATION_0406` no lugar, quando a outra requisição reservou antes o período de espera do contato.
-- 422 `BRIDGE_CONVERSATION_0201`: a conversa não tem nenhum contato de WhatsApp. Envie para uma conversa que tenha um: `GET /bridge/api/v1/workspaces/{workspaceId}/conversations/{conversationId}` lista seus participantes.
-- 422 `BRIDGE_COMMERCIAL_CONSENT_0203`: o workspace exige consentimento comercial e um contato o recusou ou o revogou. O Bridge não envia nenhum template, de nenhuma categoria, a nenhum contato da conversa. Não tente de novo: falha da mesma forma enquanto esse estado de consentimento permanecer, então pare de enviar templates para esta conversa até que o contato volte a aceitar mensagens.
-- 409 `BRIDGE_CONVERSATION_0406`: o template é de marketing ou de utilidade e um contato da conversa está dentro do período de espera promocional do workspace, a mesma configuração que limita esses envios no Bridge, com seu valor padrão quando o workspace não a alterou. Significa que outro envio já reservou o período de espera do contato: o Bridge conta os envios que registrou ou está registrando, não se o WhatsApp os entregou. `extra.contactIds` lista esses contatos e `extra.retryAfterSeconds` é a maior espera restante, também no header `Retry-After`. O Bridge não enviou nada a nenhum contato. Tente de novo depois desse número de segundos. O Bridge reserva o período de espera de cada contato antes de gravar a mensagem, então dois envios de marketing ou de utilidade que disputam o mesmo contato não podem sair ambos: um recebe este erro.
-- 400 `BRIDGE_TEMPLATE_0006`: o template não está aprovado para a linha e o idioma de pelo menos um contato de WhatsApp da conversa, ou a linha de um contato não tem conta do WhatsApp Business. Use um template aprovado para a linha e o idioma de cada contato da conversa.
-- 422 `BRIDGE_TEMPLATE_0007`: falta uma variável obrigatória. Envie em `template.parameters` todas as variáveis marcadas com `callerMustSupply: true`.
-- 422 `BRIDGE_TEMPLATE_0010`: uma chave não é uma variável do template, ou o template não aceita parâmetros. Envie só as chaves que `GET /bridge/api/v1/workspaces/{workspaceId}/templates/{templateId}` devolve.
-- 422 `BRIDGE_TEMPLATE_0009`: um valor descumpre as regras do WhatsApp para uma variável. Corrija o valor seguindo as [regras de valores do WhatsApp](https://docs.bridge.new/pt-br/templates-and-parameters.md#whatsapp-value-rules).
-- 422 `BRIDGE_TEMPLATE_0011`: você enviou `template.media` e o template não tem cabeçalho de mídia. Remova `template.media`.
-- 422 `BRIDGE_TEMPLATE_0012`: `template.media.type` não é o tipo do cabeçalho do template, no idioma do template ou no de algum contato, ou o arquivo enviado não é desse `type`, ou é um cabeçalho de documento e o arquivo enviado não é um PDF. `extra` inclui `expectedType` e `providedType` (a extensão do arquivo, como `DOCX`, para um documento que não é PDF). Envie um `type` igual a `expectedType` e, com `mediaId`, faça o upload de um arquivo desse tipo; para um cabeçalho `DOCUMENT`, faça o upload de um PDF.
-- 422 `BRIDGE_TEMPLATE_0013`: o template tem um cabeçalho de mídia (imagem, vídeo, GIF ou documento) e não há arquivo para enviar. Envie `template.media` ou peça que um arquivo seja configurado no template.
-
-Veja [Enviar template](https://docs.bridge.new/pt-br/guides/send-template.md#send-a-template-into-an-existing-conversation).
+O que fazer em cada erro: [Enviar um template](https://docs.bridge.new/pt-br/guides/send-template.md#if-the-request-is-rejected). Tentativas com a mesma chave: [Tente de novo com a mesma chave](https://docs.bridge.new/pt-br/guides/send-template.md#retry-with-the-same-key).
 
 [Contrato OpenAPI exato](https://docs.bridge.new/pt-br/api-reference/openapi.yaml)
 
