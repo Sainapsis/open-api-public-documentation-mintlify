@@ -19,9 +19,9 @@ Return success only after durable acceptance. If storage is unavailable, return 
 
 The current sender makes up to **three HTTP attempts** for one delivery operation. It waits **one second**, then **two seconds**, before the remaining attempts. Any `2xx` response stops those attempts. A non-`2xx` response, a connection failure or a request exception can trigger the next attempt. The default socket timeout is **10 seconds** per attempt; acknowledge in a few seconds rather than relying on a 30-second allowance.
 
-The payload, signature and timestamp headers are reused within that delivery operation. These three attempts are a bound for one send operation, **not an end-to-end ceiling on all deliveries of an event**. If an upstream event is delivered again, it can invoke the sender again. No total retry count or replay horizon is promised here. Do not rely on a `Retry-After` response header to set Bridge's retry timing.
+The payload, signature and timestamp headers are reused within that delivery operation. These three attempts bound one send operation. The same event can arrive more than once, for example when an upstream event is delivered again: deduplicate it as described in [Duplicates and event identity](#duplicates-and-event-identity). Do not rely on a `Retry-After` response header to set Bridge's retry timing.
 
-If all attempts fail, the delivery is considered failed. Do not assume indefinite automatic retry or a public replay endpoint. For investigation, keep the event's workspace, type, ID and approximate time, and contact Bridge support. Do not include webhook credentials in support messages or application logs.
+If all attempts fail, the delivery is considered failed. To have it investigated, keep the event's workspace, type, ID and approximate time, and contact Bridge support. Do not include webhook credentials in support messages or application logs.
 
 ## Duplicates and event identity
 

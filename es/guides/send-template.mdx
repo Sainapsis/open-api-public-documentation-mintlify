@@ -175,7 +175,7 @@ Usa `POST .../conversations/{conversationId}/send-template` para enviar una plan
 
 ### Antes de enviar
 
-- La conversación está abierta. Se rechaza una conversación liberada o bloqueada, una eliminada o una que atiende un Agente. `GET .../conversations/{conversationId}` devuelve su `status`.
+- La conversación está abierta. Se rechaza una conversación liberada, bloqueada o fantasma, o una que atiende un Agente. `GET .../conversations/{conversationId}` devuelve su `status`.
 - La conversación tiene al menos un contacto de WhatsApp. Ya envió su plantilla inicial, o la plantilla que envías es de marketing o de utilidad y pasa a ser su plantilla inicial (consulta más abajo).
 - La plantilla es una plantilla de proveedor de tu workspace, aprobada para la línea de cada contacto de WhatsApp de la conversación, en el idioma en que Bridge la envía a ese contacto. Consulta sus variables como en el paso 1.
 - Tienes una `Idempotency-Key` para este envío.
@@ -291,7 +291,7 @@ Bridge reserva el periodo de espera de cada contacto de la conversación antes d
 | `BRIDGE_CONVERSATION_0001` | La conversación no existe en tu workspace. Envía el `conversationId` de una de tus conversaciones. |
 | `BRIDGE_CONVERSATION_0007` | La conversación fue liberada. Vuelve a iniciarla con `POST .../conversations`, solicitando los mismos contactos y líneas. |
 | `BRIDGE_CONVERSATION_0011` | Un Agente está atendiendo la conversación. Consúltala con `GET .../conversations/{conversationId}` y reintenta cuando su `status` sea `ACTIVE`. |
-| `BRIDGE_CONVERSATION_0004` | La conversación no está activa. Reintenta solo cuando su `status` sea `ACTIVE`. |
+| `BRIDGE_CONVERSATION_0004` | La conversación está bloqueada o es una conversación fantasma (`status` `BLOCKED` o `GHOST`), como una creada con `status` `GHOST` o por una campaña. No envíes plantillas a esa conversación; para escribirle al contacto, inicia una conversación con `POST .../conversations`. |
 | `BRIDGE_CONVERSATION_0609` | La conversación aún no tiene plantilla inicial y esta plantilla no es de marketing ni de utilidad. Envía una plantilla de marketing o de utilidad: pasa a ser la plantilla inicial. |
 | `BRIDGE_CONVERSATION_0613` | Otra solicitud está abriendo la conversación con su plantilla inicial, o esa plantilla aún se está enviando. Reintenta en unos segundos: el bloqueo dura como máximo 120 segundos desde que se creó la plantilla inicial. Dos solicitudes que abren a la vez la misma conversación pendiente no pueden enviar las dos: una recibe este error, o `BRIDGE_CONVERSATION_0406`. La primera solicitud ya abrió la conversación: envía de nuevo solo si aún necesitas una segunda plantilla. |
 | `BRIDGE_CONVERSATION_0201` | La conversación no tiene ningún contacto de WhatsApp. Envía a una conversación que tenga uno: `GET .../conversations/{conversationId}` lista sus participantes. |

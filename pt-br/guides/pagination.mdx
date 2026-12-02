@@ -104,7 +104,7 @@ Trate o cursor como opaco. Não o decodifique, incremente ou crie por conta pró
 - Os filtros `email` e `status` da lista de usuários do Bridge estão obsoletos. Use a consulta para um e-mail conhecido ou examine o `status` de cada usuário retornado.
 - Cada requisição de página consome a cota compartilhada do workspace. Siga o guia de [limites de requisições](/pt-br/rate-limits), incluindo `Retry-After` em respostas `429`. Este exemplo mínimo para em respostas diferentes de 200, sem tentar novamente automaticamente.
 
-Os contratos publicados não garantem uma visão transacionalmente consistente da lista enquanto os registros estão mudando. Não apresente esse percurso como uma exportação necessariamente consistente nem presuma um prazo de validade do cursor que não esteja documentado.
+O cursor marca onde começa a próxima página e não tem validade. A API rejeita como inválido um cursor malformado. O percurso lê página por página e não é um instantâneo: um registro criado ou alterado enquanto você pagina pode aparecer ou não.
 
 <a id="references"></a>
 

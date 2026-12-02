@@ -9,10 +9,6 @@ keywords: ["changelog", "breaking change", "deprecation", "migration", "lookup",
 
 Changes that affect the calls you already make, newest first. Additive changes — a new endpoint, a new optional field — are not listed here unless they replace something being removed; they appear in the [REST API](/api-reference/health/health-check) reference when they ship.
 
-<Note>
-  The older entries below did not record effective dates. Their deployment dates have not been verified; their order does not establish a release date. The retirement date for deprecated list filters is **not yet announced**. Keep using the documented current contract until an effective change is published, and use the available lookup endpoints for new integrations.
-</Note>
-
 ## Session provenance in the OData feed
 
 The `LeadscoutSessions` entity set gains five optional provenance fields: `ProvenanceSource`, `ProvenanceMedium`, `ProvenanceCampaignId`, `ProvenanceContentId` and `ProvenanceCapturedAt`.
@@ -27,7 +23,7 @@ See [the OData feed](/guides/odata-feed).
 
 ## Documentation improvements
 
-This revision clarifies the existing API contract and introduces task-based integration guides. It renames the landing-page feature to **Custom Connections**, explains outbound conversation reuse and recovery, and improves error and webhook guidance. The existing API signatures and `/lead-capture` documentation URLs are preserved. A documentation revision date is not an API deployment or deprecation date.
+Task-based integration guides are new. The landing-page feature is now **Custom Connections**. New guidance covers outbound conversation reuse and recovery, errors and webhooks. The `/lead-capture` documentation URLs still work.
 
 ---
 
@@ -45,7 +41,7 @@ This revision clarifies the existing API contract and introduces task-based inte
 
 ### What changes
 
-**Available now:** `GET /contacts/lookup` and `GET /users/lookup` return one contact or one Bridge User (an internal user, in the API reference) by an identifier.
+**Available now:** `GET /contacts/lookup` and `GET /users/lookup` return one contact or one Bridge User by an identifier.
 
 **Deprecated, to be removed:** the list endpoints will stop filtering. `GET /contacts` and `GET /users` will keep `limit` and `cursor` and nothing else.
 
