@@ -22,7 +22,7 @@ Siga estas etapas no console administrativo do Bridge:
    - **Client Secret:** usado para gerar e verificar assinaturas de webhook (HMAC-SHA256).
 
    Primeiro, o Bridge envia uma [requisição de verificação](#verifying-your-configuration) para a URL e só salva esses dados se o seu endpoint a aceitar.
-4. Na tabela de funcionalidades, escolha a **Version** de cada funcionalidade de que você precisa, defina **Subscribe** como **Custom Webhook** e clique em **Save changes**. Cada funcionalidade assinada entrega todos os seus tipos de evento, listados abaixo.
+4. Encontre cada funcionalidade de que você precisa na seção **CRM Connected Features** ou **Custom Integration Features**, escolha a sua **Version**, defina o seu **Subscribe** como **Custom Webhook** e clique em **Save changes**. Cada funcionalidade assinada entrega todos os seus tipos de evento, listados abaixo.
 
 ---
 
@@ -142,7 +142,7 @@ Receba notificações quando conversas forem criadas, atualizadas, liberadas ou 
 
 - `conversation.created`
 - `conversation.updated`
-- `conversation.deleted`
+- `conversation.deleted` (faz parte do contrato; nenhum fluxo atual o emite)
 
 <a id="leadscout-session-updates"></a>
 
@@ -197,7 +197,7 @@ Você pode gerenciar a configuração a qualquer momento no console:
 | Ação | Descrição |
 | ------------------ | ------------------------------------------------------------------- |
 | **Edit** | Altere a Callback URL, a Bridge-API-Key ou o Client Secret e clique em **Verify and save**. Salvar substitui os três pelos valores do formulário, incluindo o client secret, depois de uma nova requisição de verificação |
-| **Unsubscribe** | Defina **Subscribe** de uma funcionalidade como **Unsubscribed** e clique em **Save changes**. Isso interrompe todos os tipos de evento dessa funcionalidade; o restante da configuração permanece |
+| Interromper uma funcionalidade | Defina a coluna **Subscribe** da funcionalidade como **Unsubscribed** e clique em **Save changes**. Isso interrompe todos os tipos de evento dessa funcionalidade; o restante da configuração permanece |
 | **Remove subscription** | Remova permanentemente a configuração de webhook: URL, credenciais e assinaturas |
 
 ---

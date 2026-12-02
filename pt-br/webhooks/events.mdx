@@ -79,7 +79,7 @@ Disparadas uma vez por dia, por conversa, quando a IA do Bridge gera o resumo di
 
 Disparadas quando tarefas são criadas ou seu estado muda, incluindo status, atribuição e lembretes.
 
-Os payloads variam conforme o tipo de evento. O campo `details` descreve o que mudou naquele evento específico. Os blocos `task`, `assignees`, `conversations` e `details`, e cada chave dentro de `task`, só aparecem quando têm valor.
+Os payloads variam conforme o tipo de evento. O campo `details` descreve o que mudou naquele evento específico. Os blocos `task`, `assignees`, `conversations` e `details` não aparecem quando estão vazios. Dentro de `task`, uma chave está presente sempre que o Bridge a tem para a tarefa, mesmo quando o valor é `null` ou `false`.
 
 <Tabs>
   <Tab title="Tipos de evento">
@@ -290,7 +290,7 @@ Disparadas quando registros de contatos são criados, atualizados ou excluídos.
     | `contact.deleted` | Um registro de contato foi excluído |
   </Tab>
   <Tab title="Exemplos de payload">
-    O payload contém `id`, `firstName`, `lastName`, `email`, `cellphone`, `languageCode`, `openAttributes`, `closedAttributes`, `internalUserOwnerId`, `internalUserOwnerEmail`, `crmContactId`, `crmLastSyncedAt`, `createdAt` e `updatedAt`. Os campos sem valor não aparecem.
+    O payload contém `id`, `firstName`, `lastName`, `email`, `cellphone`, `languageCode`, `openAttributes`, `closedAttributes`, `internalUserOwnerId`, `internalUserOwnerEmail`, `crmContactId`, `crmLastSyncedAt`, `createdAt` e `updatedAt`. Os campos cujo valor é `null` não aparecem; uma string vazia ou uma lista vazia é enviada como está, então não presuma que campos vazios estão ausentes.
 
     Campos de titularidade:
 
@@ -299,7 +299,7 @@ Disparadas quando registros de contatos são criados, atualizados ou excluídos.
 
     Cada um desses campos é enviado sempre que o contato tem valor para ele; o Bridge não garante que o grupo do CRM e o grupo do responsável se excluam. Leia cada um de forma independente.
 
-    Cada entrada em `openAttributes` e `closedAttributes` contém o `customAttributeId` e, quando o atributo tem um, um `name` legível por pessoas. Nos atributos fechados, `closedCustomAttributeIds` é um array de objetos `{ id, content }`, em que `content` é o rótulo de exibição da opção selecionada; uma opção cujo rótulo não pode ser obtido fica fora do array.
+    Cada entrada em `openAttributes` e `closedAttributes` contém o `customAttributeId` e um `name` legível por pessoas, que fica ausente quando o atributo não tem nome ou não existe mais. Nos atributos fechados, `closedCustomAttributeIds` é um array de objetos `{ id, content }`, em que `content` é o rótulo de exibição da opção selecionada; uma opção cujo rótulo não pode ser obtido fica fora do array.
 
     <CodeGroup>
 

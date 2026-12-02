@@ -74,7 +74,7 @@ Triggered once per day, per conversation, when Bridge AI generates the daily sum
 
 Triggered when tasks are created or their state changes (status, assignment, reminders).
 
-Payloads vary by event type. The `details` field in the payload describes what changed for that specific event. The `task`, `assignees`, `conversations` and `details` blocks, and each key inside `task`, appear only when they have a value.
+Payloads vary by event type. The `details` field in the payload describes what changed for that specific event. The `task`, `assignees`, `conversations` and `details` blocks are left out when they are empty. Inside `task`, a key is present whenever Bridge has it for the task, even when its value is `null` or `false`.
 
 <Tabs>
   <Tab title="Event types">
@@ -283,7 +283,7 @@ Triggered when contact records are created, updated, or deleted.
     | `contact.deleted` | A contact record was deleted |
   </Tab>
   <Tab title="Example payloads">
-    The payload carries `id`, `firstName`, `lastName`, `email`, `cellphone`, `languageCode`, `openAttributes`, `closedAttributes`, `internalUserOwnerId`, `internalUserOwnerEmail`, `crmContactId`, `crmLastSyncedAt`, `createdAt` and `updatedAt`. Fields with no value are left out.
+    The payload carries `id`, `firstName`, `lastName`, `email`, `cellphone`, `languageCode`, `openAttributes`, `closedAttributes`, `internalUserOwnerId`, `internalUserOwnerEmail`, `crmContactId`, `crmLastSyncedAt`, `createdAt` and `updatedAt`. Fields whose value is `null` are left out; an empty string or an empty list is sent as is, so do not assume that empty fields are absent.
 
     Ownership fields:
 
@@ -292,7 +292,7 @@ Triggered when contact records are created, updated, or deleted.
 
     Each of these fields is sent whenever the contact has a value for it; Bridge does not guarantee that the CRM group and the owner group exclude each other. Read each one independently.
 
-    Each entry in `openAttributes` and `closedAttributes` carries the `customAttributeId` and, when the attribute has one, a human-readable `name`. For closed attributes, `closedCustomAttributeIds` is an array of `{ id, content }` objects, where `content` is the selected option's display label; an option whose label cannot be resolved is left out of the array.
+    Each entry in `openAttributes` and `closedAttributes` carries the `customAttributeId` and a human-readable `name`, which is absent when the attribute has no name or no longer exists. For closed attributes, `closedCustomAttributeIds` is an array of `{ id, content }` objects, where `content` is the selected option's display label; an option whose label cannot be resolved is left out of the array.
 
     <CodeGroup>
 

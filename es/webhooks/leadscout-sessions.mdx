@@ -57,7 +57,7 @@ Los campos sin valor, o con un valor vacío, no aparecen en el payload. Nunca se
 | `finalized` | Cuando la sesión tiene uno | Booleano: si la sesión está finalizada |
 | `durationSeconds` | Cuando la sesión tiene uno | Duración de la sesión en segundos, un número. Nunca dispara un evento por sí solo |
 | `startedAt`, `engagedAt`, `qualifiedAt`, `handedOffAt`, `droppedAt` | Cuando la sesión llegó a esa etapa | Cuándo llegó la sesión a cada etapa |
-| `deletedAt` | `leadscout_session.deleted` y posteriores | Cuándo se marcó la sesión como eliminada |
+| `deletedAt` | `leadscout_session.deleted` | Cuándo se marcó la sesión como eliminada. Ningún evento sigue a un `leadscout_session.deleted` |
 | `handedOffReason`, `handedOffReasonDetail`, `handedOffOperatedBy`, `handedOffOperatedByType` | Cuando la sesión se traspasó | Por qué se traspasó, más detalle y quién hizo el traspaso. Consulta [la nota de abajo](#handedoffoperatedby-is-not-the-receiving-advisor) |
 | `droppedReason`, `droppedReasonDetail`, `droppedLastStage`, `droppedOperatedByType` | Cuando la sesión se abandonó | Por qué se abandonó, más detalle, la última etapa que alcanzó y qué tipo de actor la abandonó |
 | `externalUserPhone` | Cuando se puede resolver | El teléfono del lead. Consulta [Teléfono](#phone) |

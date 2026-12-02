@@ -51,7 +51,7 @@ Fields without a value, or with an empty one, are left out of the payload. No ot
 | `finalized` | When the session has one | Boolean: whether the session is finalized |
 | `durationSeconds` | When the session has one | Session duration in seconds, a number. It never triggers an event by itself |
 | `startedAt`, `engagedAt`, `qualifiedAt`, `handedOffAt`, `droppedAt` | When the session reached that stage | When the session reached each stage |
-| `deletedAt` | `leadscout_session.deleted` and later | When the session was marked deleted |
+| `deletedAt` | `leadscout_session.deleted` | When the session was marked deleted. No event follows a `leadscout_session.deleted` |
 | `handedOffReason`, `handedOffReasonDetail`, `handedOffOperatedBy`, `handedOffOperatedByType` | When the session was handed off | Why it was handed off, more detail, and who performed the hand-off. See [the note below](#handedoffoperatedby-is-not-the-receiving-advisor) |
 | `droppedReason`, `droppedReasonDetail`, `droppedLastStage`, `droppedOperatedByType` | When the session was dropped | Why it was dropped, more detail, the last stage it reached and which kind of actor dropped it |
 | `externalUserPhone` | When it can be resolved | The lead's phone. See [Phone](#phone) |

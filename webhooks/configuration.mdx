@@ -21,7 +21,7 @@ Follow these steps to configure your webhook in the Bridge Admin Console:
    - **Client Secret:** Used to generate and verify webhook signatures (HMAC-SHA256).
 
    Bridge sends a [verification request](#verifying-your-configuration) to the URL first, and saves these details only if your endpoint accepts it.
-4. In the features table, choose the **Version** of each feature you need and set **Subscribe** to **Custom Webhook**, then click **Save changes**. Each subscribed feature delivers all of its event types, listed below.
+4. Find each feature you need in the **CRM Connected Features** or the **Custom Integration Features** section, choose its **Version** and set its **Subscribe** to **Custom Webhook**, then click **Save changes**. Each subscribed feature delivers all of its event types, listed below.
 
 ---
 
@@ -121,7 +121,7 @@ Receive notifications when conversations are created, updated, released or delet
 
 - `conversation.created`
 - `conversation.updated`
-- `conversation.deleted`
+- `conversation.deleted` (part of the contract; no current flow emits it)
 
 ### LeadScout Session Updates
 
@@ -170,7 +170,7 @@ You can manage your webhook configuration anytime from the console:
 | Action             | Description                                                         |
 | ------------------ | ------------------------------------------------------------------- |
 | **Edit**           | Change the Callback URL, Bridge-API-Key or Client Secret and click **Verify and save**. Saving replaces all three with the values in the form, client secret included, after a new verification request |
-| **Unsubscribe**    | Set a feature's **Subscribe** to **Unsubscribed** and click **Save changes**. It stops every event type of that feature; the rest of the configuration stays |
+| Stop a feature     | Set the feature's **Subscribe** column to **Unsubscribed** and click **Save changes**. It stops every event type of that feature; the rest of the configuration stays |
 | **Remove subscription** | Permanently remove the webhook configuration: URL, credentials and subscriptions |
 
 ---

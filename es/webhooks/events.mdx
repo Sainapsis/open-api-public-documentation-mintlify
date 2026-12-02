@@ -79,7 +79,7 @@ Se activan una vez al día por conversación cuando Bridge AI genera el resumen 
 
 Se activan cuando se crean tareas o cambian su estado, asignación o recordatorios.
 
-Los cuerpos varían según el tipo de evento. El campo `details` explica qué cambió en ese evento específico. Los bloques `task`, `assignees`, `conversations` y `details`, y cada clave dentro de `task`, aparecen solo cuando tienen valor.
+Los cuerpos varían según el tipo de evento. El campo `details` explica qué cambió en ese evento específico. Los bloques `task`, `assignees`, `conversations` y `details` no se incluyen cuando están vacíos. Dentro de `task`, una clave está presente siempre que Bridge la tenga para la tarea, aunque su valor sea `null` o `false`.
 
 <Tabs>
   <Tab title="Tipos de eventos">
@@ -290,7 +290,7 @@ Se activan cuando se crean, actualizan o eliminan registros de contactos.
     | `contact.deleted` | Se eliminó un contacto |
   </Tab>
   <Tab title="Ejemplos de cuerpos">
-    El cuerpo incluye `id`, `firstName`, `lastName`, `email`, `cellphone`, `languageCode`, `openAttributes`, `closedAttributes`, `internalUserOwnerId`, `internalUserOwnerEmail`, `crmContactId`, `crmLastSyncedAt`, `createdAt` y `updatedAt`. Los campos sin valor no se incluyen.
+    El cuerpo incluye `id`, `firstName`, `lastName`, `email`, `cellphone`, `languageCode`, `openAttributes`, `closedAttributes`, `internalUserOwnerId`, `internalUserOwnerEmail`, `crmContactId`, `crmLastSyncedAt`, `createdAt` y `updatedAt`. Los campos cuyo valor es `null` no se incluyen; un texto vacío o una lista vacía se envía tal cual, así que no asumas que los campos vacíos no vienen.
 
     Campos de propiedad:
 
@@ -299,7 +299,7 @@ Se activan cuando se crean, actualizan o eliminan registros de contactos.
 
     Cada uno de estos campos se envía siempre que el contacto tenga un valor para él; Bridge no garantiza que el grupo del CRM y el grupo del propietario se excluyan entre sí. Lee cada uno por separado.
 
-    Cada entrada de `openAttributes` y `closedAttributes` incluye `customAttributeId` y, cuando el atributo lo tiene, un `name` legible. Para atributos cerrados, `closedCustomAttributeIds` es un array de objetos `{ id, content }`, donde `content` es la etiqueta visible de la opción elegida; una opción cuya etiqueta no se puede resolver no se incluye en el array.
+    Cada entrada de `openAttributes` y `closedAttributes` incluye `customAttributeId` y un `name` legible, que no viene cuando el atributo no tiene nombre o ya no existe. Para atributos cerrados, `closedCustomAttributeIds` es un array de objetos `{ id, content }`, donde `content` es la etiqueta visible de la opción elegida; una opción cuya etiqueta no se puede resolver no se incluye en el array.
 
     <CodeGroup>
 

@@ -2993,7 +2993,7 @@ Follow these steps to configure your webhook in the Bridge Admin Console:
    - **Client Secret:** Used to generate and verify webhook signatures (HMAC-SHA256).
 
    Bridge sends a [verification request](https://docs.bridge.new/webhooks/configuration.md#verifying-your-configuration) to the URL first, and saves these details only if your endpoint accepts it.
-4. In the features table, choose the **Version** of each feature you need and set **Subscribe** to **Custom Webhook**, then click **Save changes**. Each subscribed feature delivers all of its event types, listed below.
+4. Find each feature you need in the **CRM Connected Features** or the **Custom Integration Features** section, choose its **Version** and set its **Subscribe** to **Custom Webhook**, then click **Save changes**. Each subscribed feature delivers all of its event types, listed below.
 
 ---
 
@@ -3093,7 +3093,7 @@ Receive notifications when conversations are created, updated, released or delet
 
 - `conversation.created`
 - `conversation.updated`
-- `conversation.deleted`
+- `conversation.deleted` (part of the contract; no current flow emits it)
 
 ### LeadScout Session Updates
 
@@ -3142,7 +3142,7 @@ You can manage your webhook configuration anytime from the console:
 | Action             | Description                                                         |
 | ------------------ | ------------------------------------------------------------------- |
 | **Edit**           | Change the Callback URL, Bridge-API-Key or Client Secret and click **Verify and save**. Saving replaces all three with the values in the form, client secret included, after a new verification request |
-| **Unsubscribe**    | Set a feature's **Subscribe** to **Unsubscribed** and click **Save changes**. It stops every event type of that feature; the rest of the configuration stays |
+| Stop a feature     | Set the feature's **Subscribe** column to **Unsubscribed** and click **Save changes**. It stops every event type of that feature; the rest of the configuration stays |
 | **Remove subscription** | Permanently remove the webhook configuration: URL, credentials and subscriptions |
 
 ---
@@ -3236,7 +3236,7 @@ v1
 
 Triggered when tasks are created or their state changes (status, assignment, reminders).
 
-Payloads vary by event type. The `details` field in the payload describes what changed for that specific event. The `task`, `assignees`, `conversations` and `details` blocks, and each key inside `task`, appear only when they have a value.
+Payloads vary by event type. The `details` field in the payload describes what changed for that specific event. The `task`, `assignees`, `conversations` and `details` blocks are left out when they are empty. Inside `task`, a key is present whenever Bridge has it for the task, even when its value is `null` or `false`.
 
   
 
@@ -3457,7 +3457,7 @@ Triggered when contact records are created, updated, or deleted.
 
 ### Example payloads
 
-    The payload carries `id`, `firstName`, `lastName`, `email`, `cellphone`, `languageCode`, `openAttributes`, `closedAttributes`, `internalUserOwnerId`, `internalUserOwnerEmail`, `crmContactId`, `crmLastSyncedAt`, `createdAt` and `updatedAt`. Fields with no value are left out.
+    The payload carries `id`, `firstName`, `lastName`, `email`, `cellphone`, `languageCode`, `openAttributes`, `closedAttributes`, `internalUserOwnerId`, `internalUserOwnerEmail`, `crmContactId`, `crmLastSyncedAt`, `createdAt` and `updatedAt`. Fields whose value is `null` are left out; an empty string or an empty list is sent as is, so do not assume that empty fields are absent.
 
     Ownership fields:
 
@@ -3466,7 +3466,7 @@ Triggered when contact records are created, updated, or deleted.
 
     Each of these fields is sent whenever the contact has a value for it; Bridge does not guarantee that the CRM group and the owner group exclude each other. Read each one independently.
 
-    Each entry in `openAttributes` and `closedAttributes` carries the `customAttributeId` and, when the attribute has one, a human-readable `name`. For closed attributes, `closedCustomAttributeIds` is an array of `{ id, content }` objects, where `content` is the selected option's display label; an option whose label cannot be resolved is left out of the array.
+    Each entry in `openAttributes` and `closedAttributes` carries the `customAttributeId` and a human-readable `name`, which is absent when the attribute has no name or no longer exists. For closed attributes, `closedCustomAttributeIds` is an array of `{ id, content }` objects, where `content` is the selected option's display label; an option whose label cannot be resolved is left out of the array.
 
     
 
@@ -5099,7 +5099,7 @@ Fields without a value, or with an empty one, are left out of the payload. No ot
 | `finalized` | When the session has one | Boolean: whether the session is finalized |
 | `durationSeconds` | When the session has one | Session duration in seconds, a number. It never triggers an event by itself |
 | `startedAt`, `engagedAt`, `qualifiedAt`, `handedOffAt`, `droppedAt` | When the session reached that stage | When the session reached each stage |
-| `deletedAt` | `leadscout_session.deleted` and later | When the session was marked deleted |
+| `deletedAt` | `leadscout_session.deleted` | When the session was marked deleted. No event follows a `leadscout_session.deleted` |
 | `handedOffReason`, `handedOffReasonDetail`, `handedOffOperatedBy`, `handedOffOperatedByType` | When the session was handed off | Why it was handed off, more detail, and who performed the hand-off. See [the note below](https://docs.bridge.new/webhooks/leadscout-sessions.md#handedoffoperatedby-is-not-the-receiving-advisor) |
 | `droppedReason`, `droppedReasonDetail`, `droppedLastStage`, `droppedOperatedByType` | When the session was dropped | Why it was dropped, more detail, the last stage it reached and which kind of actor dropped it |
 | `externalUserPhone` | When it can be resolved | The lead's phone. See [Phone](https://docs.bridge.new/webhooks/leadscout-sessions.md#phone) |
@@ -9556,7 +9556,7 @@ Sigue estos pasos en la consola de administración de Bridge:
    - **Client Secret:** secreto usado para generar y verificar firmas HMAC-SHA256 de los webhooks.
 
    Bridge envía primero una [solicitud de verificación](https://docs.bridge.new/es/webhooks/configuration.md#verifying-your-configuration) a la URL y guarda estos datos solo si tu endpoint la acepta.
-4. En la tabla de funciones, elige la **Version** de cada función que necesites, pon **Subscribe** en **Custom Webhook** y haz clic en **Save changes**. Cada función suscrita entrega todos sus tipos de evento, listados abajo.
+4. Busca cada función que necesites en la sección **CRM Connected Features** o **Custom Integration Features**, elige su **Version**, pon su **Subscribe** en **Custom Webhook** y haz clic en **Save changes**. Cada función suscrita entrega todos sus tipos de evento, listados abajo.
 
 ---
 
@@ -9656,7 +9656,7 @@ Recibe notificaciones cuando se crean, actualizan, liberan o eliminan conversaci
 
 - `conversation.created`
 - `conversation.updated`
-- `conversation.deleted`
+- `conversation.deleted` (forma parte del contrato; ningún flujo actual lo emite)
 
 ### Actualizaciones de sesiones de LeadScout
 
@@ -9705,7 +9705,7 @@ Puedes administrar su configuración en cualquier momento desde la consola:
 | Acción | Descripción |
 | --- | --- |
 | **Edit** | Cambia la Callback URL, la Bridge-API-Key o el Client Secret y haz clic en **Verify and save**. Al guardar, los tres se reemplazan por los valores del formulario, incluido el client secret, después de una nueva solicitud de verificación |
-| **Unsubscribe** | Pon **Subscribe** de una función en **Unsubscribed** y haz clic en **Save changes**. Se detienen todos los tipos de evento de esa función; el resto de la configuración se mantiene |
+| Detener una función | Pon la columna **Subscribe** de la función en **Unsubscribed** y haz clic en **Save changes**. Se detienen todos los tipos de evento de esa función; el resto de la configuración se mantiene |
 | **Remove subscription** | Elimina permanentemente la configuración del webhook: URL, credenciales y suscripciones |
 
 ---
@@ -9798,7 +9798,7 @@ v1
 
 Se activan cuando se crean tareas o cambian su estado, asignación o recordatorios.
 
-Los cuerpos varían según el tipo de evento. El campo `details` explica qué cambió en ese evento específico. Los bloques `task`, `assignees`, `conversations` y `details`, y cada clave dentro de `task`, aparecen solo cuando tienen valor.
+Los cuerpos varían según el tipo de evento. El campo `details` explica qué cambió en ese evento específico. Los bloques `task`, `assignees`, `conversations` y `details` no se incluyen cuando están vacíos. Dentro de `task`, una clave está presente siempre que Bridge la tenga para la tarea, aunque su valor sea `null` o `false`.
 
   
 
@@ -10019,7 +10019,7 @@ Se activan cuando se crean, actualizan o eliminan registros de contactos.
 
 ### Ejemplos de cuerpos
 
-    El cuerpo incluye `id`, `firstName`, `lastName`, `email`, `cellphone`, `languageCode`, `openAttributes`, `closedAttributes`, `internalUserOwnerId`, `internalUserOwnerEmail`, `crmContactId`, `crmLastSyncedAt`, `createdAt` y `updatedAt`. Los campos sin valor no se incluyen.
+    El cuerpo incluye `id`, `firstName`, `lastName`, `email`, `cellphone`, `languageCode`, `openAttributes`, `closedAttributes`, `internalUserOwnerId`, `internalUserOwnerEmail`, `crmContactId`, `crmLastSyncedAt`, `createdAt` y `updatedAt`. Los campos cuyo valor es `null` no se incluyen; un texto vacío o una lista vacía se envía tal cual, así que no asumas que los campos vacíos no vienen.
 
     Campos de propiedad:
 
@@ -10028,7 +10028,7 @@ Se activan cuando se crean, actualizan o eliminan registros de contactos.
 
     Cada uno de estos campos se envía siempre que el contacto tenga un valor para él; Bridge no garantiza que el grupo del CRM y el grupo del propietario se excluyan entre sí. Lee cada uno por separado.
 
-    Cada entrada de `openAttributes` y `closedAttributes` incluye `customAttributeId` y, cuando el atributo lo tiene, un `name` legible. Para atributos cerrados, `closedCustomAttributeIds` es un array de objetos `{ id, content }`, donde `content` es la etiqueta visible de la opción elegida; una opción cuya etiqueta no se puede resolver no se incluye en el array.
+    Cada entrada de `openAttributes` y `closedAttributes` incluye `customAttributeId` y un `name` legible, que no viene cuando el atributo no tiene nombre o ya no existe. Para atributos cerrados, `closedCustomAttributeIds` es un array de objetos `{ id, content }`, donde `content` es la etiqueta visible de la opción elegida; una opción cuya etiqueta no se puede resolver no se incluye en el array.
 
     
 
@@ -11661,7 +11661,7 @@ Los campos sin valor, o con un valor vacío, no aparecen en el payload. Nunca se
 | `finalized` | Cuando la sesión tiene uno | Booleano: si la sesión está finalizada |
 | `durationSeconds` | Cuando la sesión tiene uno | Duración de la sesión en segundos, un número. Nunca dispara un evento por sí solo |
 | `startedAt`, `engagedAt`, `qualifiedAt`, `handedOffAt`, `droppedAt` | Cuando la sesión llegó a esa etapa | Cuándo llegó la sesión a cada etapa |
-| `deletedAt` | `leadscout_session.deleted` y posteriores | Cuándo se marcó la sesión como eliminada |
+| `deletedAt` | `leadscout_session.deleted` | Cuándo se marcó la sesión como eliminada. Ningún evento sigue a un `leadscout_session.deleted` |
 | `handedOffReason`, `handedOffReasonDetail`, `handedOffOperatedBy`, `handedOffOperatedByType` | Cuando la sesión se traspasó | Por qué se traspasó, más detalle y quién hizo el traspaso. Consulta [la nota de abajo](https://docs.bridge.new/es/webhooks/leadscout-sessions.md#handedoffoperatedby-is-not-the-receiving-advisor) |
 | `droppedReason`, `droppedReasonDetail`, `droppedLastStage`, `droppedOperatedByType` | Cuando la sesión se abandonó | Por qué se abandonó, más detalle, la última etapa que alcanzó y qué tipo de actor la abandonó |
 | `externalUserPhone` | Cuando se puede resolver | El teléfono del lead. Consulta [Teléfono](https://docs.bridge.new/es/webhooks/leadscout-sessions.md#phone) |
@@ -15954,7 +15954,7 @@ Siga estas etapas no console administrativo do Bridge:
    - **Client Secret:** usado para gerar e verificar assinaturas de webhook (HMAC-SHA256).
 
    Primeiro, o Bridge envia uma [requisição de verificação](https://docs.bridge.new/pt-br/webhooks/configuration.md#verifying-your-configuration) para a URL e só salva esses dados se o seu endpoint a aceitar.
-4. Na tabela de funcionalidades, escolha a **Version** de cada funcionalidade de que você precisa, defina **Subscribe** como **Custom Webhook** e clique em **Save changes**. Cada funcionalidade assinada entrega todos os seus tipos de evento, listados abaixo.
+4. Encontre cada funcionalidade de que você precisa na seção **CRM Connected Features** ou **Custom Integration Features**, escolha a sua **Version**, defina o seu **Subscribe** como **Custom Webhook** e clique em **Save changes**. Cada funcionalidade assinada entrega todos os seus tipos de evento, listados abaixo.
 
 ---
 
@@ -16054,7 +16054,7 @@ Receba notificações quando conversas forem criadas, atualizadas, liberadas ou 
 
 - `conversation.created`
 - `conversation.updated`
-- `conversation.deleted`
+- `conversation.deleted` (faz parte do contrato; nenhum fluxo atual o emite)
 
 ### Atualizações de sessões LeadScout
 
@@ -16103,7 +16103,7 @@ Você pode gerenciar a configuração a qualquer momento no console:
 | Ação | Descrição |
 | ------------------ | ------------------------------------------------------------------- |
 | **Edit** | Altere a Callback URL, a Bridge-API-Key ou o Client Secret e clique em **Verify and save**. Salvar substitui os três pelos valores do formulário, incluindo o client secret, depois de uma nova requisição de verificação |
-| **Unsubscribe** | Defina **Subscribe** de uma funcionalidade como **Unsubscribed** e clique em **Save changes**. Isso interrompe todos os tipos de evento dessa funcionalidade; o restante da configuração permanece |
+| Interromper uma funcionalidade | Defina a coluna **Subscribe** da funcionalidade como **Unsubscribed** e clique em **Save changes**. Isso interrompe todos os tipos de evento dessa funcionalidade; o restante da configuração permanece |
 | **Remove subscription** | Remova permanentemente a configuração de webhook: URL, credenciais e assinaturas |
 
 ---
@@ -16196,7 +16196,7 @@ v1
 
 Disparadas quando tarefas são criadas ou seu estado muda, incluindo status, atribuição e lembretes.
 
-Os payloads variam conforme o tipo de evento. O campo `details` descreve o que mudou naquele evento específico. Os blocos `task`, `assignees`, `conversations` e `details`, e cada chave dentro de `task`, só aparecem quando têm valor.
+Os payloads variam conforme o tipo de evento. O campo `details` descreve o que mudou naquele evento específico. Os blocos `task`, `assignees`, `conversations` e `details` não aparecem quando estão vazios. Dentro de `task`, uma chave está presente sempre que o Bridge a tem para a tarefa, mesmo quando o valor é `null` ou `false`.
 
   
 
@@ -16417,7 +16417,7 @@ Disparadas quando registros de contatos são criados, atualizados ou excluídos.
 
 ### Exemplos de payload
 
-    O payload contém `id`, `firstName`, `lastName`, `email`, `cellphone`, `languageCode`, `openAttributes`, `closedAttributes`, `internalUserOwnerId`, `internalUserOwnerEmail`, `crmContactId`, `crmLastSyncedAt`, `createdAt` e `updatedAt`. Os campos sem valor não aparecem.
+    O payload contém `id`, `firstName`, `lastName`, `email`, `cellphone`, `languageCode`, `openAttributes`, `closedAttributes`, `internalUserOwnerId`, `internalUserOwnerEmail`, `crmContactId`, `crmLastSyncedAt`, `createdAt` e `updatedAt`. Os campos cujo valor é `null` não aparecem; uma string vazia ou uma lista vazia é enviada como está, então não presuma que campos vazios estão ausentes.
 
     Campos de titularidade:
 
@@ -16426,7 +16426,7 @@ Disparadas quando registros de contatos são criados, atualizados ou excluídos.
 
     Cada um desses campos é enviado sempre que o contato tem valor para ele; o Bridge não garante que o grupo do CRM e o grupo do responsável se excluam. Leia cada um de forma independente.
 
-    Cada entrada em `openAttributes` e `closedAttributes` contém o `customAttributeId` e, quando o atributo tem um, um `name` legível por pessoas. Nos atributos fechados, `closedCustomAttributeIds` é um array de objetos `{ id, content }`, em que `content` é o rótulo de exibição da opção selecionada; uma opção cujo rótulo não pode ser obtido fica fora do array.
+    Cada entrada em `openAttributes` e `closedAttributes` contém o `customAttributeId` e um `name` legível por pessoas, que fica ausente quando o atributo não tem nome ou não existe mais. Nos atributos fechados, `closedCustomAttributeIds` é um array de objetos `{ id, content }`, em que `content` é o rótulo de exibição da opção selecionada; uma opção cujo rótulo não pode ser obtido fica fora do array.
 
     
 
@@ -18059,7 +18059,7 @@ Os campos sem valor, ou com um valor vazio, não aparecem no payload. Nenhum out
 | `finalized` | Quando a sessão tem um | Booleano: se a sessão foi finalizada |
 | `durationSeconds` | Quando a sessão tem uma | Duração da sessão em segundos, um número. Sozinho, nunca dispara um evento |
 | `startedAt`, `engagedAt`, `qualifiedAt`, `handedOffAt`, `droppedAt` | Quando a sessão chegou a essa etapa | Quando a sessão chegou a cada etapa |
-| `deletedAt` | `leadscout_session.deleted` e eventos posteriores | Quando a sessão foi marcada como excluída |
+| `deletedAt` | `leadscout_session.deleted` | Quando a sessão foi marcada como excluída. Nenhum evento segue um `leadscout_session.deleted` |
 | `handedOffReason`, `handedOffReasonDetail`, `handedOffOperatedBy`, `handedOffOperatedByType` | Quando a sessão foi transferida | Por que foi transferida, mais detalhes e quem fez a transferência. Consulte [a observação abaixo](https://docs.bridge.new/pt-br/webhooks/leadscout-sessions.md#handedoffoperatedby-is-not-the-receiving-advisor) |
 | `droppedReason`, `droppedReasonDetail`, `droppedLastStage`, `droppedOperatedByType` | Quando a sessão foi abandonada | Por que foi abandonada, mais detalhes, a última etapa a que chegou e que tipo de ator a abandonou |
 | `externalUserPhone` | Quando pode ser obtido | O telefone do lead. Consulte [Telefone](https://docs.bridge.new/pt-br/webhooks/leadscout-sessions.md#phone) |

@@ -22,7 +22,7 @@ Sigue estos pasos en la consola de administración de Bridge:
    - **Client Secret:** secreto usado para generar y verificar firmas HMAC-SHA256 de los webhooks.
 
    Bridge envía primero una [solicitud de verificación](#verifying-your-configuration) a la URL y guarda estos datos solo si tu endpoint la acepta.
-4. En la tabla de funciones, elige la **Version** de cada función que necesites, pon **Subscribe** en **Custom Webhook** y haz clic en **Save changes**. Cada función suscrita entrega todos sus tipos de evento, listados abajo.
+4. Busca cada función que necesites en la sección **CRM Connected Features** o **Custom Integration Features**, elige su **Version**, pon su **Subscribe** en **Custom Webhook** y haz clic en **Save changes**. Cada función suscrita entrega todos sus tipos de evento, listados abajo.
 
 ---
 
@@ -142,7 +142,7 @@ Recibe notificaciones cuando se crean, actualizan, liberan o eliminan conversaci
 
 - `conversation.created`
 - `conversation.updated`
-- `conversation.deleted`
+- `conversation.deleted` (forma parte del contrato; ningún flujo actual lo emite)
 
 <a id="leadscout-session-updates"></a>
 
@@ -197,7 +197,7 @@ Puedes administrar su configuración en cualquier momento desde la consola:
 | Acción | Descripción |
 | --- | --- |
 | **Edit** | Cambia la Callback URL, la Bridge-API-Key o el Client Secret y haz clic en **Verify and save**. Al guardar, los tres se reemplazan por los valores del formulario, incluido el client secret, después de una nueva solicitud de verificación |
-| **Unsubscribe** | Pon **Subscribe** de una función en **Unsubscribed** y haz clic en **Save changes**. Se detienen todos los tipos de evento de esa función; el resto de la configuración se mantiene |
+| Detener una función | Pon la columna **Subscribe** de la función en **Unsubscribed** y haz clic en **Save changes**. Se detienen todos los tipos de evento de esa función; el resto de la configuración se mantiene |
 | **Remove subscription** | Elimina permanentemente la configuración del webhook: URL, credenciales y suscripciones |
 
 ---
