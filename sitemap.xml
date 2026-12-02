@@ -694,6 +694,27 @@
     <xhtml:link rel="alternate" hreflang="x-default" href="https://docs.bridge.new/api-reference/conversations-api/release-conversation" />
   </url>
   <url>
+    <loc>https://docs.bridge.new/api-reference/conversations-api/send-a-template</loc>
+    <xhtml:link rel="alternate" hreflang="en" href="https://docs.bridge.new/api-reference/conversations-api/send-a-template" />
+    <xhtml:link rel="alternate" hreflang="es" href="https://docs.bridge.new/es/api-reference/conversations-api/enviar-plantilla" />
+    <xhtml:link rel="alternate" hreflang="pt-BR" href="https://docs.bridge.new/pt-br/api-reference/conversations-api/enviar-modelo" />
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://docs.bridge.new/api-reference/conversations-api/send-a-template" />
+  </url>
+  <url>
+    <loc>https://docs.bridge.new/es/api-reference/conversations-api/enviar-plantilla</loc>
+    <xhtml:link rel="alternate" hreflang="en" href="https://docs.bridge.new/api-reference/conversations-api/send-a-template" />
+    <xhtml:link rel="alternate" hreflang="es" href="https://docs.bridge.new/es/api-reference/conversations-api/enviar-plantilla" />
+    <xhtml:link rel="alternate" hreflang="pt-BR" href="https://docs.bridge.new/pt-br/api-reference/conversations-api/enviar-modelo" />
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://docs.bridge.new/api-reference/conversations-api/send-a-template" />
+  </url>
+  <url>
+    <loc>https://docs.bridge.new/pt-br/api-reference/conversations-api/enviar-modelo</loc>
+    <xhtml:link rel="alternate" hreflang="en" href="https://docs.bridge.new/api-reference/conversations-api/send-a-template" />
+    <xhtml:link rel="alternate" hreflang="es" href="https://docs.bridge.new/es/api-reference/conversations-api/enviar-plantilla" />
+    <xhtml:link rel="alternate" hreflang="pt-BR" href="https://docs.bridge.new/pt-br/api-reference/conversations-api/enviar-modelo" />
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://docs.bridge.new/api-reference/conversations-api/send-a-template" />
+  </url>
+  <url>
     <loc>https://docs.bridge.new/api-reference/messages-api/create-a-new-message</loc>
     <xhtml:link rel="alternate" hreflang="en" href="https://docs.bridge.new/api-reference/messages-api/create-a-new-message" />
     <xhtml:link rel="alternate" hreflang="es" href="https://docs.bridge.new/es/api-reference/messages-api/crear-mensaje" />

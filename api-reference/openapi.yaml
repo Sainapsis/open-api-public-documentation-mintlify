@@ -815,6 +815,239 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/HTTPValidationError'
+  /bridge/api/v1/workspaces/{workspaceId}/conversations/{conversationId}/send-template:
+    post:
+      tags:
+      - Conversations API
+      summary: Send a template
+      description: "Send one WhatsApp provider template into an existing conversation, as a single message.\n\nBridge writes one message, read by every WhatsApp Contact of the conversation. The sender is the system, not a\nBridge User. To start a conversation with a template, use\n`POST /bridge/api/v1/workspaces/{workspaceId}/conversations` with `onboardingTemplates`.\n\nThe template must be a provider template of the workspace, approved for the WhatsApp line of every Contact of the\nconversation, in the language Bridge sends to that Contact. A marketing or utility template is also subject to the\nworkspace's promotional cooldown: Bridge sends it only when no Contact of the conversation is inside it, and\nrecords the send for each Contact, as it does for a send from the Bridge app. The cooldown is the same setting\nBridge applies to these sends in the app, with its default when the workspace has not changed it. The conversation\nmust belong to the workspace of the API key, have at least one WhatsApp Contact and have sent its opening template,\nunless this template opens it (see below). It must not be released, handled by an Agent or otherwise not active.\n\nA conversation can have no opening template yet, for example one started by a call or an email. A marketing or\nutility template sent into it becomes its opening template. Once the conversation has its opening template, every\ntemplate still passes the usual checks: the promotional cooldown (`BRIDGE_CONVERSATION_0406`), an opening\ntemplate that is still being sent (`BRIDGE_CONVERSATION_0613`), Contact consent and WhatsApp approval. A template\nof another category cannot open the conversation and is refused until it has its opening template.\n\n`template.id` is required: the request takes no template name, and a body with `template.name` fails with 422.\nIf you only know the template's name, `GET /bridge/api/v1/workspaces/{workspaceId}/templates/{templateId}` accepts\nthe name in place of `templateId` and returns the `id`. `template.parameters` holds the values of the template's\nvariables, keyed by the variable `key` that `GET /bridge/api/v1/workspaces/{workspaceId}/templates/{templateId}`\nreturns. A template whose header is an\nimage, video, GIF or PDF document sends that file. To send your own file as the template's header (the file shown\nat the top of the message) instead, send `template.media` with its `type` (`IMAGE`, `VIDEO`, `GIF` or `DOCUMENT`,\nthe type of the header) and either the `mediaId` of a file uploaded with `POST /bridge/api/v1/workspaces/{workspaceId}/files` or a\npublic `https` `url`. With `url`, Bridge downloads the file asynchronously: the result of the download is not part\nof the 201 response, and a download that fails is not reported in it. A document header must be a PDF.\n\nThe `Idempotency-Key` header is required: 1 to 255 characters, kept for 24 hours. Use a new key for each send and\nreuse it only to retry that send. Two requests are the same send when they have the same `conversationId`,\n`template.id`, `parameters` and `media`.\n\n- The `Idempotency-Key` header is missing, empty or longer than 255 characters: 422 with the field in `errors[]`.\n  Send a valid key.\n- Same key and same send: 201 with the first message and `Idempotent-Replayed: true`. Bridge sends nothing\n  again.\n- Same key and a different send, such as another body or another conversation: 422 `BRIDGE_CORE_1202`. Use a new\n  key for the new send.\n- Same key while the first request is still running: 409 `BRIDGE_CORE_1201`. Retry with the same key after a\n  pause.\n- First request failed before it stored anything: Bridge frees the key. Fix the cause and retry with the same\n  key.\n- First request cut off after it stored the message: the key answers 409 `BRIDGE_CORE_1201` for up to 24 hours.\n  The message may exist: ask a Bridge User to check the conversation before you send again with a new key.\n\nErrors. A request with several problems is answered with the first one Bridge finds, so fix that error and send\nagain: another may follow.\n\n- 404 `BRIDGE_TEMPLATE_0001`: no provider template of the workspace has that `id`. Send the `id` of a provider\n  template of the workspace.\n- 404 `BRIDGE_PRELOAD_FILE_0001 | PRELOAD_FILE_NOT_FOUND`: `template.media.mediaId` is not a file of the\n  workspace. Upload the file with `POST /bridge/api/v1/workspaces/{workspaceId}/files` and send the `mediaId` it\n  returns.\n- 400 `BRIDGE_PRELOAD_FILE_0002 | PRELOAD_FILE_IS_PENDING`: the file is not usable yet. If it is still uploading,\n  finish the upload and retry with the same `mediaId`. If its upload was cancelled, upload a new file and send\n  the new `mediaId`.\n- 404 `BRIDGE_CONVERSATION_0001`: the conversation does not exist in the workspace. Send the `conversationId` of a\n  conversation of the workspace.\n- 409 `BRIDGE_CONVERSATION_0007`: the conversation was released. This operation does not recover it. Start it\n  again with `POST /bridge/api/v1/workspaces/{workspaceId}/conversations`, requesting the same Contacts and\n  lines: Bridge recovers a released conversation when it can.\n- 409 `BRIDGE_CONVERSATION_0011`: an Agent is handling the conversation. Check it with\n  `GET /bridge/api/v1/workspaces/{workspaceId}/conversations/{conversationId}` and retry when its `status` is\n  `ACTIVE`.\n- 409 `BRIDGE_CONVERSATION_0004`: the conversation is not active, for example blocked or deleted. Check its\n  `status` with `GET /bridge/api/v1/workspaces/{workspaceId}/conversations/{conversationId}` and retry only when\n  it is `ACTIVE`.\n- 409 `BRIDGE_CONVERSATION_0609`: the conversation's opening template has not been sent, and this template is not\n  a marketing or utility one. Send a marketing or utility template: it becomes the opening template.\n- 409 `BRIDGE_CONVERSATION_0613`: another request is opening the conversation with its opening template, or that\n  template is still being sent. Retry in a few seconds: the block lasts at most 120 seconds after the opening\n  template was created. Two requests that open the same pending conversation at the same time cannot both send:\n  one of them gets this error. In a workspace with a cooldown, it can get `BRIDGE_CONVERSATION_0406` instead, when\n  the other request reserved the Contact's cooldown first.\n- 422 `BRIDGE_CONVERSATION_0201`: the conversation has no WhatsApp Contact. Send into a conversation that has one:\n  `GET /bridge/api/v1/workspaces/{workspaceId}/conversations/{conversationId}` lists its participants.\n- 422 `BRIDGE_COMMERCIAL_CONSENT_0203`: the workspace enforces commercial consent and a Contact opted out or\n  revoked it. Bridge sends no template of any category to any Contact of the conversation. Do not retry: it fails\n  the same way while that consent state stays, so stop sending templates into this conversation until the Contact\n  accepts messages again.\n- 409 `BRIDGE_CONVERSATION_0406`: the template is a marketing or utility template and a Contact of the\n  conversation is inside the workspace's promotional cooldown, the same setting that throttles these sends in\n  Bridge, with its default when the workspace has not changed it. It means another send already holds the\n  Contact's cooldown: Bridge counts the sends it recorded or is recording, not whether WhatsApp delivered them.\n  `extra.contactIds` lists those Contacts and `extra.retryAfterSeconds` is the longest wait left, also in the\n  `Retry-After` header. Bridge sent nothing to any Contact. Retry after that many seconds. Bridge reserves each\n  Contact's cooldown before it stores the message, so two marketing or utility sends that compete for the same\n  Contact cannot both go out: one of them gets this error.\n- 400 `BRIDGE_TEMPLATE_0006`: the template is not approved for the line and language of at least one WhatsApp\n  Contact of the conversation, or a Contact's line has no WhatsApp Business account. Use a template approved for\n  the line and language of every Contact of the conversation.\n- 422 `BRIDGE_TEMPLATE_0007`: a required variable is missing. Send every variable marked `callerMustSupply: true`\n  in `template.parameters`.\n- 422 `BRIDGE_TEMPLATE_0010`: a key is not a variable of the template, or the template takes no parameters. Send\n  only the keys that `GET /bridge/api/v1/workspaces/{workspaceId}/templates/{templateId}` returns.\n- 422 `BRIDGE_TEMPLATE_0009`: a value breaks WhatsApp's rules for a variable. Correct the value, following\n  [WhatsApp value rules](/templates-and-parameters#whatsapp-value-rules).\n- 422 `BRIDGE_TEMPLATE_0011`: you sent `template.media` and the template has no media header. Remove\n  `template.media`.\n- 422 `BRIDGE_TEMPLATE_0012`: `template.media.type` is not the type of the template's header, in the template's\n  language or in a Contact's, or the uploaded file is not of that `type`, or it is a document header and the uploaded file is not a\n  PDF. `extra` carries `expectedType` and `providedType` (the file's extension, such as `DOCX`, for a document\n  that is not a PDF). Send `type` equal to `expectedType` and, with `mediaId`, upload a file of that type; for a\n  `DOCUMENT` header, upload a PDF.\n- 422 `BRIDGE_TEMPLATE_0013`: the template has a media header (image, video, GIF or document) and no\n  file to send. Send `template.media`, or ask for a file to be configured on the template.\n\nSee [Send a template](/guides/send-template#send-a-template-into-an-existing-conversation)."
+      operationId: send_template_bridge_api_v1_workspaces__workspaceId__conversations__conversationId__send_template_post
+      security:
+      - x-api-key: []
+      parameters:
+      - name: workspaceId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+          description: Unique identifier of the workspace (UUID v4).
+          examples:
+          - b6cf1c4a-2b1e-4e63-8f3e-0f9d1a2a1234
+          title: Workspaceid
+        description: Unique identifier of the workspace (UUID v4).
+      - name: conversationId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+          description: Unique identifier of the conversation (UUID v4).
+          examples:
+          - 4e362e2b-67b2-4a7e-a9df-e9ecf9141be8
+          title: Conversationid
+        description: Unique identifier of the conversation (UUID v4).
+      - name: Idempotency-Key
+        in: header
+        required: true
+        schema:
+          type: string
+          minLength: 1
+          maxLength: 255
+          description: 'Required. A key you choose for each send, 1 to 255 characters, such as your system''s operation id. Send the same key to retry that send: for 24 hours Bridge answers with the message the first request stored instead of sending again.'
+          examples:
+          - erp-order-981-shipped
+          title: Idempotency-Key
+        description: 'Required. A key you choose for each send, 1 to 255 characters, such as your system''s operation id. Send the same key to retry that send: for 24 hours Bridge answers with the message the first request stored instead of sending again.'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SendTemplateRequest'
+              description: Request body to send a provider template into an existing conversation.
+      responses:
+        '201':
+          description: Bridge stored the message for sending, or an earlier request with the same `Idempotency-Key` did. See [Responses and retries](/guides/responses).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SendTemplateResponse'
+          headers:
+            Idempotent-Replayed:
+              description: '`true` when the message comes from a previous request with the same key.'
+              schema:
+                type: string
+                enum:
+                - 'true'
+        '429':
+          description: Too Many Requests
+          content:
+            application/json:
+              examples:
+                WORKSPACE_BUDGET_EXHAUSTED:
+                  value:
+                    title: Too Many Requests
+                    status: 429
+                    code: BRIDGE_RATE_LIMIT_0001
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '422':
+          description: Unprocessable Content
+          content:
+            application/json:
+              examples:
+                INVALID_FIELD_FORMAT:
+                  value:
+                    title: Invalid Field Format
+                    status: 422
+                    code: BRIDGE_CORE_0101
+                IDEMPOTENCY_KEY_REUSED:
+                  value:
+                    title: Idempotency Key Reused
+                    status: 422
+                    code: BRIDGE_CORE_1202
+                EXTERNAL_PARTICIPANTS_REQUIRED:
+                  value:
+                    title: External Participants Required
+                    status: 422
+                    code: BRIDGE_CONVERSATION_0201
+                CONTACT_SEND_REJECTED:
+                  value:
+                    title: Consent Contact Send Rejected
+                    status: 422
+                    code: BRIDGE_COMMERCIAL_CONSENT_0203
+                PROVIDER_TEMPLATE_MISSING_VARIABLES:
+                  value:
+                    title: Provider Template Missing Variables
+                    status: 422
+                    code: BRIDGE_TEMPLATE_0007
+                PROVIDER_TEMPLATE_UNKNOWN_VARIABLES:
+                  value:
+                    title: Provider Template Unknown Variables
+                    status: 422
+                    code: BRIDGE_TEMPLATE_0010
+                PROVIDER_TEMPLATE_INVALID_VARIABLE_VALUES:
+                  value:
+                    title: Provider Template Invalid Variable Values
+                    status: 422
+                    code: BRIDGE_TEMPLATE_0009
+                PROVIDER_TEMPLATE_HEADER_MEDIA_NOT_ACCEPTED:
+                  value:
+                    title: Provider Template Header Media Not Accepted
+                    status: 422
+                    code: BRIDGE_TEMPLATE_0011
+                PROVIDER_TEMPLATE_HEADER_MEDIA_MISMATCH:
+                  value:
+                    title: Provider Template Header Media Mismatch
+                    status: 422
+                    code: BRIDGE_TEMPLATE_0012
+                PROVIDER_TEMPLATE_HEADER_MEDIA_REQUIRED:
+                  value:
+                    title: Provider Template Header Media Required
+                    status: 422
+                    code: BRIDGE_TEMPLATE_0013
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '403':
+          description: Forbidden
+          content:
+            application/json:
+              examples:
+                FORBIDDEN:
+                  value:
+                    title: Forbidden
+                    status: 403
+                    code: BRIDGE_CORE_0301
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '409':
+          description: Conflict
+          content:
+            application/json:
+              examples:
+                IDEMPOTENCY_REQUEST_IN_PROGRESS:
+                  value:
+                    title: Idempotency Request In Progress
+                    status: 409
+                    code: BRIDGE_CORE_1201
+                CONVERSATION_IS_RELEASED:
+                  value:
+                    title: Conversation Is Released
+                    status: 409
+                    code: BRIDGE_CONVERSATION_0007
+                CONVERSATION_CONTROLLED_BY_AGENT:
+                  value:
+                    title: Conversation Controlled By Agent
+                    status: 409
+                    code: BRIDGE_CONVERSATION_0011
+                CONVERSATION_NOT_ACTIVE:
+                  value:
+                    title: Conversation Not Active
+                    status: 409
+                    code: BRIDGE_CONVERSATION_0004
+                TEMPLATE_COOLDOWN_ACTIVE:
+                  value:
+                    title: Template Cooldown Active
+                    status: 409
+                    code: BRIDGE_CONVERSATION_0406
+                ONBOARDING_REQUIRED:
+                  value:
+                    title: Onboarding Required
+                    status: 409
+                    code: BRIDGE_CONVERSATION_0609
+                OPENING_TEMPLATE_IN_FLIGHT:
+                  value:
+                    title: Opening Template In Flight
+                    status: 409
+                    code: BRIDGE_CONVERSATION_0613
+              schema:
+                $ref: '#/components/schemas/Problem'
+          headers:
+            Retry-After:
+              description: Seconds to wait before retrying. Present when the cooldown refuses the send (`BRIDGE_CONVERSATION_0406`).
+              schema:
+                type: integer
+                minimum: 1
+        '404':
+          description: Not Found
+          content:
+            application/json:
+              examples:
+                PROVIDER_TEMPLATE_NOT_FOUND:
+                  value:
+                    title: Provider Template Not Found
+                    status: 404
+                    code: BRIDGE_TEMPLATE_0001
+                PRELOAD_FILE_NOT_FOUND:
+                  value:
+                    title: Preload file was not found
+                    status: 404
+                    code: BRIDGE_PRELOAD_FILE_0001 | PRELOAD_FILE_NOT_FOUND
+                CONVERSATION_NOT_FOUND:
+                  value:
+                    title: Conversation Not Found
+                    status: 404
+                    code: BRIDGE_CONVERSATION_0001
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '400':
+          description: Bad Request
+          content:
+            application/json:
+              examples:
+                PRELOAD_FILE_IS_PENDING:
+                  value:
+                    title: Preload file is pending
+                    status: 400
+                    code: BRIDGE_PRELOAD_FILE_0002 | PRELOAD_FILE_IS_PENDING
+                PROVIDER_TEMPLATE_NOT_APPROVED:
+                  value:
+                    title: Provider Template Not Approved
+                    status: 400
+                    code: BRIDGE_TEMPLATE_0006
+              schema:
+                $ref: '#/components/schemas/Problem'
   /bridge/api/v1/workspaces/{workspaceId}/messages:
     post:
       tags:
@@ -1261,10 +1494,9 @@ paths:
       - Contacts API
       summary: List contacts
       description: 'Retrieve a paginated list of contacts within the workspace.
-
-
-        Ordered by creation date. The `ownerEmail` and `search` filters are deprecated
-        and will be removed; to find one contact by an identifier, use /contacts/lookup.'
+    
+    
+        Ordered by creation date. The `ownerEmail` and `search` filters are deprecated and will be removed; to find one contact by an identifier, use /contacts/lookup.'
       operationId: get_contacts_bridge_api_v1_workspaces__workspaceId__contacts_get
       security:
       - x-api-key: []
@@ -1283,29 +1515,28 @@ paths:
       - name: ownerEmail
         in: query
         required: false
-        deprecated: true
         schema:
           anyOf:
           - type: string
           - type: 'null'
-          description: Filter contacts by owner email address
+          description: 'Filter contacts by owner email address. Deprecated: will be removed. No replacement; filter on `ownerId` in your own code. See the Changelog.'
+          deprecated: true
           title: Owneremail
-        description: 'Filter contacts by owner email address. Deprecated: will be
-          removed. No replacement; filter on `ownerId` in your own code. See the Changelog.'
+        description: 'Filter contacts by owner email address. Deprecated: will be removed. No replacement; filter on `ownerId` in your own code. See the Changelog.'
+        deprecated: true
       - name: search
         in: query
         required: false
-        deprecated: true
         schema:
           anyOf:
           - type: string
           - type: 'null'
-          description: Search contacts by name, email, or cellphone
+          description: 'Search contacts by name, email, or cellphone. Deprecated: will be removed. To find one contact by cellphone or email, use `GET /contacts/lookup`. See the Changelog.'
+          deprecated: true
           example: John Doe
           title: Search
-        description: 'Search contacts by name, email, or cellphone. Deprecated: will
-          be removed. To find one contact by cellphone or email, use `GET /contacts/lookup`.
-          See the Changelog.'
+        description: 'Search contacts by name, email, or cellphone. Deprecated: will be removed. To find one contact by cellphone or email, use `GET /contacts/lookup`. See the Changelog.'
+        deprecated: true
       - name: limit
         in: query
         required: false
@@ -2165,7 +2396,7 @@ paths:
       tags:
       - Templates API
       summary: Discover a template's agnostic variable inventory
-      description: "Return a template's variables — agnostic `key`/`label`/`callerMustSupply`/`isCustom`/`default`.\n\nNever a Meta slot address or index.\n\n`templateId` accepts either the template's `id` or its `name`. Outbound operations accept `template.id` or `template.name`, with a nonblank id taking precedence. Conversation onboarding uses `onboardingTemplates[].templateId`. Use the selector required by the sending operation. See [the template recipe](/guides/send-template).\n\nA variable with `callerMustSupply: true` has no declared source — the caller must include\nits `key` in `parameters` when sending, or the send fails with a 422 naming that same `key`.\nA variable with `callerMustSupply: false` is either resolved by Bridge on its own (e.g. the\nrecipient's first name) or already has a value the caller may optionally override.\nA variable with `isCustom: true` is a value only the caller knows, with a `default`: send it in\n`parameters` to use your own value, or leave it out (or blank) and `default` goes out.\n\nError codes:\n- BRIDGE_CORE_0301: workspace in the path does not match the caller's own workspace (403)\n- BRIDGE_TEMPLATE_0001: no PROVIDER_TEMPLATE found for this workspace and identifier — covers\n  an unknown id/name, a template that belongs to another workspace, and a template that is\n  not a PROVIDER_TEMPLATE, identically (404); this endpoint never confirms the existence of\n  a template outside the caller's own workspace"
+      description: "Return a template's variables — agnostic `key`/`label`/`callerMustSupply`/`isCustom`/`default`.\n\nNever a Meta slot address or index.\n\n`templateId` accepts either the template's `id` or its `name`. Outbound operations accept `template.id` or `template.name`, with a nonblank id taking precedence, except `POST /bridge/api/v1/workspaces/{workspaceId}/conversations/{conversationId}/send-template`, which takes only `template.id`. Conversation onboarding uses `onboardingTemplates[].templateId`. Use the selector required by the sending operation. See [the template recipe](/guides/send-template).\n\nA variable with `callerMustSupply: true` has no declared source — the caller must include\nits `key` in `parameters` when sending, or the send fails with a 422 naming that same `key`.\nA variable with `callerMustSupply: false` is either resolved by Bridge on its own (e.g. the\nrecipient's first name) or already has a value the caller may optionally override.\nA variable with `isCustom: true` is a value only the caller knows, with a `default`: send it in\n`parameters` to use your own value, or leave it out (or blank) and `default` goes out.\n\nError codes:\n- BRIDGE_CORE_0301: workspace in the path does not match the caller's own workspace (403)\n- BRIDGE_TEMPLATE_0001: no PROVIDER_TEMPLATE found for this workspace and identifier — covers\n  an unknown id/name, a template that belongs to another workspace, and a template that is\n  not a PROVIDER_TEMPLATE, identically (404); this endpoint never confirms the existence of\n  a template outside the caller's own workspace"
       operationId: get_template_discovery_bridge_api_v1_workspaces__workspaceId__templates__templateId__get
       security:
       - x-api-key: []
@@ -2366,8 +2597,7 @@ paths:
       tags:
       - Internal Users API
       summary: Retrieve an internal user by ID
-      description: Get a specific internal user (human agent) by its unique identifier
-        within the workspace.
+      description: Get one Bridge User in the workspace by its unique identifier.
       operationId: retrieve_internal_user_by_id_bridge_api_v1_workspaces__workspaceId__users__userId__get
       security:
       - x-api-key: []
@@ -2454,10 +2684,9 @@ paths:
       - Internal Users API
       summary: List internal users
       description: 'Retrieve a paginated list of internal users within the workspace.
-
-
-        Ordered by creation date. The `email` and `status` filters are deprecated
-        and will be removed; to find one internal user by an identifier, use /users/lookup.'
+    
+    
+        Ordered by creation date. The `email` and `status` filters are deprecated and will be removed; to find one internal user by an identifier, use /users/lookup.'
       operationId: get_internal_users_bridge_api_v1_workspaces__workspaceId__users_get
       security:
       - x-api-key: []
@@ -2476,27 +2705,26 @@ paths:
       - name: email
         in: query
         required: false
-        deprecated: true
         schema:
           anyOf:
           - type: string
           - type: 'null'
-          description: Filter internal users by exact email address.
+          description: 'Filter internal users by exact email address. Deprecated: will be removed. Use `GET /users/lookup?type=EMAIL`. See the Changelog.'
+          deprecated: true
           example: john.doe@example.com
           title: Email
-        description: 'Filter internal users by exact email address. Deprecated: will
-          be removed. Use `GET /users/lookup?type=EMAIL`. See the Changelog.'
+        description: 'Filter internal users by exact email address. Deprecated: will be removed. Use `GET /users/lookup?type=EMAIL`. See the Changelog.'
+        deprecated: true
       - name: status
         in: query
         required: false
-        deprecated: true
         schema:
           $ref: '#/components/schemas/UserStatusFilter'
-          description: 'Filter by status: ''active'' (default), ''disabled'', or ''all''.'
+          description: 'Filter by status: ''active'' (default), ''disabled'', or ''all''. Deprecated: will be removed. Read `status` off each row instead. See the Changelog.'
+          deprecated: true
           default: active
-        description: 'Filter by status: ''active'' (default), ''disabled'', or ''all''.
-          Deprecated: will be removed. Read `status` off each row instead. See the
-          Changelog.'
+        description: 'Filter by status: ''active'' (default), ''disabled'', or ''all''. Deprecated: will be removed. Read `status` off each row instead. See the Changelog.'
+        deprecated: true
       - name: limit
         in: query
         required: false
@@ -3064,51 +3292,41 @@ paths:
       - Pipeline Records API
       summary: Create a pipeline record
       description: 'Create a record of a contact in a pipeline, such as a sales opportunity.
-
-
-        The contact is given by exactly one of `id`, `phone` or `email` and must exist:
-        it is never created (404
-
-        `BRIDGE_EXTERNAL_0001`). `pipelineId` defaults to the workspace''s default
-        pipeline and `stageId` to the
-
-        pipeline''s initial stage. A missing or blank `name` defaults to the contact''s
-        full name, then its cellphone,
-
-        then its email. Only open stages are accepted, and only `RECORD`-scope attributes
-        of the pipeline''s current
-
-        version in `values` (a `null`, a blank text or an empty list is left out);
-        every problem found is listed in `extra.errors` of the 422
-
-        `BRIDGE_PIPELINE_0311`. When the stage the record starts in requires a complete
-        contact (first name, last name,
-
-        cellphone and every required custom attribute of the workspace), an incomplete
-        one fails with 422
-
-        `BRIDGE_PIPELINE_0305`, whose `extra.missing` names what it lacks. A second
-        record with the same `externalId`
-
-        in the pipeline fails with 409 `BRIDGE_PIPELINE_0003`, whose `extra.recordId`
-        is the existing record.
-
-
-        `Idempotency-Key` is required. Retrying with the same key and body answers
-        201 with the first record and
-
-        `Idempotent-Replayed: true`. The same key with a different body fails with
-        422 `BRIDGE_PIPELINE_0402`, and
-
-        while the first request is still running with 409 `BRIDGE_PIPELINE_0401`.
-        When the request fails, the key is
-
-        freed and can be retried. If the first request was cut off before it finished,
-        its key keeps answering 409
-
-        `BRIDGE_PIPELINE_0401` for up to 24 hours: retry with a new key, and send
-        `externalId` so that a retry never
-
+    
+    
+        The contact is given by exactly one of `id`, `phone` or `email` and must exist: it is never created (404
+    
+        `BRIDGE_EXTERNAL_0001`). `pipelineId` defaults to the workspace''s default pipeline and `stageId` to the
+    
+        pipeline''s initial stage. A missing or blank `name` defaults to the contact''s full name, then its cellphone,
+    
+        then its email. Only open stages are accepted, and only `RECORD`-scope attributes of the pipeline''s current
+    
+        version in `values` (a `null`, a blank text or an empty list is left out); every problem found is listed in `extra.errors` of the 422
+    
+        `BRIDGE_PIPELINE_0311`. When the stage the record starts in requires a complete contact (first name, last name,
+    
+        cellphone and every required custom attribute of the workspace), an incomplete one fails with 422
+    
+        `BRIDGE_PIPELINE_0305`, whose `extra.missing` names what it lacks. A second record with the same `externalId`
+    
+        in the pipeline fails with 409 `BRIDGE_PIPELINE_0003`, whose `extra.recordId` is the existing record. When the
+    
+        pipeline allows only one open record per contact and the contact already has one, the request fails with 409
+    
+        `BRIDGE_PIPELINE_0318`, whose `extra.openRecordId` is that record; closed records do not count.
+    
+    
+        `Idempotency-Key` is required. Retrying with the same key and body answers 201 with the first record and
+    
+        `Idempotent-Replayed: true`. The same key with a different body fails with 422 `BRIDGE_PIPELINE_0402`, and
+    
+        while the first request is still running with 409 `BRIDGE_PIPELINE_0401`. When the request fails, the key is
+    
+        freed and can be retried. If the first request was cut off before it finished, its key keeps answering 409
+    
+        `BRIDGE_PIPELINE_0401` for up to 24 hours: retry with a new key, and send `externalId` so that a retry never
+    
         creates a second record.'
       operationId: create_pipeline_record_bridge_api_v1_workspaces__workspaceId__records_post
       security:
@@ -3132,15 +3350,11 @@ paths:
           type: string
           minLength: 1
           maxLength: 255
-          description: 'A key you choose per record to create, such as your system''s
-            operation id. Send the same key when you retry the request: for 24 hours
-            it answers with the record the first request created.'
+          description: 'A key you choose per record to create, such as your system''s operation id. Send the same key when you retry the request: for 24 hours it answers with the record the first request created.'
           examples:
           - erp-opp-981-create
           title: Idempotency-Key
-        description: 'A key you choose per record to create, such as your system''s
-          operation id. Send the same key when you retry the request: for 24 hours
-          it answers with the record the first request created.'
+        description: 'A key you choose per record to create, such as your system''s operation id. Send the same key when you retry the request: for 24 hours it answers with the record the first request created.'
       requestBody:
         required: true
         content:
@@ -3150,8 +3364,7 @@ paths:
               description: Request body to create a pipeline record.
       responses:
         '201':
-          description: The record was created, or a previous request with the same
-            key created it.
+          description: The record was created, or a previous request with the same key created it.
           content:
             application/json:
               schema:
@@ -3162,8 +3375,7 @@ paths:
               schema:
                 type: string
             Idempotent-Replayed:
-              description: '`true` when the record comes from a previous request with
-                the same key.'
+              description: '`true` when the record comes from a previous request with the same key.'
               schema:
                 type: string
                 enum:
@@ -3261,6 +3473,11 @@ paths:
                     title: Pipeline Record External Id Taken
                     status: 409
                     code: BRIDGE_PIPELINE_0003
+                CONTACT_HAS_OPEN_RECORD:
+                  value:
+                    title: Contact Has Open Record
+                    status: 409
+                    code: BRIDGE_PIPELINE_0318
                 IDEMPOTENCY_REQUEST_IN_PROGRESS:
                   value:
                     title: Idempotency Request In Progress
@@ -3943,23 +4160,20 @@ paths:
       tags:
       - Pipeline Records API
       summary: Reopen a closed pipeline record
-      description: 'Take a closed record back to the open stage it was in before it
-        was closed, and clear its close reason.
-
-
-        When its history names no open stage of its version, the record goes to the
-        pipeline''s initial stage. An open
-
-        record fails with 409 `BRIDGE_PIPELINE_0307`. When that stage requires a complete
-        contact, an incomplete one
-
-        fails with 422 `BRIDGE_PIPELINE_0305`. The body is optional; with `expectedRevision`,
-        a record changed since you
-
-        read it fails with 409 `BRIDGE_PIPELINE_0101`, whose `extra.currentRecord`
-        is the record as it is now.
-
-
+      description: 'Take a closed record back to the open stage it was in before it was closed, and clear its close reason.
+    
+    
+        When its history names no open stage of its version, the record goes to the pipeline''s initial stage. An open
+    
+        record fails with 409 `BRIDGE_PIPELINE_0307`. When the pipeline allows only one open record per contact and the
+    
+        contact already has another one, it fails with 409 `BRIDGE_PIPELINE_0318`, whose `extra.openRecordId` is that
+    
+        record. When that stage requires a complete contact, an incomplete one fails with 422 `BRIDGE_PIPELINE_0305`. The body is optional; with `expectedRevision`, a record changed since you
+    
+        read it fails with 409 `BRIDGE_PIPELINE_0101`, whose `extra.currentRecord` is the record as it is now.
+    
+    
         `Idempotency-Key` is required and works like on `POST /records/{recordId}/move`.'
       operationId: reopen_pipeline_record_bridge_api_v1_workspaces__workspaceId__records__recordId__reopen_post
       security:
@@ -3995,15 +4209,11 @@ paths:
           type: string
           minLength: 1
           maxLength: 255
-          description: 'A key you choose per change, such as your system''s operation
-            id. Send the same key when you retry the request: for 24 hours it answers
-            with the record the first request changed.'
+          description: 'A key you choose per change, such as your system''s operation id. Send the same key when you retry the request: for 24 hours it answers with the record the first request changed.'
           examples:
           - erp-opp-981-won
           title: Idempotency-Key
-        description: 'A key you choose per change, such as your system''s operation
-          id. Send the same key when you retry the request: for 24 hours it answers
-          with the record the first request changed.'
+        description: 'A key you choose per change, such as your system''s operation id. Send the same key when you retry the request: for 24 hours it answers with the record the first request changed.'
       requestBody:
         content:
           application/json:
@@ -4015,16 +4225,14 @@ paths:
               title: Body
       responses:
         '200':
-          description: The record as it is after the change, or after a previous request
-            with the same key.
+          description: The record as it is after the change, or after a previous request with the same key.
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/PipelineRecordResponse'
           headers:
             Idempotent-Replayed:
-              description: '`true` when the change was made by a previous request
-                with the same key.'
+              description: '`true` when the change was made by a previous request with the same key.'
               schema:
                 type: string
                 enum:
@@ -4122,6 +4330,11 @@ paths:
                     title: Pipeline Record Not Final
                     status: 409
                     code: BRIDGE_PIPELINE_0307
+                CONTACT_HAS_OPEN_RECORD:
+                  value:
+                    title: Contact Has Open Record
+                    status: 409
+                    code: BRIDGE_PIPELINE_0318
               schema:
                 $ref: '#/components/schemas/Problem'
 components:
@@ -4288,8 +4501,7 @@ components:
         contact:
           $ref: '#/components/schemas/AgentOutboundContactRef'
           title: Contact
-          description: The Contact this outbound conversation targets. Must already
-            exist in the workspace.
+          description: The Contact this outbound conversation targets. Must already exist in the workspace.
         template:
           $ref: '#/components/schemas/LeadscoutOutboundTemplateRef'
           title: Template
@@ -4300,16 +4512,13 @@ components:
           type: array
           maxItems: 5
           title: Additional Messages
-          description: Up to five text follow-ups stored on the conversation right
-            after the opening template, in the order given, and sent like the template.
-            Attachments (`mediaIds`) are not sent yet.
+          description: Up to five text follow-ups stored on the conversation right after the opening template, in the order given, and sent like the template. Attachments (`mediaIds`) are not sent yet.
         agentContext:
           anyOf:
           - $ref: '#/components/schemas/AgentOutboundContext'
           - type: 'null'
           title: Agent Context
-          description: Optional notes and media stored on the conversation as context
-            for the Agent.
+          description: Optional notes and media stored on the conversation as context for the Agent.
         consent:
           anyOf:
           - $ref: '#/components/schemas/OutboundConsentRequest'
@@ -4321,18 +4530,13 @@ components:
           - $ref: '#/components/schemas/AgentOutboundHandoffOverride'
           - type: 'null'
           title: Handoff Override
-          description: 'Optional. Pre-assigns a specific Bridge User as the advisor
-            for the handoff. The Bridge User is validated before anything is written:
-            the request is rejected if the user does not exist, belongs to another
-            workspace, or has been deleted.'
+          description: 'Optional. Pre-assigns a specific Bridge User as the advisor for the handoff. The Bridge User is validated before anything is written: the request is rejected if the user does not exist, belongs to another workspace, or has been deleted.'
         brandId:
           anyOf:
           - type: string
           - type: 'null'
           title: Brand Identifier
-          description: Optional brand id. When given, only the Agent's lines linked
-            to this brand are eligible; if none is, the request fails with 404. Omit
-            to consider every line of the Agent.
+          description: Optional brand id. When given, only the Agent's lines linked to this brand are eligible; if none is, the request fails with 404. Omit to consider every line of the Agent.
           examples:
           - null
           - 7e1d2c3b-4a5f-6e7d-8c9b-0a1b2c3d4e5f
@@ -4341,8 +4545,7 @@ components:
           - type: string
           - type: 'null'
           title: Campaign Identifier
-          description: Optional campaign reference stored on the conversation for
-            audit and reporting.
+          description: Optional campaign reference stored on the conversation for audit and reporting.
           examples:
           - null
           - spring_promo_2026
@@ -4352,24 +4555,14 @@ components:
             maxLength: 200
           - type: 'null'
           title: Campaign Name
-          description: 'Optional campaign name stored with `campaignId` for reporting. Accepted only together with `campaignId`; surrounding spaces are trimmed, a blank name is treated as absent, and at most 200 characters are allowed. When the same campaign arrives with different names, reports show the most recent one.'
+          description: Optional readable name of the campaign in `campaignId`, shown in reports. Only valid with `campaignId`. Spaces at both ends are removed, a blank name counts as no name, and it takes at most 200 characters. When requests of the same campaign send different names, reports show the most recent one.
           examples:
           - null
           - Spring promo 2026
         forceSend:
           type: boolean
           title: Force Send
-          description: 'Controls what happens when no line of the Agent is free or
-            recoverable. A free line always wins, then a line holding a released conversation
-            with this Contact that can be recovered, whatever this flag says. When
-            neither exists: with false (default) the request fails with 409 `BRIDGE_AI_LEADSCOUT_0008`;
-            with true, a line occupied by an active conversation with this Contact
-            is reused, preferring one this Agent controls. If the chosen conversation
-            is held by another Agent or a Bridge User the request fails with 409 `BRIDGE_AI_AGENT_OUTBOUND_0006`
-            and nothing is written; release it first, then retry. Lines whose conversation
-            is blocked or was released without recovery are never used, so with no
-            line occupied by an active conversation the request fails with 409 `BRIDGE_AI_LEADSCOUT_0008`
-            even with true.'
+          description: 'Controls what happens when no line of the Agent is free or recoverable. A free line always wins, then a line holding a released conversation with this Contact that can be recovered, whatever this flag says. When neither exists: with false (default) the request fails with 409 `BRIDGE_AI_LEADSCOUT_0008`; with true, a line occupied by an active conversation with this Contact is reused, preferring one this Agent controls. If the chosen conversation is held by another Agent or a Bridge User the request fails with 409 `BRIDGE_AI_AGENT_OUTBOUND_0006` and nothing is written; release it first, then retry. Lines whose conversation is blocked or was released without recovery are never used, so with no line occupied by an active conversation the request fails with 409 `BRIDGE_AI_LEADSCOUT_0008` even with true.'
           default: false
           examples:
           - false
@@ -4379,8 +4572,7 @@ components:
       - contact
       - template
       title: AgentOutboundRequest
-      description: Request body for starting an outbound conversation answered by
-        a given Agent.
+      description: Request body for starting an outbound conversation answered by a given Agent.
     AgentOutboundResponse:
       properties:
         conversation:
@@ -5622,8 +5814,7 @@ components:
           - active
           - disabled
           title: Status
-          description: '''active'' when the internal user is live, ''disabled'' when
-            the user has been removed.'
+          description: '''active'' when the internal user is live, ''disabled'' when the user has been removed.'
           examples:
           - active
           - disabled
@@ -5646,7 +5837,7 @@ components:
       - createdAt
       - updatedAt
       title: InternalUserResponse
-      description: Response body for internal-user (human agent) read operations.
+      description: Response body for Bridge User read operations.
     InternalUsersResponseList:
       properties:
         users:
@@ -5819,8 +6010,7 @@ components:
         contact:
           $ref: '#/components/schemas/LeadscoutOutboundContactRef'
           title: Contact
-          description: The lead this outbound conversation targets. Must already exist
-            in the workspace.
+          description: The lead this outbound conversation targets. Must already exist in the workspace.
         template:
           $ref: '#/components/schemas/LeadscoutOutboundTemplateRef'
           title: Template
@@ -5831,14 +6021,13 @@ components:
           type: array
           maxItems: 5
           title: Additional Messages
-          description: "Up to five follow-up messages persisted on the conversation in request order. Persistence is not a delivery receipt. Do not rely on these messages waiting for the lead to reply; see the outbound guide for delivery and retry considerations."
+          description: Up to five follow-up messages persisted on the conversation in request order. Persistence is not a delivery receipt. Do not rely on these messages waiting for the lead to reply; see the outbound guide for delivery and retry considerations.
         agentContext:
           anyOf:
           - $ref: '#/components/schemas/OutboundAgentContextRequest'
           - type: 'null'
           title: Agent Context
-          description: Optional notes and media stored on the conversation as context
-            for the agent.
+          description: Optional notes and media stored on the conversation as context for the agent.
         consent:
           anyOf:
           - $ref: '#/components/schemas/OutboundConsentRequest'
@@ -5850,16 +6039,13 @@ components:
           - $ref: '#/components/schemas/LeadscoutOutboundHandoffOverride'
           - type: 'null'
           title: Handoff Override
-          description: Optional override to pre-assign a specific internal user as
-            the handoff advisor. Validated at request time; conversation creation
-            is aborted if validation fails.
+          description: Optional override to pre-assign a specific internal user as the handoff advisor. Validated at request time; conversation creation is aborted if validation fails.
         brandId:
           anyOf:
           - type: string
           - type: 'null'
           title: Brand Identifier
-          description: Optional brand id. When provided, only channels linked to this
-            brand are eligible. Omit to consider every channel in the workspace.
+          description: Optional brand id. With brands on in the workspace, only WhatsApp lines of this brand are eligible, and without `brandId` only lines with no brand are. With brands off, `brandId` is ignored and only lines with no brand are eligible. A `contact.providerChannelId` you send must be a line of this brand. When no line is eligible, the request fails with 404 `BRIDGE_AI_LEADSCOUT_0009` if brands are on and you sent `brandId`, and with 404 `BRIDGE_AI_LEADSCOUT_0011` otherwise.
           examples:
           - null
           - 7e1d2c3b-4a5f-6e7d-8c9b-0a1b2c3d4e5f
@@ -5868,8 +6054,7 @@ components:
           - type: string
           - type: 'null'
           title: Campaign Identifier
-          description: Optional campaign reference stored on the conversation for
-            audit and reporting.
+          description: Optional campaign reference stored on the conversation for audit and reporting.
           examples:
           - null
           - spring_promo_2026
@@ -5879,14 +6064,14 @@ components:
             maxLength: 200
           - type: 'null'
           title: Campaign Name
-          description: 'Optional campaign name stored with `campaignId` for reporting. Accepted only together with `campaignId`; surrounding spaces are trimmed, a blank name is treated as absent, and at most 200 characters are allowed. When the same campaign arrives with different names, reports show the most recent one.'
+          description: Optional readable name of the campaign in `campaignId`, shown in reports. Only valid with `campaignId`. Spaces at both ends are removed, a blank name counts as no name, and it takes at most 200 characters. When requests of the same campaign send different names, reports show the most recent one.
           examples:
           - null
           - Spring promo 2026
         forceSend:
           type: boolean
           title: Force Send
-          description: "Controls reuse of an existing active conversation with this Contact on the chosen line. With false (default), an explicitly selected occupied line returns 409 BRIDGE_AI_LEADSCOUT_0007; automatic selection with only occupied lines returns 409 BRIDGE_AI_LEADSCOUT_0008. With true, an eligible occupied conversation is reused instead of creating a fresh one, and a successful reuse sets alreadyInitiated=true. Automatic selection prefers a free line, then a released recoverable conversation, then an occupied conversation when true. Recovery is possible with either value and returns recovered=true. The legacy LeadScout route can reuse a human-controlled conversation; it does not apply the Agents outbound controller check. This flag does not bypass blocked/nonrecoverable conversations, session checks or other validation and is not an idempotency key. See [Agent outbound and forceSend](/guides/agent-outbound)."
+          description: Controls reuse of an existing active conversation with this Contact on the chosen line. With false (default), an explicitly selected occupied line returns 409 BRIDGE_AI_LEADSCOUT_0007; automatic selection with only occupied lines returns 409 BRIDGE_AI_LEADSCOUT_0008. With true, an eligible occupied conversation is reused instead of creating a fresh one, and a successful reuse sets alreadyInitiated=true. Automatic selection prefers a free line, then a released recoverable conversation, then an occupied conversation when true. Recovery is possible with either value and returns recovered=true. The legacy LeadScout route can reuse a human-controlled conversation; it does not apply the Agents outbound controller check. This flag does not bypass blocked/nonrecoverable conversations, session checks or other validation and is not an idempotency key. See [Agent outbound and forceSend](/guides/agent-outbound).
           default: false
           examples:
           - false
@@ -6977,8 +7162,15 @@ components:
         identifier:
           type: string
           title: Identifier
-          description: Identifier associated with this provider channel, in E.164
-            format without the '+' sign.
+          description: Identifier associated with this provider channel, in E.164 format without the '+' sign.
+        priority:
+          anyOf:
+          - type: integer
+          - type: 'null'
+          title: Priority
+          description: Priority of the WhatsApp line within its group, from 1 to 100. The group is the lines of its brand, or the workspace lines without a brand. A new conversation starts from the line with the lowest number among those where the Contact has no conversation, and lines with the same number take turns. A line without a priority counts as 50. Null for a HEYGIA channel and for Marketing and Test lines, which do not start conversations.
+          examples:
+          - 50
       type: object
       required:
       - provider
@@ -7118,6 +7310,122 @@ components:
       type: object
       title: ReopenPipelineRecordBody
       description: Request body to reopen a closed pipeline record.
+    SendTemplateMedia:
+      properties:
+        type:
+          $ref: '#/components/schemas/HeaderFileType'
+          title: Media Type
+          description: 'The kind of file: `IMAGE`, `VIDEO`, `GIF` or `DOCUMENT`. It must be the type of the template''s header (the file shown at the top of the message), in the template''s language and in the language of each Contact, or the request fails with 422 `BRIDGE_TEMPLATE_0012`. With `mediaId`, the uploaded file must have that type too. A `DOCUMENT` header must be a PDF: an uploaded file of another document format fails with 422 `BRIDGE_TEMPLATE_0012`, and a `url` that is not a PDF is not checked before the download.'
+          examples:
+          - IMAGE
+        mediaId:
+          anyOf:
+          - type: string
+            maxLength: 255
+            minLength: 1
+          - type: 'null'
+          title: Media Identifier
+          description: The `mediaId` that `POST /bridge/api/v1/workspaces/{workspaceId}/files` returned for the file, once its upload finished. The file must belong to the workspace. Send `mediaId` or `url`, not both.
+          examples:
+          - 9b2f6a52-1f3c-4a53-8f58-3c6a2e7d1b10
+        url:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Media URL
+          description: 'A public `https` URL of the file. Bridge downloads it asynchronously: the result of the download is not part of the 201 response, so a download that fails is not reported in it. Send `mediaId` or `url`, not both.'
+          examples:
+          - https://cdn.example.com/promo/spring-sale.png
+      additionalProperties: false
+      type: object
+      required:
+      - type
+      title: SendTemplateMedia
+      description: 'The image, video, GIF or PDF document to show at the top of the template message: its `type` and exactly one source.
+    
+    
+        The source is `mediaId` (a file already uploaded to Bridge) or `url` (a file Bridge downloads).'
+    SendTemplateRef:
+      properties:
+        id:
+          type: string
+          maxLength: 255
+          minLength: 1
+          title: Template Identifier
+          description: 'Required. Identifier of the provider template, as `id` returns it in `GET /bridge/api/v1/workspaces/{workspaceId}/templates/{templateId}`. A blank `id`, or one that matches no provider template of the workspace, fails: 422 for a blank one and 404 `BRIDGE_TEMPLATE_0001` for an unknown one. The request takes no template `name`.'
+          examples:
+          - 4061e74e-f6fe-4072-a760-3aec0b64f7a6
+        parameters:
+          additionalProperties:
+            type: string
+            maxLength: 1024
+          propertyNames:
+            maxLength: 128
+          type: object
+          maxProperties: 50
+          title: Template Parameters
+          description: 'Values for the template''s variables, keyed by the variable `key` that `GET /bridge/api/v1/workspaces/{workspaceId}/templates/{templateId}` returns. Variables marked `callerMustSupply: true` are required: a missing or blank one fails with 422 `BRIDGE_TEMPLATE_0007`. The others are optional, and a value sent for one replaces the per-Contact value for every Contact in the conversation. A key that is not a variable of the template, or any key when the template takes no parameters, fails with 422 `BRIDGE_TEMPLATE_0010`. A value that breaks WhatsApp''s rules fails with 422 `BRIDGE_TEMPLATE_0009`. Absent and `{}` are the same request. At most 50 parameters, with keys up to 128 characters and each value up to 1,024 characters.'
+          examples:
+          - delivery_date: 3 de octubre
+            order_number: A-10492
+        media:
+          anyOf:
+          - $ref: '#/components/schemas/SendTemplateMedia'
+          - type: 'null'
+          title: Header Media
+          description: 'The file to send as the template''s header (the image, video, GIF or PDF document shown at the top of the message), in place of the header configured on the template. Send its `type` and either `mediaId` (upload it first with `POST /bridge/api/v1/workspaces/{workspaceId}/files`; see [Send an attachment](/guides/send-attachments)) or `url`. With `url`, Bridge downloads the file asynchronously: the result of the download is not part of the 201 response, and a download that fails is not reported in it. Omit `media` and the header configured on the template goes out. Fails with 422 `BRIDGE_TEMPLATE_0011` when the template has no media header, and with 422 `BRIDGE_TEMPLATE_0012` when `type` (or the type of the uploaded file) is not the type of the header. A `mediaId` that is not a file of the workspace fails with 404 `BRIDGE_PRELOAD_FILE_0001 | PRELOAD_FILE_NOT_FOUND`, and one that is not usable yet (still uploading, or its upload was cancelled) with 400 `BRIDGE_PRELOAD_FILE_0002 | PRELOAD_FILE_IS_PENDING`. A template with a media header (image, video, GIF or document) that has no file configured on it needs `media`: without it the request fails with 422 `BRIDGE_TEMPLATE_0013`. WhatsApp can still refuse a file larger than its limits for a header after the 201.'
+      additionalProperties: false
+      type: object
+      required:
+      - id
+      title: SendTemplateRef
+      description: The provider template to send, found by its `id`, and the values of its variables.
+    SendTemplateRequest:
+      properties:
+        template:
+          $ref: '#/components/schemas/SendTemplateRef'
+          title: Template
+          description: The provider template to send and the values of its variables.
+      additionalProperties: false
+      type: object
+      required:
+      - template
+      title: SendTemplateRequest
+      description: Request body to send a provider template into an existing conversation.
+    SendTemplateResponse:
+      properties:
+        conversationId:
+          type: string
+          title: Conversation Identifier
+          description: Identifier of the conversation the template was sent into.
+          examples:
+          - 7d4a1f2e-3b5c-4d6e-8f9a-0b1c2d3e4f5a
+        messageId:
+          type: string
+          title: Message Identifier
+          description: Identifier of the message Bridge stored for the template. It is one message, read by every WhatsApp Contact of the conversation.
+          examples:
+          - b6cf1c4a-2b1e-4e63-8f3e-0f9d1a2a1234
+        templateId:
+          type: string
+          title: Template Identifier
+          description: Identifier of the template that was sent.
+          examples:
+          - 4061e74e-f6fe-4072-a760-3aec0b64f7a6
+        templateName:
+          type: string
+          title: Template Name
+          description: Name of the template that was sent.
+          examples:
+          - order_shipped_promo
+      type: object
+      required:
+      - conversationId
+      - messageId
+      - templateId
+      - templateName
+      title: SendTemplateResponse
+      description: The message Bridge stored for sending the template into the conversation.
     TemplateDiscoveryResponse:
       properties:
         id:
