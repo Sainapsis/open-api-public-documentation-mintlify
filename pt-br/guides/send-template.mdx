@@ -175,7 +175,7 @@ Use `POST .../conversations/{conversationId}/send-template` para enviar um templ
 
 ### Antes de enviar
 
-- A conversa está aberta. Uma conversa liberada, bloqueada ou fantasma, ou uma atendida por um Agente, é recusada. Uma conversa fantasma fica invisível até a primeira interação. `GET .../conversations/{conversationId}` retorna o `status` dela.
+- A conversa está aberta. Uma conversa liberada ou bloqueada, uma conversa de campanha (`GHOST`) ou uma atendida por um Agente é recusada. `GET .../conversations/{conversationId}` retorna o `status` dela.
 - A conversa tem pelo menos um contato de WhatsApp. Ela já enviou o template inicial, ou o template que você envia é de marketing ou de utilidade e passa a ser o template inicial (veja abaixo).
 - O template é um template de provedor do seu workspace, aprovado para a linha de cada contato de WhatsApp da conversa, no idioma em que o Bridge o envia a esse contato. Descubra as variáveis dele como no passo 1.
 - Você tem uma `Idempotency-Key` para este envio.
@@ -291,7 +291,7 @@ O Bridge reserva o período de espera de cada contato da conversa antes de grava
 | `BRIDGE_CONVERSATION_0001` | A conversa não existe no seu workspace. Envie o `conversationId` de uma das suas conversas. |
 | `BRIDGE_CONVERSATION_0007` | A conversa foi liberada. Inicie-a de novo com `POST .../conversations`, solicitando os mesmos contatos e linhas. |
 | `BRIDGE_CONVERSATION_0011` | Um Agente está atendendo a conversa. Consulte-a com `GET .../conversations/{conversationId}` e tente de novo quando o `status` for `ACTIVE`. |
-| `BRIDGE_CONVERSATION_0004` | A conversa está bloqueada ou é fantasma (`status` `BLOCKED` ou `GHOST`). Uma conversa bloqueada não aceita templates. Em uma conversa fantasma, envie de novo quando o `status` for `ACTIVE`. |
+| `BRIDGE_CONVERSATION_0004` | A conversa está bloqueada ou é uma conversa de campanha (`status` `BLOCKED` ou `GHOST`). Nenhuma das duas aceita templates. |
 | `BRIDGE_CONVERSATION_0609` | A conversa ainda não tem template inicial e este template não é de marketing nem de utilidade. Envie um template de marketing ou de utilidade: ele passa a ser o template inicial. |
 | `BRIDGE_CONVERSATION_0613` | Outra requisição está abrindo a conversa com seu template inicial, ou esse template ainda está sendo enviado. Tente de novo em alguns segundos: o bloqueio dura no máximo 120 segundos depois que o template inicial foi criado. Duas requisições que abrem ao mesmo tempo a mesma conversa pendente não podem ambas enviar: uma recebe este erro, ou `BRIDGE_CONVERSATION_0406`. A primeira requisição já abriu a conversa: envie de novo só se você ainda precisar de um segundo template. |
 | `BRIDGE_CONVERSATION_0201` | A conversa não tem nenhum contato de WhatsApp. Envie para uma conversa que tenha um: `GET .../conversations/{conversationId}` lista seus participantes. |

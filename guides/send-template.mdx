@@ -161,7 +161,7 @@ Use `POST .../conversations/{conversationId}/send-template` to send one provider
 
 ### Before you send
 
-- The Conversation is open. A released, blocked or ghost Conversation, or one an Agent is handling, is refused. A ghost Conversation stays invisible until its first interaction. `GET .../conversations/{conversationId}` returns its `status`.
+- The Conversation is open. A released or blocked Conversation, a campaign Conversation (`GHOST`), or one an Agent is handling is refused. `GET .../conversations/{conversationId}` returns its `status`.
 - The Conversation has at least one WhatsApp Contact. Its opening template has been sent, or the template you send is a marketing or utility template, which becomes the opening template (see below).
 - The template is a provider template of your workspace, approved for the line of every WhatsApp Contact of the Conversation, in the language Bridge sends to that Contact. Discover its variables as in step 1.
 - You have an `Idempotency-Key` for this send.
@@ -269,7 +269,7 @@ Bridge reserves the cooldown of each Contact of the Conversation before it store
 | `BRIDGE_CONVERSATION_0001` | The Conversation does not exist in your workspace. Send the `conversationId` of one of your Conversations. |
 | `BRIDGE_CONVERSATION_0007` | The Conversation was released. Start it again with `POST .../conversations`, requesting the same Contacts and lines. |
 | `BRIDGE_CONVERSATION_0011` | An Agent is handling the Conversation. Check it with `GET .../conversations/{conversationId}` and retry when its `status` is `ACTIVE`. |
-| `BRIDGE_CONVERSATION_0004` | The Conversation is blocked or ghost (`status` `BLOCKED` or `GHOST`). A blocked Conversation does not accept templates. For a ghost Conversation, send again when its `status` is `ACTIVE`. |
+| `BRIDGE_CONVERSATION_0004` | The Conversation is blocked or is a campaign Conversation (`status` `BLOCKED` or `GHOST`). Neither accepts templates. |
 | `BRIDGE_CONVERSATION_0609` | The Conversation has no opening template yet and this template is not a marketing or utility template. Send a marketing or utility template: it becomes the opening template. |
 | `BRIDGE_CONVERSATION_0613` | Another request is opening the Conversation with its opening template, or that template is still being sent. Retry in a few seconds: the block lasts at most 120 seconds after the opening template was created. Two requests that open the same pending Conversation at once cannot both send: one gets this error, or `BRIDGE_CONVERSATION_0406`. The first request has opened the Conversation: send again only if you still need a second template. |
 | `BRIDGE_CONVERSATION_0201` | The Conversation has no WhatsApp Contact. Send into a Conversation that has one: `GET .../conversations/{conversationId}` lists its participants. |

@@ -994,7 +994,7 @@ Use `POST .../conversations/{conversationId}/send-template` to send one provider
 
 ### Before you send
 
-- The Conversation is open. A released, blocked or ghost Conversation, or one an Agent is handling, is refused. A ghost Conversation stays invisible until its first interaction. `GET .../conversations/{conversationId}` returns its `status`.
+- The Conversation is open. A released or blocked Conversation, a campaign Conversation (`GHOST`), or one an Agent is handling is refused. `GET .../conversations/{conversationId}` returns its `status`.
 - The Conversation has at least one WhatsApp Contact. Its opening template has been sent, or the template you send is a marketing or utility template, which becomes the opening template (see below).
 - The template is a provider template of your workspace, approved for the line of every WhatsApp Contact of the Conversation, in the language Bridge sends to that Contact. Discover its variables as in step 1.
 - You have an `Idempotency-Key` for this send.
@@ -1102,7 +1102,7 @@ Bridge reserves the cooldown of each Contact of the Conversation before it store
 | `BRIDGE_CONVERSATION_0001` | The Conversation does not exist in your workspace. Send the `conversationId` of one of your Conversations. |
 | `BRIDGE_CONVERSATION_0007` | The Conversation was released. Start it again with `POST .../conversations`, requesting the same Contacts and lines. |
 | `BRIDGE_CONVERSATION_0011` | An Agent is handling the Conversation. Check it with `GET .../conversations/{conversationId}` and retry when its `status` is `ACTIVE`. |
-| `BRIDGE_CONVERSATION_0004` | The Conversation is blocked or ghost (`status` `BLOCKED` or `GHOST`). A blocked Conversation does not accept templates. For a ghost Conversation, send again when its `status` is `ACTIVE`. |
+| `BRIDGE_CONVERSATION_0004` | The Conversation is blocked or is a campaign Conversation (`status` `BLOCKED` or `GHOST`). Neither accepts templates. |
 | `BRIDGE_CONVERSATION_0609` | The Conversation has no opening template yet and this template is not a marketing or utility template. Send a marketing or utility template: it becomes the opening template. |
 | `BRIDGE_CONVERSATION_0613` | Another request is opening the Conversation with its opening template, or that template is still being sent. Retry in a few seconds: the block lasts at most 120 seconds after the opening template was created. Two requests that open the same pending Conversation at once cannot both send: one gets this error, or `BRIDGE_CONVERSATION_0406`. The first request has opened the Conversation: send again only if you still need a second template. |
 | `BRIDGE_CONVERSATION_0201` | The Conversation has no WhatsApp Contact. Send into a Conversation that has one: `GET .../conversations/{conversationId}` lists its participants. |
@@ -2321,7 +2321,7 @@ When creating a conversation, `BRIDGE_CONVERSATION_0105` returns `409` with `ext
 
 - `0007`: the Conversation was released, and this operation does not recover it. Start it again with `POST .../conversations`, requesting the same Contacts and lines: Bridge recovers a released Conversation when it can.
 - `0011`: an Agent is handling the Conversation. Check it with `GET .../conversations/{conversationId}` and retry when its `status` is `ACTIVE`.
-- `0004`: the Conversation is blocked or ghost (`status` `BLOCKED` or `GHOST` in `GET .../conversations/{conversationId}`). A blocked Conversation does not accept templates. For a ghost Conversation, retry when its `status` is `ACTIVE`.
+- `0004`: the Conversation is blocked or is a campaign Conversation (`status` `BLOCKED` or `GHOST` in `GET .../conversations/{conversationId}`). Neither accepts templates.
 - `0609`: the Conversation has no opening template yet and this template is not a marketing or utility template. Send a marketing or utility template: it becomes the opening template.
 - `0613`: another request is opening the Conversation with its opening template, or that template is still being sent. Retry in a few seconds: the block lasts at most 120 seconds after the opening template was created. Two requests that open the same pending Conversation at once cannot both send: one gets this error, or `0406`. The first request has opened the Conversation: send again only if you still need a second template.
 - `0406`: a Contact of this Conversation was already sent a marketing or utility template inside the workspace's promotional cooldown: another send already holds it. Bridge counts the sends it recorded or is recording, not whether WhatsApp delivered them. `extra.contactIds` lists those Contacts and `extra.retryAfterSeconds` is the longest wait left, also in the `Retry-After` header. Retry after that many seconds. Two marketing or utility sends that compete for the same Contact in the same Conversation cannot both go out: one of them gets this error.
@@ -7020,7 +7020,7 @@ Usa `POST .../conversations/{conversationId}/send-template` para enviar una plan
 
 ### Antes de enviar
 
-- La conversación está abierta. Se rechaza una conversación liberada, bloqueada o fantasma, o una que atiende un Agente. Una conversación fantasma permanece invisible hasta su primera interacción. `GET .../conversations/{conversationId}` devuelve su `status`.
+- La conversación está abierta. Se rechaza una conversación liberada o bloqueada, una conversación de campaña (`GHOST`) o una que atiende un Agente. `GET .../conversations/{conversationId}` devuelve su `status`.
 - La conversación tiene al menos un contacto de WhatsApp. Ya envió su plantilla inicial, o la plantilla que envías es de marketing o de utilidad y pasa a ser su plantilla inicial (consulta más abajo).
 - La plantilla es una plantilla de proveedor de tu workspace, aprobada para la línea de cada contacto de WhatsApp de la conversación, en el idioma en que Bridge la envía a ese contacto. Consulta sus variables como en el paso 1.
 - Tienes una `Idempotency-Key` para este envío.
@@ -7128,7 +7128,7 @@ Bridge reserva el periodo de espera de cada contacto de la conversación antes d
 | `BRIDGE_CONVERSATION_0001` | La conversación no existe en tu workspace. Envía el `conversationId` de una de tus conversaciones. |
 | `BRIDGE_CONVERSATION_0007` | La conversación fue liberada. Vuelve a iniciarla con `POST .../conversations`, solicitando los mismos contactos y líneas. |
 | `BRIDGE_CONVERSATION_0011` | Un Agente está atendiendo la conversación. Consúltala con `GET .../conversations/{conversationId}` y reintenta cuando su `status` sea `ACTIVE`. |
-| `BRIDGE_CONVERSATION_0004` | La conversación está bloqueada o es fantasma (`status` `BLOCKED` o `GHOST`). Una conversación bloqueada no acepta plantillas. En una conversación fantasma, envía de nuevo cuando su `status` sea `ACTIVE`. |
+| `BRIDGE_CONVERSATION_0004` | La conversación está bloqueada o es una conversación de campaña (`status` `BLOCKED` o `GHOST`). Ninguna de las dos acepta plantillas. |
 | `BRIDGE_CONVERSATION_0609` | La conversación aún no tiene plantilla inicial y esta plantilla no es de marketing ni de utilidad. Envía una plantilla de marketing o de utilidad: pasa a ser la plantilla inicial. |
 | `BRIDGE_CONVERSATION_0613` | Otra solicitud está abriendo la conversación con su plantilla inicial, o esa plantilla aún se está enviando. Reintenta en unos segundos: el bloqueo dura como máximo 120 segundos desde que se creó la plantilla inicial. Dos solicitudes que abren a la vez la misma conversación pendiente no pueden enviar las dos: una recibe este error, o `BRIDGE_CONVERSATION_0406`. La primera solicitud ya abrió la conversación: envía de nuevo solo si aún necesitas una segunda plantilla. |
 | `BRIDGE_CONVERSATION_0201` | La conversación no tiene ningún contacto de WhatsApp. Envía a una conversación que tenga uno: `GET .../conversations/{conversationId}` lista sus participantes. |
@@ -8353,7 +8353,7 @@ Al crear una conversación, `BRIDGE_CONVERSATION_0105` devuelve `409` con `extra
 
 - `0007`: la conversación fue liberada y esta operación no la recupera. Vuelve a iniciarla con `POST .../conversations`, solicitando los mismos contactos y líneas: Bridge recupera una conversación liberada cuando puede.
 - `0011`: un Agente está atendiendo la conversación. Consúltala con `GET .../conversations/{conversationId}` y reintenta cuando su `status` sea `ACTIVE`.
-- `0004`: la conversación está bloqueada o es fantasma (`status` `BLOCKED` o `GHOST` en `GET .../conversations/{conversationId}`). Una conversación bloqueada no acepta plantillas. En una conversación fantasma, reintenta cuando su `status` sea `ACTIVE`.
+- `0004`: la conversación está bloqueada o es una conversación de campaña (`status` `BLOCKED` o `GHOST` en `GET .../conversations/{conversationId}`). Ninguna de las dos acepta plantillas.
 - `0609`: la conversación aún no tiene plantilla inicial y esta plantilla no es de marketing ni de utilidad. Envía una plantilla de marketing o de utilidad: pasa a ser la plantilla inicial.
 - `0613`: otra solicitud está abriendo la conversación con su plantilla inicial, o esa plantilla aún se está enviando. Reintenta en unos segundos: el bloqueo dura como máximo 120 segundos desde que se creó la plantilla inicial. Dos solicitudes que abren a la vez la misma conversación pendiente no pueden enviar las dos: una recibe este error, o `0406`. La primera solicitud ya abrió la conversación: envía de nuevo solo si aún necesitas una segunda plantilla.
 - `0406`: a un contacto de esta conversación ya se le envió una plantilla de marketing o de utilidad dentro del periodo de espera promocional del workspace: otro envío ya lo tiene reservado. Bridge cuenta los envíos que registró o está registrando, no si WhatsApp los entregó. `extra.contactIds` lista esos contactos y `extra.retryAfterSeconds` es la espera más larga que queda, también en la cabecera `Retry-After`. Reintenta pasados esos segundos. Dos envíos de marketing o de utilidad que compiten por el mismo contacto en la misma conversación no pueden salir los dos: uno recibe este error.
@@ -12887,7 +12887,7 @@ Use `POST .../conversations/{conversationId}/send-template` para enviar um templ
 
 ### Antes de enviar
 
-- A conversa está aberta. Uma conversa liberada, bloqueada ou fantasma, ou uma atendida por um Agente, é recusada. Uma conversa fantasma fica invisível até a primeira interação. `GET .../conversations/{conversationId}` retorna o `status` dela.
+- A conversa está aberta. Uma conversa liberada ou bloqueada, uma conversa de campanha (`GHOST`) ou uma atendida por um Agente é recusada. `GET .../conversations/{conversationId}` retorna o `status` dela.
 - A conversa tem pelo menos um contato de WhatsApp. Ela já enviou o template inicial, ou o template que você envia é de marketing ou de utilidade e passa a ser o template inicial (veja abaixo).
 - O template é um template de provedor do seu workspace, aprovado para a linha de cada contato de WhatsApp da conversa, no idioma em que o Bridge o envia a esse contato. Descubra as variáveis dele como no passo 1.
 - Você tem uma `Idempotency-Key` para este envio.
@@ -12995,7 +12995,7 @@ O Bridge reserva o período de espera de cada contato da conversa antes de grava
 | `BRIDGE_CONVERSATION_0001` | A conversa não existe no seu workspace. Envie o `conversationId` de uma das suas conversas. |
 | `BRIDGE_CONVERSATION_0007` | A conversa foi liberada. Inicie-a de novo com `POST .../conversations`, solicitando os mesmos contatos e linhas. |
 | `BRIDGE_CONVERSATION_0011` | Um Agente está atendendo a conversa. Consulte-a com `GET .../conversations/{conversationId}` e tente de novo quando o `status` for `ACTIVE`. |
-| `BRIDGE_CONVERSATION_0004` | A conversa está bloqueada ou é fantasma (`status` `BLOCKED` ou `GHOST`). Uma conversa bloqueada não aceita templates. Em uma conversa fantasma, envie de novo quando o `status` for `ACTIVE`. |
+| `BRIDGE_CONVERSATION_0004` | A conversa está bloqueada ou é uma conversa de campanha (`status` `BLOCKED` ou `GHOST`). Nenhuma das duas aceita templates. |
 | `BRIDGE_CONVERSATION_0609` | A conversa ainda não tem template inicial e este template não é de marketing nem de utilidade. Envie um template de marketing ou de utilidade: ele passa a ser o template inicial. |
 | `BRIDGE_CONVERSATION_0613` | Outra requisição está abrindo a conversa com seu template inicial, ou esse template ainda está sendo enviado. Tente de novo em alguns segundos: o bloqueio dura no máximo 120 segundos depois que o template inicial foi criado. Duas requisições que abrem ao mesmo tempo a mesma conversa pendente não podem ambas enviar: uma recebe este erro, ou `BRIDGE_CONVERSATION_0406`. A primeira requisição já abriu a conversa: envie de novo só se você ainda precisar de um segundo template. |
 | `BRIDGE_CONVERSATION_0201` | A conversa não tem nenhum contato de WhatsApp. Envie para uma conversa que tenha um: `GET .../conversations/{conversationId}` lista seus participantes. |
@@ -14220,7 +14220,7 @@ Ao criar uma conversa, `BRIDGE_CONVERSATION_0105` retorna `409` com `extra.reaso
 
 - `0007`: a conversa foi liberada e esta operação não a recupera. Inicie-a de novo com `POST .../conversations`, solicitando os mesmos contatos e linhas: o Bridge recupera uma conversa liberada quando consegue.
 - `0011`: um Agente está atendendo a conversa. Consulte-a com `GET .../conversations/{conversationId}` e tente de novo quando o `status` for `ACTIVE`.
-- `0004`: a conversa está bloqueada ou é fantasma (`status` `BLOCKED` ou `GHOST` em `GET .../conversations/{conversationId}`). Uma conversa bloqueada não aceita templates. Em uma conversa fantasma, tente de novo quando o `status` for `ACTIVE`.
+- `0004`: a conversa está bloqueada ou é uma conversa de campanha (`status` `BLOCKED` ou `GHOST` em `GET .../conversations/{conversationId}`). Nenhuma das duas aceita templates.
 - `0609`: a conversa ainda não tem template inicial e este template não é de marketing nem de utilidade. Envie um template de marketing ou de utilidade: ele passa a ser o template inicial.
 - `0613`: outra requisição está abrindo a conversa com seu template inicial, ou esse template ainda está sendo enviado. Tente de novo em alguns segundos: o bloqueio dura no máximo 120 segundos depois que o template inicial foi criado. Duas requisições que abrem ao mesmo tempo a mesma conversa pendente não podem ambas enviar: uma recebe este erro, ou `0406`. A primeira requisição já abriu a conversa: envie de novo só se você ainda precisar de um segundo template.
 - `0406`: um contato desta conversa já recebeu um template de marketing ou de utilidade dentro do período de espera promocional do workspace: outro envio já o reservou. O Bridge conta os envios que registrou ou está registrando, não se o WhatsApp os entregou. `extra.contactIds` lista esses contatos e `extra.retryAfterSeconds` é a maior espera restante, também no header `Retry-After`. Tente de novo depois desse número de segundos. Dois envios de marketing ou de utilidade que disputam o mesmo contato na mesma conversa não podem sair ambos: um recebe este erro.
