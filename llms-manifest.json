@@ -5,38 +5,38 @@
   "baseUrl": "https://docs.bridge.new",
   "totals": {
     "locales": 3,
-    "pages": 183,
+    "pages": 186,
     "editorialPages": 81,
-    "operationPages": 102,
+    "operationPages": 105,
     "specs": 6
   },
   "byLocale": {
     "en": {
-      "pages": 61,
+      "pages": 62,
       "editorialPages": 27,
-      "operationPages": 34
+      "operationPages": 35
     },
     "es": {
-      "pages": 61,
+      "pages": 62,
       "editorialPages": 27,
-      "operationPages": 34
+      "operationPages": 35
     },
     "pt-br": {
-      "pages": 61,
+      "pages": 62,
       "editorialPages": 27,
-      "operationPages": 34
+      "operationPages": 35
     }
   },
   "inputs": {
     "api-reference/campaign-leads.openapi.yaml": "35cc6e7b7bf5d21e3302de5004264f86a123bbd99056a5e019a37082bb1fbb23",
-    "api-reference/openapi.yaml": "9d5cae8d4404690ba127366b0f8979d0556dd29d0ede8ebaf9bbf82f5d64e23b",
+    "api-reference/openapi.yaml": "f019f110e7232e1ad0d44df010bc432790cb345a427fdaa25219747d2d5baa9f",
     "changelog.mdx": "f9b8f9da852822ec8bd69c30f21d40bc11953d7a8073f55ec823299cb6a07f90",
     "connect-your-agent.mdx": "b6890e6a3dba6e3b7a392c5ba36de172b55fbeb885bf64f89afcff46b587563e",
     "credentials.mdx": "93fb281661ac3ade418fd0282107ac3164ebf608ff8ed1fa72a671450b23d24c",
     "docs.json": "0f47961d328f103f617867b6980a3d5170f3e352212a08bd3c88d0f055d3a01a",
     "error-codes.mdx": "e45b224e9d81c8910df516aaaa3022c824da41c590696331e94a0afdf249831f",
     "es/api-reference/campaign-leads.openapi.yaml": "c61aff8fb930f63919dfbfcd6a790dcee3e6071e88369ef367f0ddd5c79b1831",
-    "es/api-reference/openapi.yaml": "29339aa56039c48011ea16af354c2d4ee81404da295490342d5172ee55ef0280",
+    "es/api-reference/openapi.yaml": "086725620612d5ef7889551ed91795d43e0279f58135d42916b5714233fdd353",
     "es/changelog.mdx": "34fc1e99260d861a51ffcdd00a84815a1c39eb966926e920501e1da8e9e5f7d3",
     "es/connect-your-agent.mdx": "5567cd04e04cab74fa9ba896b5a9d0230c724ea5f7537e5e3ad0beb32bedb3cf",
     "es/credentials.mdx": "0ba9a38cf594d3d5c4a6f5a5e4651abed6c607ae6c92504b86bdb515400ed686",
@@ -80,7 +80,7 @@
     "lead-capture/integration.mdx": "e41b09302ab3d26dcb1089158f3ef805e6ab5f1d1574bfa877dfbf9630651d03",
     "lead-capture/templates.mdx": "506d2ef49287c95004fcd43150af114e6ced5f39cc32caaa9e2566fcc101f66f",
     "pt-br/api-reference/campaign-leads.openapi.yaml": "e14bf143e575442f46977e908619a75d1904ba6b4defa7481e281d916edca52f",
-    "pt-br/api-reference/openapi.yaml": "2e81fdeeb7e558c0ff027aa8ef99ce0b87962ea38007dccc9e3af79b8a9e5300",
+    "pt-br/api-reference/openapi.yaml": "89d8c20d492fa8b5818c1fc7423dc44af21f729c5edb59a479af2289e081e494",
     "pt-br/changelog.mdx": "6bac067abfbd23ba83275726c1f8ef3df0b11a6df02097df509807b133c0117b",
     "pt-br/connect-your-agent.mdx": "9ae15d36219589d7aa2de202fe6874fda36aa20242ef9bdebbfa941703b68de6",
     "pt-br/credentials.mdx": "35dc44985ab97f0dde71a64b180d18a764f3557f6366401862c0fcf4c8993f5b",
@@ -361,6 +361,15 @@
       "title": "Release conversation",
       "methodPath": "post /bridge/api/v1/workspaces/{workspaceId}/conversations/{conversationId}/release",
       "operationId": "release_conversation_bridge_api_v1_workspaces__workspaceId__conversations__conversationId__release_post"
+    },
+    {
+      "locale": "en",
+      "kind": "operation",
+      "route": "/api-reference/conversations-api/send-a-template",
+      "source": "api-reference/openapi.yaml",
+      "title": "Send a template",
+      "methodPath": "post /bridge/api/v1/workspaces/{workspaceId}/conversations/{conversationId}/send-template",
+      "operationId": "send_template_bridge_api_v1_workspaces__workspaceId__conversations__conversationId__send_template_post"
     },
     {
       "locale": "en",
@@ -860,6 +869,15 @@
     {
       "locale": "es",
       "kind": "operation",
+      "route": "/es/api-reference/conversations-api/enviar-plantilla",
+      "source": "es/api-reference/openapi.yaml",
+      "title": "Enviar plantilla",
+      "methodPath": "post /bridge/api/v1/workspaces/{workspaceId}/conversations/{conversationId}/send-template",
+      "operationId": "send_template_bridge_api_v1_workspaces__workspaceId__conversations__conversationId__send_template_post"
+    },
+    {
+      "locale": "es",
+      "kind": "operation",
       "route": "/es/api-reference/messages-api/crear-mensaje",
       "source": "es/api-reference/openapi.yaml",
       "title": "Crear mensaje",
@@ -1355,6 +1373,15 @@
     {
       "locale": "pt-br",
       "kind": "operation",
+      "route": "/pt-br/api-reference/conversations-api/enviar-modelo",
+      "source": "pt-br/api-reference/openapi.yaml",
+      "title": "Enviar modelo",
+      "methodPath": "post /bridge/api/v1/workspaces/{workspaceId}/conversations/{conversationId}/send-template",
+      "operationId": "send_template_bridge_api_v1_workspaces__workspaceId__conversations__conversationId__send_template_post"
+    },
+    {
+      "locale": "pt-br",
+      "kind": "operation",
       "route": "/pt-br/api-reference/messages-api/criar-mensagem",
       "source": "pt-br/api-reference/openapi.yaml",
       "title": "Criar mensagem",
@@ -1611,8 +1638,8 @@
       "source": "api-reference/openapi.yaml",
       "url": "https://docs.bridge.new/api-reference/openapi.yaml",
       "title": "Bridge API",
-      "sha256": "9d5cae8d4404690ba127366b0f8979d0556dd29d0ede8ebaf9bbf82f5d64e23b",
-      "operationCount": 33
+      "sha256": "f019f110e7232e1ad0d44df010bc432790cb345a427fdaa25219747d2d5baa9f",
+      "operationCount": 34
     },
     {
       "locale": "en",
@@ -1627,8 +1654,8 @@
       "source": "es/api-reference/openapi.yaml",
       "url": "https://docs.bridge.new/es/api-reference/openapi.yaml",
       "title": "Bridge API",
-      "sha256": "29339aa56039c48011ea16af354c2d4ee81404da295490342d5172ee55ef0280",
-      "operationCount": 33
+      "sha256": "086725620612d5ef7889551ed91795d43e0279f58135d42916b5714233fdd353",
+      "operationCount": 34
     },
     {
       "locale": "es",
@@ -1643,8 +1670,8 @@
       "source": "pt-br/api-reference/openapi.yaml",
       "url": "https://docs.bridge.new/pt-br/api-reference/openapi.yaml",
       "title": "Bridge API",
-      "sha256": "2e81fdeeb7e558c0ff027aa8ef99ce0b87962ea38007dccc9e3af79b8a9e5300",
-      "operationCount": 33
+      "sha256": "89d8c20d492fa8b5818c1fc7423dc44af21f729c5edb59a479af2289e081e494",
+      "operationCount": 34
     },
     {
       "locale": "pt-br",
@@ -1665,46 +1692,46 @@
   ],
   "outputs": {
     "llms-en.json": {
-      "bytes": 41048,
-      "sha256": "21b8ef631f52290e51a55b309b19febc5371c97bfa4d9117c7e5b3d7c2d0c146"
+      "bytes": 51300,
+      "sha256": "09f114dceb8b7be1be4a9c4ac602bc53020ec4d6bb471e8d38457037654454a1"
     },
     "llms-full-en.json": {
-      "bytes": 346516,
-      "sha256": "b3f81af3a0a8c92a224a35830cde6b0a9e21c9a0ed7683f4d3bad39cc3059f8a"
+      "bytes": 367314,
+      "sha256": "77461ab630261a25d3d5ec319458a09e76a70154115665f57747d3efb098d489"
     },
     "llms-es.json": {
-      "bytes": 44145,
-      "sha256": "858a35e6814d572e56ac8e87f15e0b5dab4e8ec864d23d0816574e7dae9c24f4"
+      "bytes": 55215,
+      "sha256": "bd1898c9ff3399586f317d9b95756e9f7a7959084360db44536b78c4ed35835c"
     },
     "llms-full-es.json": {
-      "bytes": 371329,
-      "sha256": "df19e3c8439eae4184aadb90a460c01b7e8082f968bc1fe06aaa779326c29d19"
+      "bytes": 393776,
+      "sha256": "dd65cc568720f140f442207c4b85dbd54a7d19f1955303f1ed45385e4e48c51e"
     },
     "llms-pt-br.json": {
-      "bytes": 44095,
-      "sha256": "a165d969855894bf21663848ae284aa482b4a56d0bd492d975e0690b76c0fd90"
+      "bytes": 54915,
+      "sha256": "8a1aaeb49687965ce9f4415459aa9cd0def99619e44dd706f7c7f185f097523d"
     },
     "llms-full-pt-br.json": {
-      "bytes": 369519,
-      "sha256": "5c89e57764aca83eb8880d7df4401ff0db81e8ecceacf0b0c586f6a543af6b91"
+      "bytes": 391473,
+      "sha256": "44c6955ad90145bd38e3fa8fc95215407523161784f0672b06c79e4ac499ab52"
     },
     "llms.txt": {
-      "bytes": 48287,
-      "sha256": "4d41dbdd79bb5480e0abccdba2eeca2ea980de2291dfd81b83f1a02685075041"
+      "bytes": 48785,
+      "sha256": "b72efad57cdcd52ea3b2e71644e6bb50b25ebc683c12530f38cab8676724b425"
     },
     "llms-full.txt": {
-      "bytes": 963387,
-      "sha256": "d3972fcc97ffffc5d3d630dc8413596e1c259c5de078619fefa0ac536413e0ed"
+      "bytes": 996446,
+      "sha256": "04c5fc77189f0e2301b452972aab1a1449b51933d5ac1a74f08061fd71be4715"
     },
     "sitemap.xml": {
-      "bytes": 114533,
-      "sha256": "0df8de39a035bb614050e009570e439d933a0715fa753db647b47cee18220e27"
+      "bytes": 116443,
+      "sha256": "2082b4fb03b354a1ee44b63b0be9296572fa4c72c9c4155863499ef562a7001b"
     }
   },
   "sitemap": {
-    "canonicalCount": 183,
-    "familyCount": 61,
-    "operationFamilies": 34,
+    "canonicalCount": 186,
+    "familyCount": 62,
+    "operationFamilies": 35,
     "editorialFamilies": 27,
     "languages": [
       "en",
