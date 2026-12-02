@@ -1,0 +1,175 @@
+---
+title: "Conversation events"
+sidebarTitle: "Conversations"
+description: "Webhook events for conversations: event types, payload fields, participant changes, lifecycle transitions and when no event is sent."
+keywords: ["webhook", "conversation", "conversation_updates", "participants", "release", "reopen", "lifecycle", "sequence"]
+---
+
+<span className="bridge-version-badge">v1</span>
+
+Subscribe to conversation updates to learn when a conversation in your workspace is created or changes: its status, its participants, a release, a reopen or a recreation. Each event uses the [common envelope](/webhooks/events#common-event-structure), and its `payload` carries the conversation as it is after the change.
+
+The payload identifies participants by id only. Use the [REST Integrations API](/credentials) to read their details.
+
+---
+
+## Event types
+
+| Event Type | Entity | When it is sent |
+| --- | --- | --- |
+| `conversation.created` | `conversation` | A conversation was created |
+| `conversation.updated` | `conversation` | A field of the payload changed, or the conversation went through a [lifecycle transition](#lifecycle) |
+| `conversation.deleted` | `conversation` | Part of the contract, but no current flow emits it |
+
+---
+
+## Envelope
+
+| Field | Value |
+| --- | --- |
+| `eventId` | Identifier of the event |
+| `eventType` | One of the event types above |
+| `entity` | `conversation` |
+| `workspaceId` | Your workspace |
+| `timestamp` | When the conversation was last updated, or when it was created if it has never been updated |
+| `payload` | The fields below |
+
+---
+
+## Payload
+
+Fields without a value are left out of the payload. No other conversation attribute is ever sent.
+
+| Field | Events | Meaning |
+| --- | --- | --- |
+| `id` | All | Conversation identifier |
+| `name` | When the conversation has one | Conversation name |
+| `conversationType` | All | Conversation type, for example `ONE_EXTERNAL`, `MANY_EXTERNAL` or `OUTBOUND_ONLY` |
+| `conversationStateType` | All | State type of the conversation, for example `ACTIVE` |
+| `status` | All | Conversation status, for example `ACTIVE`, `NOT_ASSIGNED_TO_HUMAN` or `RELEASED` |
+| `participants` | All | `{ "internals": [...], "externals": [...] }`: sorted ids of the Bridge Users and of the contacts in the conversation. Both lists are always present |
+| `releasedAt`, `releasedByType`, `releasedReason`, `releasedRecoverable` | When the conversation has `releasedAt` | When it was released, by which kind of actor, why, and whether the release can be recovered |
+| `recreatedIntoConversationId` | When the conversation was recreated | The conversation that replaced this one |
+| `recreatedFromConversationId` | When this conversation replaced another | The conversation it replaced |
+| `changedFields` | `conversation.updated` | Payload fields whose value changed. A field that was removed counts as changed |
+| `participantsDelta` | `conversation.updated`, when participants were added or removed | `{ "added": { "internals", "externals" }, "removed": { "internals", "externals" } }`. All four lists are always present and may be empty |
+| `lifecycle` | `conversation.updated`, on a transition | See [Lifecycle](#lifecycle) |
+| `sequence` | All | A string for ordering events of the same conversation. See [ordering](/webhooks/receive-events#ordering-and-reconciliation) |
+
+### Lifecycle
+
+| `lifecycle` | When |
+| --- | --- |
+| `{ "transition": "released", "release": { "type": "SOFT" } }` | `status` became `RELEASED`. `type` is `HARD` when `releasedRecoverable` is `false`, otherwise `SOFT` |
+| `{ "transition": "reopened", "reopen": { "assignedTo": "HUMAN" } }` | `status` left `RELEASED`. `assignedTo` is `AI_AGENT` when an AI agent took the conversation, otherwise `HUMAN` |
+| `{ "transition": "recreated" }` | `recreatedIntoConversationId` was set for the first time |
+
+When several transitions apply to the same change, `lifecycle` carries one of them, in this order: `released`, `reopened`, `recreated`.
+
+---
+
+## When an event is sent
+
+- Only conversations with external participants emit events: types `ONE_EXTERNAL`, `MANY_EXTERNAL` and `OUTBOUND_ONLY`, plus the status change of a hard release. Conversations among Bridge Users only never emit.
+- A `conversation.updated` with no `changedFields` and no `lifecycle` is not sent. A change to an attribute the payload does not carry produces no event.
+- Releasing a conversation that has external participants produces two `conversation.updated` events: the participants change, then the `released` transition.
+- Recreating a conversation produces `conversation.created` for the new conversation, a `conversation.updated` with `lifecycle` `recreated` on the old one, and a `conversation.updated` on the new one.
+- A handoff to a Bridge User shows as `status` going from `NOT_ASSIGNED_TO_HUMAN` to `ACTIVE`, with the Bridge User in `participantsDelta.added.internals`.
+
+## Ordering
+
+Delivery may be duplicated or out of order. `sequence` orders events of **one conversation only**; do not compare it across conversations.
+
+- Apply a `conversation.updated` only if its `sequence` is greater than the last one you stored for that conversation.
+- Compare `sequence` as a big integer or as a zero-padded string, never as a floating-point number.
+- Treat an update for a conversation you have not seen yet as an insert. Conversations that existed before you subscribed appear on their first change.
+
+---
+
+## Examples
+
+<CodeGroup>
+
+```json Created
+{
+  "eventId": "evt_conversation_001",
+  "eventType": "conversation.created",
+  "entity": "conversation",
+  "workspaceId": "ws_123",
+  "timestamp": "2026-01-15T10:00:00+00:00",
+  "payload": {
+    "id": "conv_123",
+    "conversationType": "ONE_EXTERNAL",
+    "conversationStateType": "ACTIVE",
+    "status": "ACTIVE",
+    "participants": {
+      "internals": ["user_1"],
+      "externals": ["contact_1"]
+    },
+    "sequence": "100000000000000001"
+  }
+}
+```
+
+```json Participant added
+{
+  "eventId": "evt_conversation_002",
+  "eventType": "conversation.updated",
+  "entity": "conversation",
+  "workspaceId": "ws_123",
+  "timestamp": "2026-01-15T10:05:00+00:00",
+  "payload": {
+    "id": "conv_123",
+    "conversationType": "ONE_EXTERNAL",
+    "conversationStateType": "ACTIVE",
+    "status": "ACTIVE",
+    "participants": {
+      "internals": ["user_1", "user_2"],
+      "externals": ["contact_1"]
+    },
+    "changedFields": ["participants"],
+    "participantsDelta": {
+      "added": { "internals": ["user_2"], "externals": [] },
+      "removed": { "internals": [], "externals": [] }
+    },
+    "sequence": "100000000000000002"
+  }
+}
+```
+
+```json Released
+{
+  "eventId": "evt_conversation_003",
+  "eventType": "conversation.updated",
+  "entity": "conversation",
+  "workspaceId": "ws_123",
+  "timestamp": "2026-01-15T11:00:00+00:00",
+  "payload": {
+    "id": "conv_123",
+    "conversationType": "ONE_EXTERNAL",
+    "conversationStateType": "ACTIVE",
+    "status": "RELEASED",
+    "participants": {
+      "internals": ["user_1", "user_2"],
+      "externals": ["contact_1"]
+    },
+    "releasedAt": "2026-01-15T11:00:00+00:00",
+    "releasedByType": "AI_AGENT",
+    "releasedRecoverable": true,
+    "changedFields": ["status", "releasedAt", "releasedByType", "releasedRecoverable"],
+    "lifecycle": { "transition": "released", "release": { "type": "SOFT" } },
+    "sequence": "100000000000000003"
+  }
+}
+```
+
+</CodeGroup>
+
+---
+
+## Related Topics
+
+- [Event reference](/webhooks/events)
+- [LeadScout session events](/webhooks/leadscout-sessions)
+- [Receive events](/webhooks/receive-events)
+- [Console Configuration](/webhooks/configuration)

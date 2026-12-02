@@ -76,7 +76,7 @@ Os campos sem valor não aparecem no payload, exceto `record.values`, que está 
 
 ### Valores do registro
 
-`record.values` é uma lista com um item para cada atributo que tem valor: `{ "id", "label", "type", "value" }`. O `id` de um atributo nunca muda, então um atributo renomeado mantém o seu `id`. Leia os valores pelo `id` quando os armazenar.
+`record.values` é uma lista com um item para cada valor armazenado no registro, incluindo os vazios: `{ "id", "label", "type", "value" }`. Um atributo que foi limpo pode chegar com um `value` vazio (`""`, ou `[]` para `MULTI`), então trate um `value` vazio como "sem valor". O `id` de um atributo nunca muda, então um atributo renomeado mantém o seu `id`. Leia os valores pelo `id` quando os armazenar.
 
 | `type` | `value` |
 | --- | --- |

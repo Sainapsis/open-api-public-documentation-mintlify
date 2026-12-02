@@ -5,25 +5,25 @@
   "baseUrl": "https://docs.bridge.new",
   "totals": {
     "locales": 3,
-    "pages": 186,
-    "editorialPages": 81,
+    "pages": 192,
+    "editorialPages": 87,
     "operationPages": 105,
     "specs": 6
   },
   "byLocale": {
     "en": {
-      "pages": 62,
-      "editorialPages": 27,
+      "pages": 64,
+      "editorialPages": 29,
       "operationPages": 35
     },
     "es": {
-      "pages": 62,
-      "editorialPages": 27,
+      "pages": 64,
+      "editorialPages": 29,
       "operationPages": 35
     },
     "pt-br": {
-      "pages": 62,
-      "editorialPages": 27,
+      "pages": 64,
+      "editorialPages": 29,
       "operationPages": 35
     }
   },
@@ -33,7 +33,7 @@
     "changelog.mdx": "69a3283351da169f0e4e9ae4c5bc8b2cef52b58e669ce151dccb313821e8a74f",
     "connect-your-agent.mdx": "b6890e6a3dba6e3b7a392c5ba36de172b55fbeb885bf64f89afcff46b587563e",
     "credentials.mdx": "93fb281661ac3ade418fd0282107ac3164ebf608ff8ed1fa72a671450b23d24c",
-    "docs.json": "0f47961d328f103f617867b6980a3d5170f3e352212a08bd3c88d0f055d3a01a",
+    "docs.json": "7905fd0f8861221905ec9b8e84b29cfdebef3e4fe84415697082b2409c31802a",
     "error-codes.mdx": "72f3068930fadd1bea81182db48b729165b01e8219aa7503c3eae2a6e1b50c1c",
     "es/api-reference/campaign-leads.openapi.yaml": "c61aff8fb930f63919dfbfcd6a790dcee3e6071e88369ef367f0ddd5c79b1831",
     "es/api-reference/openapi.yaml": "48fcab2be9a99622a34615229852c8c46f50cb784d2f83d789c076e8915bcb33",
@@ -59,9 +59,11 @@
     "es/rate-limits.mdx": "b7cceb649a38f60f5c4c657f3b6e3f0d4157ba91de8b0f7e867bb92b7f05a2aa",
     "es/templates-and-parameters.mdx": "b84d3a81604d3a21781225e3b79c72ee65044d43eb42641eb334356a43f7da3b",
     "es/webhooks.mdx": "1c793a756a4e3b57244c441718d9e02346c5938a6e6bd0ac2b4a5e1bfe6d7000",
-    "es/webhooks/configuration.mdx": "f7ba13584ef3d8fa4028323e9de48822339f8ef2ec96231835aa8a0e1d992785",
-    "es/webhooks/events.mdx": "f910f3f08a7d9bc02dbf1bd7d3fd51dbf1a4ce0bbfa8f4e9a99d4eb6d8d74bc3",
-    "es/webhooks/pipeline-records.mdx": "df2013033b284165f1b7ecd69711b5f5d784e9b9e58c6508409cd52549101ac0",
+    "es/webhooks/configuration.mdx": "12aa5b7e325f176e70f945c15a3775aff4137b6ea5820d5a0cb9ae4122dbb747",
+    "es/webhooks/conversations.mdx": "9edacb3c421bc1f16d775792383448276c9e9004379faf61599ec4e9e524fc59",
+    "es/webhooks/events.mdx": "5f9810856c25420f1317d13424229ee1e77c6af4d9a81675307969304e123da8",
+    "es/webhooks/leadscout-sessions.mdx": "9e81fe3a15d2f4876d8b938776c56e077708699e5438d029bc1b91922aa226d4",
+    "es/webhooks/pipeline-records.mdx": "9d1dfc5cb8d3d6653497a6c0b051571a78082df7acbf725fce12c5e58869a741",
     "es/webhooks/receive-events.mdx": "6426f01837079dc070dfa4f78f168e51a91ca38b175cf029b47488621afe02df",
     "es/webhooks/verifying-signatures.mdx": "d25a001254bb25140355c8b742ff6f154a1ba1b6b0e23359f23327bf043600e8",
     "guides/agent-outbound.mdx": "fa8948520fb972cb5f8ecc9f1c99fa4faaabf856c200be41b4bcbb7e0b72d148",
@@ -103,18 +105,22 @@
     "pt-br/rate-limits.mdx": "c7d62081a9aa7030d6f9b340cca06048fae61b630485464f48d0d758b0191fe5",
     "pt-br/templates-and-parameters.mdx": "27b76d089945a1b5312bd925d5a5dd85631d8e55aacaca3cd7018f5f12d9faff",
     "pt-br/webhooks.mdx": "30c6bdff5c113b29818fb8afd531ee5455969f9b00d08298ddd327d9e12423f9",
-    "pt-br/webhooks/configuration.mdx": "cb22d9ac6fe82ae86101300774804bcf05b1b4ffbad720ba3459e8f45cbda686",
-    "pt-br/webhooks/events.mdx": "d70150f1b1030cc53d461fac459584b256366dea5761cacdad9b63a9eef3b81d",
-    "pt-br/webhooks/pipeline-records.mdx": "369241c238456a21d67e739464dfcbe2bfc0536e2ae6276e62c1746d3de06566",
+    "pt-br/webhooks/configuration.mdx": "a3fbda865d008fabb04d7daef7f6a4251f5708ddc01dc66ec5e62aa8df90e782",
+    "pt-br/webhooks/conversations.mdx": "a7714d7840a3183d99ae6e510a073e68567c40862577c7184f94dc0d725eab54",
+    "pt-br/webhooks/events.mdx": "83e0a983262fa54843b5e596ee20195b19bc2d1d2de258c30027fad98783ae73",
+    "pt-br/webhooks/leadscout-sessions.mdx": "86a14bd113c2177cd9a7f23c34144ebbc59b47c550fe615f1d187bf797c7c362",
+    "pt-br/webhooks/pipeline-records.mdx": "34169ca484cdc3bfac20b7c62c56511573a978ceed20df0959e7bc994e19a9fc",
     "pt-br/webhooks/receive-events.mdx": "186a1f3f71b4201e071bd66989867c64665a379f3c06e1b4cf18e60918932e75",
     "pt-br/webhooks/verifying-signatures.mdx": "27e126d6edbe017da7116c4001bafe6e555e3bd7d762eebae303177fedfa0dc0",
     "rate-limits.mdx": "2086bce51e2186c53bf59abd724cbb063efe81b7714c4e31317c3c3ab78c63d1",
-    "skill.md": "bf5af1b6af36b2ea7ccd495b5827f5dcdab427c3df543a3ce0dc4f62ec6fe515",
+    "skill.md": "795f34cc9bb5db600966a1a3c21f3e784fd41c5273e2c603b7fb7bdf8410e810",
     "templates-and-parameters.mdx": "aefdd33cb1660afc4b21aaa98570397534235989695177ed4bfe7808f46d1565",
     "webhooks.mdx": "8203de4edaaf8f317455300f712403850c7bab280d84d34b31fe3cd8ecdb88ab",
-    "webhooks/configuration.mdx": "f8999b6de647a31bdbb6af5e53bb526080e8fc6bc0048625e51579d4663a87e3",
-    "webhooks/events.mdx": "4917baa7d41a854363bd49ab25d8ee4ef49e7fcb066e8fc2d518f1ba9d2c091d",
-    "webhooks/pipeline-records.mdx": "4517767453732dbda355b07851b8025d86397e8a0857f167912143707af5f2f6",
+    "webhooks/configuration.mdx": "0f9e574ea1196ed54b8a0655446bc58f0ae70835a6205a728e7a66a901653b74",
+    "webhooks/conversations.mdx": "275e8a5f6d86a184b968dca1e7492bda69f3d447fa604f5c4409ced4dc839cda",
+    "webhooks/events.mdx": "67a8f094425c3fbe3d1fc87ee1e5d110389cde4e917ef66a1a372f0b9fbdb864",
+    "webhooks/leadscout-sessions.mdx": "1f265f7d05eb3531c7c8571866e1b589a6d16f01154aa11ddc9a71f794352914",
+    "webhooks/pipeline-records.mdx": "0500d3d1fea6a44b68b0139657467f082e2b75bca96d854ba68a8d87054d493b",
     "webhooks/receive-events.mdx": "336ad11bc338a39e8a560f34b7fb4b3db22ce77eb9a7ae36fca4ad3f3ad4e9ec",
     "webhooks/verifying-signatures.mdx": "d4dae049067563b56268f8c231b65136d75c8098b612c5b1184ea97f616392d3"
   },
@@ -272,6 +278,20 @@
       "route": "/webhooks/pipeline-records",
       "source": "webhooks/pipeline-records.mdx",
       "title": "Pipeline record events"
+    },
+    {
+      "locale": "en",
+      "kind": "page",
+      "route": "/webhooks/conversations",
+      "source": "webhooks/conversations.mdx",
+      "title": "Conversation events"
+    },
+    {
+      "locale": "en",
+      "kind": "page",
+      "route": "/webhooks/leadscout-sessions",
+      "source": "webhooks/leadscout-sessions.mdx",
+      "title": "LeadScout session events"
     },
     {
       "locale": "en",
@@ -780,6 +800,20 @@
     {
       "locale": "es",
       "kind": "page",
+      "route": "/es/webhooks/conversations",
+      "source": "es/webhooks/conversations.mdx",
+      "title": "Eventos de conversaciones"
+    },
+    {
+      "locale": "es",
+      "kind": "page",
+      "route": "/es/webhooks/leadscout-sessions",
+      "source": "es/webhooks/leadscout-sessions.mdx",
+      "title": "Eventos de sesiones de LeadScout"
+    },
+    {
+      "locale": "es",
+      "kind": "page",
       "route": "/es/lead-capture/index",
       "source": "es/lead-capture/index.mdx",
       "title": "Custom Connections"
@@ -1284,6 +1318,20 @@
     {
       "locale": "pt-br",
       "kind": "page",
+      "route": "/pt-br/webhooks/conversations",
+      "source": "pt-br/webhooks/conversations.mdx",
+      "title": "Eventos de conversas"
+    },
+    {
+      "locale": "pt-br",
+      "kind": "page",
+      "route": "/pt-br/webhooks/leadscout-sessions",
+      "source": "pt-br/webhooks/leadscout-sessions.mdx",
+      "title": "Eventos de sessões LeadScout"
+    },
+    {
+      "locale": "pt-br",
+      "kind": "page",
       "route": "/pt-br/lead-capture/index",
       "source": "pt-br/lead-capture/index.mdx",
       "title": "Custom Connections"
@@ -1687,52 +1735,52 @@
       "source": "skill.md",
       "url": "https://docs.bridge.new/skill.md",
       "title": "Bridge integration guidance for AI agents",
-      "sha256": "bf5af1b6af36b2ea7ccd495b5827f5dcdab427c3df543a3ce0dc4f62ec6fe515"
+      "sha256": "795f34cc9bb5db600966a1a3c21f3e784fd41c5273e2c603b7fb7bdf8410e810"
     }
   ],
   "outputs": {
     "llms-en.json": {
-      "bytes": 45307,
-      "sha256": "d31b2ad406354746ca125f49b5a2e0d66d909599167cebea778b911a168d542d"
+      "bytes": 46068,
+      "sha256": "d2e7c017a4e233ce850e8b4545e19a31c02d2e5d86a1d13297eb8a5e955e4250"
     },
     "llms-full-en.json": {
-      "bytes": 355333,
-      "sha256": "21091f9b5e66167445655f60d8b752bc07266c37e98a58aec3e0a5d799644a25"
+      "bytes": 381640,
+      "sha256": "5a90139633723f753a4845af8bdfb7c6eb60ee0093c8834ba64a836aad4e2e3f"
     },
     "llms-es.json": {
-      "bytes": 48639,
-      "sha256": "7bffe0d6bbeb09e6fc60ce2a5ec255d6c0e1935ca8ba3227d36824d21630454e"
+      "bytes": 49503,
+      "sha256": "a30aae05c0528d2591d8c1d1adb1589b3a9d8bd75a5a8f2106fbf634c43349a8"
     },
     "llms-full-es.json": {
-      "bytes": 380589,
-      "sha256": "895b06df0d8ba8b25d4c37fde04a6c201e1ae098c96a20daf755521218fa6fee"
+      "bytes": 408235,
+      "sha256": "a8b740a3485cc9316241845ad90f266c72ef7097f8846f34a37ac9af4bf355e0"
     },
     "llms-pt-br.json": {
-      "bytes": 48520,
-      "sha256": "f6c3094dfc04274188697f53715e4b750964c6a4b57ba4f3e3fa47b718dd7eaa"
+      "bytes": 49373,
+      "sha256": "e9518f38b7a7d92b7e981526e27438adef25aaa5d375bac5b185d8c7c525ebe2"
     },
     "llms-full-pt-br.json": {
-      "bytes": 378599,
-      "sha256": "90b7ecc70cf333c53f009d70920bc62afe8cfa99bc9a13e7c1549fa62b79c3e2"
+      "bytes": 406179,
+      "sha256": "005bdc05ae33859e821cb00c3dd2206283c772db7fedc0bb2530af6373f2946f"
     },
     "llms.txt": {
-      "bytes": 49411,
-      "sha256": "e9d3ae8d71a224c4f4841ccf671b3ab1e25360900a57e818e834ad78d559302f"
+      "bytes": 50896,
+      "sha256": "bc440e4982334c4230afaea14a9315d0e6a6515a6155b79cadc6df4e2d1d79ca"
     },
     "llms-full.txt": {
-      "bytes": 977500,
-      "sha256": "2ea311c913da44a55eea4d6648e98aa8e04b1fef2e859e5e927bde06bb1bb6d3"
+      "bytes": 1054053,
+      "sha256": "6346426365e89d05b88aaba9275e9649620fa6ce1e03c74a7c1523b1b9305e88"
     },
     "sitemap.xml": {
-      "bytes": 116443,
-      "sha256": "2082b4fb03b354a1ee44b63b0be9296572fa4c72c9c4155863499ef562a7001b"
+      "bytes": 119596,
+      "sha256": "6af973877675d9718f6a2c158064ca09fbbe83727ae2675ccb5f9f09cf754ebc"
     }
   },
   "sitemap": {
-    "canonicalCount": 186,
-    "familyCount": 62,
+    "canonicalCount": 192,
+    "familyCount": 64,
     "operationFamilies": 35,
-    "editorialFamilies": 27,
+    "editorialFamilies": 29,
     "languages": [
       "en",
       "es",

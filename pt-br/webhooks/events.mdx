@@ -79,7 +79,7 @@ Disparadas uma vez por dia, por conversa, quando a IA do Bridge gera o resumo di
 
 Disparadas quando tarefas são criadas ou seu estado muda, incluindo status, atribuição e lembretes.
 
-Os payloads variam conforme o tipo de evento. O campo `details` descreve o que mudou naquele evento específico.
+Os payloads variam conforme o tipo de evento. O campo `details` descreve o que mudou naquele evento específico. Os blocos `task`, `assignees`, `conversations` e `details` não aparecem quando estão vazios. Dentro de `task`, uma chave está presente sempre que o Bridge a tem para a tarefa, mesmo quando o valor é `null` ou `false`.
 
 <Tabs>
   <Tab title="Tipos de evento">
@@ -290,14 +290,16 @@ Disparadas quando registros de contatos são criados, atualizados ou excluídos.
     | `contact.deleted` | Um registro de contato foi excluído |
   </Tab>
   <Tab title="Exemplos de payload">
-    Os campos de titularidade dependem de o contato estar vinculado a um CRM externo:
+    O payload contém `id`, `firstName`, `lastName`, `email`, `cellphone`, `languageCode`, `openAttributes`, `closedAttributes`, `internalUserOwnerId`, `internalUserOwnerEmail`, `crmContactId`, `crmLastSyncedAt`, `createdAt` e `updatedAt`. Os campos cujo valor é `null` não aparecem; uma string vazia ou uma lista vazia é enviada como está, então não presuma que campos vazios estão ausentes.
 
-    - **Contatos sincronizados com CRM** contêm `crmContactId` e `crmLastSyncedAt`; a identidade do contato é gerenciada pelo CRM, não por um usuário interno do Bridge.
-    - **Contatos nativos do Bridge**, sem vínculo com CRM, contêm `internalUserOwnerId`: o usuário do Bridge responsável pelo registro.
+    Campos de titularidade:
 
-    Esses grupos são mutuamente exclusivos: um contato sincronizado não inclui `internalUserOwnerId`, e um contato não sincronizado não inclui `crmContactId` nem `crmLastSyncedAt`.
+    - `crmContactId` e `crmLastSyncedAt` aparecem quando o contato está vinculado a um CRM externo.
+    - `internalUserOwnerId` aparece quando um usuário do Bridge é responsável pelo registro. `internalUserOwnerEmail` é o e-mail desse usuário, obtido na base do melhor esforço: não aparece quando o e-mail não pode ser obtido.
 
-    Cada entrada em `openAttributes` e `closedAttributes` inclui um `name` legível por pessoas junto de `customAttributeId`. Nos atributos fechados, `closedCustomAttributeIds` é um array de objetos `{ id, content }`, em que `content` é o rótulo de exibição da opção selecionada.
+    Cada um desses campos é enviado sempre que o contato tem valor para ele; o Bridge não garante que o grupo do CRM e o grupo do responsável se excluam. Leia cada um de forma independente.
+
+    Cada entrada em `openAttributes` e `closedAttributes` contém o `customAttributeId` e um `name` legível por pessoas, que fica ausente quando o atributo não tem nome ou não existe mais. Nos atributos fechados, `closedCustomAttributeIds` é um array de objetos `{ id, content }`, em que `content` é o rótulo de exibição da opção selecionada; uma opção cujo rótulo não pode ser obtido fica fora do array.
 
     <CodeGroup>
 
@@ -385,6 +387,7 @@ Disparadas quando registros de contatos são criados, atualizados ou excluídos.
           }
         ],
         "internalUserOwnerId": "user_789",
+        "internalUserOwnerEmail": "owner@example.com",
         "createdAt": "2026-01-05T15:47:49.000Z",
         "updatedAt": "2026-01-15T10:32:00.000Z"
       }
@@ -405,6 +408,8 @@ Disparadas quando registros de contatos são criados, atualizados ou excluídos.
 
 Disparadas à medida que uma chamada percorre seu ciclo de vida. O Bridge emite no máximo um webhook por fase do ciclo, por chamada. Assim, a integração recebe uma sequência clara de quatro fases — criação, toque, início e término — em vez de todas as transições intermediárias gravadas internamente.
 
+O tipo de evento não indica a fase: `call.created` é enviado quando o registro da chamada é criado, e `call.updated` cada vez que ele é modificado depois. Por isso, várias fases chegam como `call.updated`; identifique a fase pelo payload, como mostra a tabela abaixo.
+
 A fase atual pode ser determinada pelo estado da chamada e pelo status dos participantes:
 
 | Fase | Como identificar |
@@ -416,6 +421,8 @@ A fase atual pode ser determinada pelo estado da chamada e pelo status dos parti
 
 Chamadas não atendidas pulam a fase de início: a integração recebe apenas created, ringing e finished.
 
+Os campos sem valor não aparecem no payload. `errorReason` só aparece quando a chamada terminou com um erro, por exemplo `NO_ANSWER`. `participants.internal` e `participants.external` não aparecem quando não têm participantes, e `participants` não aparece quando os dois estão vazios. Em cada participante, `userId` está sempre presente; `name`, `email`, `status`, `joinedAt` e `leftAt` só aparecem quando têm valor.
+
 Quando uma chamada termina, o Bridge processa a gravação em um fluxo assíncrono de transcrição por IA. Quando a transcrição fica pronta, a integração recebe um evento adicional `call.transcription.created` com o texto completo dividido em segmentos por interlocutor e com marcação de tempo. Esse evento chega **depois** de `call.updated (finished)`, normalmente de alguns segundos a poucos minutos depois, conforme a duração da chamada. A diarização, que identifica os interlocutores, depende da qualidade da fonte de áudio; gravações mono podem produzir um único rótulo de interlocutor para toda a transcrição.
 
 <Tabs>
@@ -423,7 +430,7 @@ Quando uma chamada termina, o Bridge processa a gravação em um fluxo assíncro
     | Tipo de evento | Descrição |
     | ----------------------------- | ----------------------------------------------------------- |
     | `call.created` | Uma nova chamada foi provisionada |
-    | `call.updated` | Uma fase da chamada mudou: toque, início ou término |
+    | `call.updated` | A chamada mudou; traz as fases de toque, início e término |
     | `call.transcription.created` | A transcrição por IA de uma chamada finalizada está pronta |
   </Tab>
   <Tab title="Exemplos de payload">
@@ -568,7 +575,7 @@ Quando uma chamada termina, o Bridge processa a gravação em um fluxo assíncro
 
     </CodeGroup>
 
-    Cada segmento da transcrição contém o rótulo `speaker` da diarização, normalmente `"0"`, `"1"` etc., o `text` e os deslocamentos `start`/`end` em segundos desde o início da chamada.
+    Cada segmento da transcrição contém o rótulo `speaker` da diarização, normalmente `"0"`, `"1"` etc., o `text` e os deslocamentos `start`/`end` em segundos desde o início da chamada. `start` e `end` são números, e cada um não aparece quando o Bridge não consegue lê-lo como número. No payload da transcrição, `transcriptionId`, `conversationId`, `duration`, `startedAt` e `finishedAt` não aparecem quando não têm valor.
   </Tab>
 </Tabs>
 
@@ -581,6 +588,8 @@ Quando uma chamada termina, o Bridge processa a gravação em um fluxo assíncro
 <span className="bridge-version-badge">v1</span>
 
 Disparadas quando uma reunião chega ao estado CREATED. Cancelamentos de reuniões são informados pela notificação de e-mail correspondente.
+
+Os campos sem valor não aparecem no payload, incluindo `description`. `provider` só aparece quando `providerType` é `TEAMS` e contém apenas as chaves que têm valor (`joinUrl`, `calendarEventId`, `chatId`, `providerMeetingId`).
 
 <Tabs>
   <Tab title="Tipos de evento">
@@ -601,6 +610,7 @@ Disparadas quando uma reunião chega ao estado CREATED. Cancelamentos de reuniõ
         "conversationId": "conv_xyz",
         "messageId": "msg_xyz",
         "subject": "Meeting with John Smith",
+        "description": "Product demo and next steps",
         "providerType": "TEAMS",
         "status": "CREATED",
         "organizerInternalUserId": "user_internal_1",
@@ -634,6 +644,8 @@ Disparadas depois que um e-mail é processado e o resumo por IA está disponíve
 
 O campo `sentFromBridge` indica a direção: true para e-mails enviados pelo workspace, false para e-mails recebidos.
 
+Os campos sem valor não aparecem no payload. `recipientsCC` e `recipientsBCC` listam os destinatários em cópia e em cópia oculta, no mesmo formato de `recipients`, e não aparecem quando estão vazios. Cada destinatário contém `recipientEmail` e, quando o Bridge o tem, `recipientName`.
+
 <Tabs>
   <Tab title="Tipos de evento">
     | Tipo de evento | Descrição |
@@ -657,7 +669,10 @@ O campo `sentFromBridge` indica a direção: true para e-mails enviados pelo wor
         "subject": "Project update",
         "sender": "jane@example.com",
         "recipients": [
-          { "recipientEmail": "john@example.com" }
+          { "recipientName": "John Smith", "recipientEmail": "john@example.com" }
+        ],
+        "recipientsCC": [
+          { "recipientName": "Ana Garcia", "recipientEmail": "ana@example.com" }
         ],
         "summary": "Jane confirms the project is on track and shares next steps.",
         "importance": "NORMAL",
@@ -760,6 +775,128 @@ Enviadas quando um registro de pipeline muda e quando uma ação de etapa é exe
 
 ---
 
+<a id="conversation-updates"></a>
+
+## Atualizações de conversas
+
+<span className="bridge-version-badge">v1</span>
+
+Enviadas quando uma conversa com participantes externos é criada ou muda: seu status, seus participantes, uma liberação, uma reabertura ou uma recriação. [Eventos de conversas](/pt-br/webhooks/conversations) descreve cada campo, as transições do ciclo de vida e quando nenhum evento é enviado.
+
+<Tabs>
+  <Tab title="Tipos de evento">
+    | Tipo de evento | Descrição |
+    | --- | --- |
+    | `conversation.created` | Uma conversa foi criada |
+    | `conversation.updated` | Um campo do payload mudou ou a conversa foi liberada, reaberta ou recriada |
+    | `conversation.deleted` | Faz parte do contrato; nenhum fluxo atual o emite |
+  </Tab>
+  <Tab title="Exemplos de payload">
+    <CodeGroup>
+
+    ```json Created
+    {
+      "eventId": "evt_conversation_001",
+      "eventType": "conversation.created",
+      "entity": "conversation",
+      "workspaceId": "ws_123",
+      "timestamp": "2026-01-15T10:00:00+00:00",
+      "payload": {
+        "id": "conv_123",
+        "conversationType": "ONE_EXTERNAL",
+        "conversationStateType": "ACTIVE",
+        "status": "ACTIVE",
+        "participants": {
+          "internals": ["user_1"],
+          "externals": ["contact_1"]
+        },
+        "sequence": "100000000000000001"
+      }
+    }
+    ```
+
+    ```json Released
+    {
+      "eventId": "evt_conversation_003",
+      "eventType": "conversation.updated",
+      "entity": "conversation",
+      "workspaceId": "ws_123",
+      "timestamp": "2026-01-15T11:00:00+00:00",
+      "payload": {
+        "id": "conv_123",
+        "conversationType": "ONE_EXTERNAL",
+        "conversationStateType": "ACTIVE",
+        "status": "RELEASED",
+        "participants": {
+          "internals": ["user_1", "user_2"],
+          "externals": ["contact_1"]
+        },
+        "releasedAt": "2026-01-15T11:00:00+00:00",
+        "releasedByType": "AI_AGENT",
+        "releasedRecoverable": true,
+        "changedFields": ["status", "releasedAt", "releasedByType", "releasedRecoverable"],
+        "lifecycle": { "transition": "released", "release": { "type": "SOFT" } },
+        "sequence": "100000000000000003"
+      }
+    }
+    ```
+
+    </CodeGroup>
+  </Tab>
+</Tabs>
+
+---
+
+<a id="leadscout-session-updates"></a>
+
+## Atualizações de sessões LeadScout
+
+<span className="bridge-version-badge">v1</span>
+
+Enviadas quando uma sessão LeadScout é criada, muda de etapa ou de outros dados acompanhados, ou é marcada como excluída. [Eventos de sessões LeadScout](/pt-br/webhooks/leadscout-sessions) descreve cada campo, os dados de transferência e de abandono e quando nenhum evento é enviado.
+
+<Tabs>
+  <Tab title="Tipos de evento">
+    | Tipo de evento | Descrição |
+    | --- | --- |
+    | `leadscout_session.created` | Uma sessão foi criada |
+    | `leadscout_session.updated` | Um campo acompanhado mudou, por exemplo a etapa |
+    | `leadscout_session.deleted` | A sessão foi marcada como excluída |
+  </Tab>
+  <Tab title="Exemplo de payload">
+    ```json
+    {
+      "eventId": "evt_leadscout_002",
+      "eventType": "leadscout_session.updated",
+      "entity": "leadscout_session",
+      "workspaceId": "ws_123",
+      "timestamp": "2026-11-01T10:12:34+00:00",
+      "payload": {
+        "id": "session_123",
+        "conversationId": "conv_123",
+        "externalUserId": "contact_1",
+        "stage": "HANDED_OFF",
+        "origin": "INBOUND",
+        "finalized": true,
+        "durationSeconds": 754,
+        "startedAt": "2026-11-01T10:00:00+00:00",
+        "qualifiedAt": "2026-11-01T10:10:00+00:00",
+        "handedOffAt": "2026-11-01T10:12:34+00:00",
+        "handedOffReason": "QUALIFIED_LEAD",
+        "handedOffOperatedBy": "ai_agent_1",
+        "handedOffOperatedByType": "AI_AGENT",
+        "externalUserPhone": "+15555550123",
+        "changedFields": ["stage", "finalized", "handedOffAt", "handedOffReason", "handedOffOperatedBy", "handedOffOperatedByType"],
+        "stageTransition": { "from": "QUALIFIED", "to": "HANDED_OFF" },
+        "sequence": "200000000000000007"
+      }
+    }
+    ```
+  </Tab>
+</Tabs>
+
+---
+
 <a id="notes"></a>
 
 ## Observações
@@ -778,3 +915,5 @@ Enviadas quando um registro de pipeline muda e quando uma ação de etapa é exe
 - [Verificação de assinaturas](/pt-br/webhooks/verifying-signatures)
 - [Configuração no console](/pt-br/webhooks/configuration)
 - [Eventos de registros de pipeline](/pt-br/webhooks/pipeline-records)
+- [Eventos de conversas](/pt-br/webhooks/conversations)
+- [Eventos de sessões LeadScout](/pt-br/webhooks/leadscout-sessions)

@@ -1,0 +1,174 @@
+---
+title: "LeadScout session events"
+sidebarTitle: "LeadScout sessions"
+description: "Webhook events for LeadScout sessions: event types, payload fields, stage transitions, hand-off and drop details, and when no event is sent."
+keywords: ["webhook", "LeadScout", "leadscout_session_updates", "lead", "stage", "hand-off", "qualified", "sequence"]
+---
+
+<span className="bridge-version-badge">v1</span>
+
+Subscribe to LeadScout session updates to follow each LeadScout session in your workspace: when it starts, when it changes stage, when it is handed off or dropped, and when it is deleted. Each event uses the [common envelope](/webhooks/events#common-event-structure), and its `payload` carries the session as it is after the change.
+
+---
+
+## Event types
+
+| Event Type | Entity | When it is sent |
+| --- | --- | --- |
+| `leadscout_session.created` | `leadscout_session` | A session was created |
+| `leadscout_session.updated` | `leadscout_session` | A field that triggers events changed. See [When an event is sent](#when-an-event-is-sent) |
+| `leadscout_session.deleted` | `leadscout_session` | The session was marked deleted: `deletedAt` went from empty to set |
+
+Changes to a session that was already marked deleted emit nothing, and neither does a session removed without being marked deleted first.
+
+---
+
+## Envelope
+
+| Field | Value |
+| --- | --- |
+| `eventId` | Identifier of the event |
+| `eventType` | One of the event types above |
+| `entity` | `leadscout_session` |
+| `workspaceId` | Your workspace |
+| `timestamp` | When the session was last updated, or when it was created if it has never been updated |
+| `payload` | The fields below |
+
+---
+
+## Payload
+
+Fields without a value, or with an empty one, are left out of the payload. No other session attribute is ever sent.
+
+| Field | Events | Meaning |
+| --- | --- | --- |
+| `id` | All | Session identifier |
+| `conversationId` | All | Conversation the session runs in |
+| `externalUserId` | When the session has one | Contact (lead) of the session |
+| `stage` | All | Current stage, for example `STARTED`, `ENGAGED`, `QUALIFIED`, `HANDED_OFF` or `DROPPED` |
+| `origin` | When the session has one | Origin of the session, for example `INBOUND` |
+| `campaignCaptureStatus` | When the session has one | Campaign capture status of the session |
+| `finalized` | When the session has one | Boolean: whether the session is finalized |
+| `durationSeconds` | When the session has one | Session duration in seconds, a number. It never triggers an event by itself |
+| `startedAt`, `engagedAt`, `qualifiedAt`, `handedOffAt`, `droppedAt` | When the session reached that stage | When the session reached each stage |
+| `deletedAt` | `leadscout_session.deleted` | When the session was marked deleted. No event follows a `leadscout_session.deleted` |
+| `handedOffReason`, `handedOffReasonDetail`, `handedOffOperatedBy`, `handedOffOperatedByType` | When the session was handed off | Why it was handed off, more detail, and who performed the hand-off. See [the note below](#handedoffoperatedby-is-not-the-receiving-advisor) |
+| `droppedReason`, `droppedReasonDetail`, `droppedLastStage`, `droppedOperatedByType` | When the session was dropped | Why it was dropped, more detail, the last stage it reached and which kind of actor dropped it |
+| `externalUserPhone` | When it can be resolved | The lead's phone. See [Phone](#phone) |
+| `changedFields` | `leadscout_session.updated`, `leadscout_session.deleted` | Payload fields whose value changed. A field that was removed counts as changed |
+| `stageTransition` | When `stage` changed | `{ "from": "<previous stage>", "to": "<new stage>" }` |
+| `sequence` | All | A string for ordering events of the same session. See [ordering](/webhooks/receive-events#ordering-and-reconciliation) |
+
+### Phone
+
+`externalUserPhone` is resolved on a best-effort basis: the phone of the contact in `externalUserId`; otherwise, the phone of the conversation's only external participant. When neither gives a phone, the field is left out and the event is still sent. A phone change can take a few minutes to show in the events.
+
+### `handedOffOperatedBy` is not the receiving advisor
+
+`handedOffOperatedBy` and `handedOffOperatedByType` identify who performed the hand-off, usually the AI agent. They do not say which advisor received the lead. To know the receiving advisor, also subscribe to [conversation updates](/webhooks/conversations): the hand-off shows there as `participantsDelta.added.internals` on the session's `conversationId`.
+
+---
+
+## When an event is sent
+
+- Only a change to `stage`, a stage timestamp (`startedAt`, `engagedAt`, `qualifiedAt`, `handedOffAt`, `droppedAt`), the hand-off or drop details, `externalUserId`, `origin`, `campaignCaptureStatus`, `finalized` or `deletedAt` produces `leadscout_session.updated`.
+- A change to `id`, `conversationId` or `durationSeconds` alone does not produce an event, nor does a change to any attribute the payload does not carry.
+- A `leadscout_session.updated` whose `changedFields` is empty is not sent.
+
+## Ordering
+
+Delivery may be duplicated or out of order. `sequence` orders events of **one session only**; do not compare it across sessions.
+
+- Apply an event only if its `sequence` is greater than the last one you stored for that session.
+- Compare `sequence` as a big integer or as a zero-padded string, never as a floating-point number.
+- Treat an update for a session you have not seen yet as an insert. Sessions that existed before you subscribed appear on their first change.
+
+---
+
+## Examples
+
+<CodeGroup>
+
+```json Created
+{
+  "eventId": "evt_leadscout_001",
+  "eventType": "leadscout_session.created",
+  "entity": "leadscout_session",
+  "workspaceId": "ws_123",
+  "timestamp": "2026-11-01T10:00:00+00:00",
+  "payload": {
+    "id": "session_123",
+    "conversationId": "conv_123",
+    "externalUserId": "contact_1",
+    "stage": "STARTED",
+    "origin": "INBOUND",
+    "finalized": false,
+    "startedAt": "2026-11-01T10:00:00+00:00",
+    "externalUserPhone": "+15555550123",
+    "sequence": "200000000000000001"
+  }
+}
+```
+
+```json Handed off
+{
+  "eventId": "evt_leadscout_002",
+  "eventType": "leadscout_session.updated",
+  "entity": "leadscout_session",
+  "workspaceId": "ws_123",
+  "timestamp": "2026-11-01T10:12:34+00:00",
+  "payload": {
+    "id": "session_123",
+    "conversationId": "conv_123",
+    "externalUserId": "contact_1",
+    "stage": "HANDED_OFF",
+    "origin": "INBOUND",
+    "finalized": true,
+    "durationSeconds": 754,
+    "startedAt": "2026-11-01T10:00:00+00:00",
+    "qualifiedAt": "2026-11-01T10:10:00+00:00",
+    "handedOffAt": "2026-11-01T10:12:34+00:00",
+    "handedOffReason": "QUALIFIED_LEAD",
+    "handedOffOperatedBy": "ai_agent_1",
+    "handedOffOperatedByType": "AI_AGENT",
+    "externalUserPhone": "+15555550123",
+    "changedFields": ["stage", "finalized", "handedOffAt", "handedOffReason", "handedOffOperatedBy", "handedOffOperatedByType"],
+    "stageTransition": { "from": "QUALIFIED", "to": "HANDED_OFF" },
+    "sequence": "200000000000000007"
+  }
+}
+```
+
+```json Deleted
+{
+  "eventId": "evt_leadscout_003",
+  "eventType": "leadscout_session.deleted",
+  "entity": "leadscout_session",
+  "workspaceId": "ws_123",
+  "timestamp": "2026-11-03T09:00:00+00:00",
+  "payload": {
+    "id": "session_123",
+    "conversationId": "conv_123",
+    "externalUserId": "contact_1",
+    "stage": "STARTED",
+    "origin": "INBOUND",
+    "finalized": false,
+    "startedAt": "2026-11-01T10:00:00+00:00",
+    "deletedAt": "2026-11-03T09:00:00+00:00",
+    "externalUserPhone": "+15555550123",
+    "changedFields": ["deletedAt"],
+    "sequence": "200000000000000009"
+  }
+}
+```
+
+</CodeGroup>
+
+---
+
+## Related Topics
+
+- [Event reference](/webhooks/events)
+- [Conversation events](/webhooks/conversations)
+- [Receive events](/webhooks/receive-events)
+- [Console Configuration](/webhooks/configuration)

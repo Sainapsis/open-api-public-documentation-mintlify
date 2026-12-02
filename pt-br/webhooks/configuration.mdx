@@ -4,7 +4,7 @@ sidebarTitle: "Configuração"
 description: "Configure a URL de callback, as credenciais de webhook e as assinaturas de eventos no console administrativo do Bridge."
 ---
 
-Você pode gerenciar todas as configurações de webhook diretamente no [console administrativo do Bridge](https://admin.bridge.new). Isso inclui definir o endpoint, as chaves de autenticação e os tipos de evento a assinar.
+Você pode gerenciar todas as configurações de webhook diretamente no [console administrativo do Bridge](https://admin.bridge.new). Isso inclui definir o endpoint, as chaves de autenticação e escolher quais funcionalidades (famílias de eventos) assinar. Você assina uma funcionalidade inteira em uma versão escolhida e recebe todos os tipos de evento dessa funcionalidade; não é possível escolher tipos de evento individuais.
 
 ---
 
@@ -16,11 +16,13 @@ Siga estas etapas no console administrativo do Bridge:
 
 1. **Entre** no console administrativo do Bridge.
 2. Acesse **Developers → Webhooks**.
-3. Preencha os seguintes dados:
-   - **Webhook URL:** a URL HTTPS completa do seu endpoint.
-   - **API Key:** usada para identificar o workspace.
+3. Preencha os seguintes dados e clique em **Verify and save**:
+   - **Callback URL:** a URL HTTPS completa do seu endpoint.
+   - **Bridge-API-Key:** enviada no cabeçalho `X-Bridge-API-Key` de cada webhook, para que o seu receptor possa confirmar que a requisição vem da sua configuração.
    - **Client Secret:** usado para gerar e verificar assinaturas de webhook (HMAC-SHA256).
-4. Em **Select Event Types**, selecione os tipos de evento que deseja assinar.
+
+   Primeiro, o Bridge envia uma [requisição de verificação](#verifying-your-configuration) para a URL e só salva esses dados se o seu endpoint a aceitar.
+4. Encontre cada funcionalidade de que você precisa na seção **CRM Connected Features** ou **Custom Integration Features**, escolha a sua **Version**, defina o seu **Subscribe** como **Custom Webhook** e clique em **Save changes**. Cada funcionalidade assinada entrega todos os seus tipos de evento, listados abaixo.
 
 ---
 
@@ -40,7 +42,7 @@ A confirmação de um webhook personalizado comprova apenas que seu receptor o a
 
 ## Opções de assinatura de eventos
 
-O Bridge oferece atualmente as seguintes categorias:
+O Bridge oferece atualmente as seguintes funcionalidades. Assinar uma delas entrega todos os tipos de evento listados abaixo dela:
 
 <a id="conversation-summary-notifications"></a>
 
@@ -130,13 +132,53 @@ Receba uma notificação para cada mudança de um registro de pipeline e para o 
 - `pipeline_action.failed`
 - `pipeline_action.skipped`
 
+<a id="conversation-updates"></a>
+
+### Atualizações de conversas
+
+<span className="bridge-version-badge">v1</span>
+
+Receba notificações quando conversas forem criadas, atualizadas, liberadas ou excluídas. Consulte [Eventos de conversas](/pt-br/webhooks/conversations).
+
+- `conversation.created`
+- `conversation.updated`
+- `conversation.deleted` (faz parte do contrato; nenhum fluxo atual o emite)
+
+<a id="leadscout-session-updates"></a>
+
+### Atualizações de sessões LeadScout
+
+<span className="bridge-version-badge">v1</span>
+
+Receba notificações quando sessões LeadScout forem criadas, mudarem de etapa ou forem excluídas. Consulte [Eventos de sessões LeadScout](/pt-br/webhooks/leadscout-sessions).
+
+- `leadscout_session.created`
+- `leadscout_session.updated`
+- `leadscout_session.deleted`
+
 ---
 
 <a id="verifying-your-configuration"></a>
 
 ## Verifique sua configuração
 
-Depois que você salva a configuração, o Bridge envia automaticamente um **webhook de teste** ao endpoint para confirmar que ele está acessível e respondendo corretamente.
+Quando você clica em **Verify and save**, o Bridge envia uma **requisição de verificação** ao endpoint **antes** de salvar qualquer coisa. Se o endpoint não responder com um status `2xx`, a configuração não é salva e o console mostra um erro.
+
+A requisição de verificação é assinada e traz os mesmos cabeçalhos de qualquer outro webhook. O corpo usa o envelope comum com `eventType` `webhook.verification`, `eventId` `test_verification` e `entity` `webhook_config`. Identifique-a pelo `eventType` e confirme-a com `2xx` sem executar o seu processamento de negócio:
+
+```json
+{
+  "eventId": "test_verification",
+  "eventType": "webhook.verification",
+  "entity": "webhook_config",
+  "workspaceId": "ws_123",
+  "timestamp": "2026-01-15T10:30:00.000000+00:00",
+  "payload": {
+    "message": "This is a test webhook to verify your configuration",
+    "verificationType": "initial_setup"
+  }
+}
+```
 
 O endpoint deve responder com:
 
@@ -154,9 +196,9 @@ Você pode gerenciar a configuração a qualquer momento no console:
 
 | Ação | Descrição |
 | ------------------ | ------------------------------------------------------------------- |
-| **Edit** | Atualize a URL, a chave de API ou os eventos assinados |
-| **Disable Events** | Pause temporariamente tipos de evento específicos sem excluir o webhook |
-| **Delete** | Remova permanentemente uma configuração de webhook |
+| **Edit** | Altere a Callback URL, a Bridge-API-Key ou o Client Secret e clique em **Verify and save**. Salvar substitui os três pelos valores do formulário, incluindo o client secret, depois de uma nova requisição de verificação |
+| Interromper uma funcionalidade | Defina a coluna **Subscribe** da funcionalidade como **Unsubscribed** e clique em **Save changes**. Isso interrompe todos os tipos de evento dessa funcionalidade; o restante da configuração permanece |
+| **Remove subscription** | Remova permanentemente a configuração de webhook: URL, credenciais e assinaturas |
 
 ---
 

@@ -68,7 +68,7 @@ Fields without a value are left out of the payload, except `record.values`, whic
 
 ### Record values
 
-`record.values` is a list with one item per attribute that has a value: `{ "id", "label", "type", "value" }`. The `id` of an attribute never changes, so a renamed attribute keeps its `id`. Read values by `id` when you store them.
+`record.values` is a list with one item per value stored on the record, empty ones included: `{ "id", "label", "type", "value" }`. An attribute that was cleared can arrive with an empty `value` (`""`, or `[]` for `MULTI`), so treat an empty `value` as "no value". The `id` of an attribute never changes, so a renamed attribute keeps its `id`. Read values by `id` when you store them.
 
 | `type` | `value` |
 | --- | --- |

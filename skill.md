@@ -38,6 +38,8 @@ Read the task guide and the relevant operation/schema before generating a reques
 | Find IDs, paginate results and interpret acceptance | [Identifiers](https://docs.bridge.new/guides/identifiers.md), [pagination](https://docs.bridge.new/guides/pagination.md), [responses](https://docs.bridge.new/guides/responses.md) |
 | Verify and receive webhook events | [Signatures](https://docs.bridge.new/webhooks/verifying-signatures.md), [durable receiver](https://docs.bridge.new/webhooks/receive-events.md) |
 | Pipeline record and stage action webhook events | [Pipeline record events](https://docs.bridge.new/webhooks/pipeline-records.md) |
+| Conversation webhook events | [Conversation events](https://docs.bridge.new/webhooks/conversations.md) |
+| LeadScout session webhook events | [LeadScout session events](https://docs.bridge.new/webhooks/leadscout-sessions.md) |
 | Landing-page lead capture | [Custom Connections](https://docs.bridge.new/lead-capture/integration.md) |
 | Error diagnosis | [REST errors](https://docs.bridge.new/error-codes.md), [Custom Connections errors](https://docs.bridge.new/lead-capture/errors.md) |
 

@@ -178,6 +178,20 @@
       "kind": "page"
     },
     {
+      "title": "Eventos de conversas",
+      "source": "https://docs.bridge.new/pt-br/webhooks/conversations",
+      "markdownUrl": "https://docs.bridge.new/pt-br/webhooks/conversations.md",
+      "description": "Eventos de webhook de conversas: tipos de evento, campos do payload, mudanças de participantes, transições do ciclo de vida e quando nenhum evento é enviado.",
+      "kind": "page"
+    },
+    {
+      "title": "Eventos de sessões LeadScout",
+      "source": "https://docs.bridge.new/pt-br/webhooks/leadscout-sessions",
+      "markdownUrl": "https://docs.bridge.new/pt-br/webhooks/leadscout-sessions.md",
+      "description": "Eventos de webhook de sessões LeadScout: tipos de evento, campos do payload, transições de etapa, dados de transferência e de abandono e quando nenhum evento é enviado.",
+      "kind": "page"
+    },
+    {
       "title": "Custom Connections",
       "source": "https://docs.bridge.new/pt-br/lead-capture/index",
       "markdownUrl": "https://docs.bridge.new/pt-br/lead-capture/index.md",

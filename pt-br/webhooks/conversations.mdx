@@ -1,0 +1,191 @@
+---
+title: "Eventos de conversas"
+sidebarTitle: "Conversas"
+description: "Eventos de webhook de conversas: tipos de evento, campos do payload, mudanças de participantes, transições do ciclo de vida e quando nenhum evento é enviado."
+keywords: ["webhook", "conversa", "conversation_updates", "participantes", "liberação", "reabertura", "ciclo de vida", "sequence"]
+---
+
+<span className="bridge-version-badge">v1</span>
+
+Assine as atualizações de conversas para saber quando uma conversa do seu workspace é criada ou muda: seu status, seus participantes, uma liberação, uma reabertura ou uma recriação. Cada evento usa a [estrutura comum](/pt-br/webhooks/events#common-event-structure), e o seu `payload` traz a conversa como fica depois da mudança.
+
+O payload identifica os participantes apenas pelo id. Use a [API REST de integrações](/pt-br/credentials) para ler os dados deles.
+
+---
+
+<a id="event-types"></a>
+
+## Tipos de evento
+
+| Tipo de evento | Entidade | Quando é enviado |
+| --- | --- | --- |
+| `conversation.created` | `conversation` | Uma conversa foi criada |
+| `conversation.updated` | `conversation` | Um campo do payload mudou, ou a conversa passou por uma [transição do ciclo de vida](#lifecycle) |
+| `conversation.deleted` | `conversation` | Faz parte do contrato, mas nenhum fluxo atual o emite |
+
+---
+
+<a id="envelope"></a>
+
+## Estrutura
+
+| Campo | Valor |
+| --- | --- |
+| `eventId` | Identificador do evento |
+| `eventType` | Um dos tipos de evento acima |
+| `entity` | `conversation` |
+| `workspaceId` | O seu workspace |
+| `timestamp` | Quando a conversa foi atualizada pela última vez, ou quando foi criada se nunca foi atualizada |
+| `payload` | Os campos abaixo |
+
+---
+
+<a id="payload"></a>
+
+## Payload
+
+Os campos sem valor não aparecem no payload. Nenhum outro atributo da conversa é enviado.
+
+| Campo | Eventos | Significado |
+| --- | --- | --- |
+| `id` | Todos | Identificador da conversa |
+| `name` | Quando a conversa tem um | Nome da conversa |
+| `conversationType` | Todos | Tipo da conversa, por exemplo `ONE_EXTERNAL`, `MANY_EXTERNAL` ou `OUTBOUND_ONLY` |
+| `conversationStateType` | Todos | Tipo de estado da conversa, por exemplo `ACTIVE` |
+| `status` | Todos | Status da conversa, por exemplo `ACTIVE`, `NOT_ASSIGNED_TO_HUMAN` ou `RELEASED` |
+| `participants` | Todos | `{ "internals": [...], "externals": [...] }`: ids ordenados dos usuários do Bridge e dos contatos da conversa. As duas listas estão sempre presentes |
+| `releasedAt`, `releasedByType`, `releasedReason`, `releasedRecoverable` | Quando a conversa tem `releasedAt` | Quando foi liberada, por qual tipo de ator, por quê e se a liberação pode ser revertida |
+| `recreatedIntoConversationId` | Quando a conversa foi recriada | A conversa que substituiu esta |
+| `recreatedFromConversationId` | Quando esta conversa substituiu outra | A conversa que ela substituiu |
+| `changedFields` | `conversation.updated` | Campos do payload cujo valor mudou. Um campo que foi removido conta como alterado |
+| `participantsDelta` | `conversation.updated`, quando participantes foram adicionados ou removidos | `{ "added": { "internals", "externals" }, "removed": { "internals", "externals" } }`. As quatro listas estão sempre presentes e podem estar vazias |
+| `lifecycle` | `conversation.updated`, em uma transição | Consulte [Ciclo de vida](#lifecycle) |
+| `sequence` | Todos | Um texto para ordenar os eventos da mesma conversa. Consulte [ordenação](/pt-br/webhooks/receive-events#ordering-and-reconciliation) |
+
+<a id="lifecycle"></a>
+
+### Ciclo de vida
+
+| `lifecycle` | Quando |
+| --- | --- |
+| `{ "transition": "released", "release": { "type": "SOFT" } }` | `status` passou a ser `RELEASED`. `type` é `HARD` quando `releasedRecoverable` é `false`; caso contrário, `SOFT` |
+| `{ "transition": "reopened", "reopen": { "assignedTo": "HUMAN" } }` | `status` deixou de ser `RELEASED`. `assignedTo` é `AI_AGENT` quando um agente de IA assumiu a conversa; caso contrário, `HUMAN` |
+| `{ "transition": "recreated" }` | `recreatedIntoConversationId` foi definido pela primeira vez |
+
+Quando várias transições se aplicam à mesma mudança, `lifecycle` traz uma delas, nesta ordem: `released`, `reopened`, `recreated`.
+
+---
+
+<a id="when-an-event-is-sent"></a>
+
+## Quando um evento é enviado
+
+- Só as conversas com participantes externos emitem eventos: os tipos `ONE_EXTERNAL`, `MANY_EXTERNAL` e `OUTBOUND_ONLY`, além da mudança de status de uma liberação definitiva. As conversas só entre usuários do Bridge nunca emitem.
+- Um `conversation.updated` sem `changedFields` e sem `lifecycle` não é enviado. Uma mudança em um atributo que o payload não traz não produz evento.
+- Liberar uma conversa que tem participantes externos produz dois eventos `conversation.updated`: a mudança de participantes e depois a transição `released`.
+- Recriar uma conversa produz `conversation.created` para a nova conversa, um `conversation.updated` com `lifecycle` `recreated` na antiga e um `conversation.updated` na nova.
+- Uma transferência para um usuário do Bridge aparece como `status` passando de `NOT_ASSIGNED_TO_HUMAN` para `ACTIVE`, com o usuário do Bridge em `participantsDelta.added.internals`.
+
+<a id="ordering"></a>
+
+## Ordenação
+
+A entrega pode ser duplicada ou fora de ordem. `sequence` ordena os eventos de **uma única conversa**; não o compare entre conversas.
+
+- Aplique um `conversation.updated` só se o seu `sequence` for maior que o último que você armazenou para essa conversa.
+- Compare `sequence` como um inteiro grande ou como um texto preenchido com zeros à esquerda, nunca como um número de ponto flutuante.
+- Trate uma atualização de uma conversa que você ainda não viu como uma inserção. As conversas que existiam antes da assinatura aparecem com a sua primeira mudança.
+
+---
+
+<a id="examples"></a>
+
+## Exemplos
+
+<CodeGroup>
+
+```json Created
+{
+  "eventId": "evt_conversation_001",
+  "eventType": "conversation.created",
+  "entity": "conversation",
+  "workspaceId": "ws_123",
+  "timestamp": "2026-01-15T10:00:00+00:00",
+  "payload": {
+    "id": "conv_123",
+    "conversationType": "ONE_EXTERNAL",
+    "conversationStateType": "ACTIVE",
+    "status": "ACTIVE",
+    "participants": {
+      "internals": ["user_1"],
+      "externals": ["contact_1"]
+    },
+    "sequence": "100000000000000001"
+  }
+}
+```
+
+```json Participant added
+{
+  "eventId": "evt_conversation_002",
+  "eventType": "conversation.updated",
+  "entity": "conversation",
+  "workspaceId": "ws_123",
+  "timestamp": "2026-01-15T10:05:00+00:00",
+  "payload": {
+    "id": "conv_123",
+    "conversationType": "ONE_EXTERNAL",
+    "conversationStateType": "ACTIVE",
+    "status": "ACTIVE",
+    "participants": {
+      "internals": ["user_1", "user_2"],
+      "externals": ["contact_1"]
+    },
+    "changedFields": ["participants"],
+    "participantsDelta": {
+      "added": { "internals": ["user_2"], "externals": [] },
+      "removed": { "internals": [], "externals": [] }
+    },
+    "sequence": "100000000000000002"
+  }
+}
+```
+
+```json Released
+{
+  "eventId": "evt_conversation_003",
+  "eventType": "conversation.updated",
+  "entity": "conversation",
+  "workspaceId": "ws_123",
+  "timestamp": "2026-01-15T11:00:00+00:00",
+  "payload": {
+    "id": "conv_123",
+    "conversationType": "ONE_EXTERNAL",
+    "conversationStateType": "ACTIVE",
+    "status": "RELEASED",
+    "participants": {
+      "internals": ["user_1", "user_2"],
+      "externals": ["contact_1"]
+    },
+    "releasedAt": "2026-01-15T11:00:00+00:00",
+    "releasedByType": "AI_AGENT",
+    "releasedRecoverable": true,
+    "changedFields": ["status", "releasedAt", "releasedByType", "releasedRecoverable"],
+    "lifecycle": { "transition": "released", "release": { "type": "SOFT" } },
+    "sequence": "100000000000000003"
+  }
+}
+```
+
+</CodeGroup>
+
+---
+
+<a id="related-topics"></a>
+
+## Tópicos relacionados
+
+- [Referência de eventos](/pt-br/webhooks/events)
+- [Eventos de sessões LeadScout](/pt-br/webhooks/leadscout-sessions)
+- [Recebimento de eventos](/pt-br/webhooks/receive-events)
+- [Configuração no console](/pt-br/webhooks/configuration)
