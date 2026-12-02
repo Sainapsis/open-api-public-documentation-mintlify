@@ -50,16 +50,16 @@ Acepta cuerpos de error JSON con `application/json` o `application/problem+json`
 3. Si `detail` es un array, interprétalo como el formato `HTTPValidationError`. Un `detail` de tipo cadena es una explicación, no una lista de errores de campos.
 4. Conserva el encabezado de respuesta `X-Correlation-Id`, `traceId`, el estado y la URL de solicitud para soporte; consulta [Rastrea una solicitud con `X-Correlation-Id`](/es/guides/responses#trace-a-request-with-its-correlation-id) para las respuestas que no traen el encabezado. No exijas la presencia de `code` o `extra` ni uses mensajes legibles como identificadores.
 
-Un campo inválido y una regla que relaciona varios campos no tienen por qué compartir el mismo estado. Las reglas del cuerpo saliente revisadas generan `400` con `BRIDGE_CORE_0103` cuando `consent.status` es `GRANTED` y no se incluye `capturedAt`, cuando `template.media` proporciona ambos o ninguno de `mediaId` y `url`, o cuando se envía `campaignName` sin `campaignId`. Los tipos de campo o UUID inválidos, y un `campaignName` de más de 200 caracteres, pueden producir, en cambio, detalles de validación de solicitud con `422`. Interpreta juntos el estado y el cuerpo de error; no exijas un array `errors` para toda solicitud inválida.
+Un campo inválido y una regla que relaciona varios campos no tienen por qué compartir el mismo estado. Las reglas del cuerpo saliente generan `400` con `BRIDGE_CORE_0103` cuando `consent.status` es `GRANTED` y no se incluye `capturedAt`, cuando `template.media` proporciona ambos o ninguno de `mediaId` y `url`, o cuando se envía `campaignName` sin `campaignId`. Los tipos de campo o UUID inválidos, y un `campaignName` de más de 200 caracteres, pueden producir, en cambio, detalles de validación de solicitud con `422`. Interpreta juntos el estado y el cuerpo de error; no exijas un array `errors` para toda solicitud inválida.
 
 <a id="legacy-code-strings"></a>
 
 ### Códigos heredados con sufijo
 
-Algunos manejadores de errores heredados añaden un nombre simbólico a `code`, por ejemplo, `BRIDGE_PRELOAD_FILE_0002 | PRELOAD_FILE_IS_PENDING`. Conserva el valor recibido completo para registros y soporte. Para consultar el catálogo, acepta un código simple conocido o su forma heredada reconocida explícitamente; no compares `title` o `detail`, no inventes un código desconocido ni reescribas el cuerpo de la respuesta. Esta revisión del código fuente no ha confirmado de forma independiente qué versión del manejador está desplegada.
+Algunos manejadores de errores heredados añaden un nombre simbólico a `code`, por ejemplo, `BRIDGE_PRELOAD_FILE_0002 | PRELOAD_FILE_IS_PENDING`. Conserva el valor recibido completo para registros y soporte. Para consultar el catálogo, acepta un código simple conocido o su forma heredada reconocida explícitamente; no compares `title` o `detail`, no inventes un código desconocido ni reescribas el cuerpo de la respuesta.
 
 <Warning>
-  **Compatibilidad de validación:** algunas respuestas OpenAPI publicadas declaran `HTTPValidationError.detail[]` y `application/json`, mientras que el manejador compartido de errores de la API revisado para esta documentación devuelve detalles de validación en `Problem.errors[]` con `application/problem+json`. Esta actualización editorial conserva las definiciones de respuesta publicadas. Maneja ambos formatos; sigue pendiente la confirmación contra la API desplegada antes de admitir solo uno en un cliente generado estricto.
+  **Errores de validación:** los errores de validación de la solicitud devuelven `422` con `application/problem+json`. Cada campo inválido es un elemento de `errors[]` con `loc`, `msg` y `type`. Algunas respuestas OpenAPI publicadas declaran en su lugar `HTTPValidationError.detail[]` con `application/json`; la API devuelve `errors[]`.
 </Warning>
 
 <a id="decide-whether-to-retry"></a>
@@ -81,7 +81,7 @@ Esta guía general de reintentos no agrega idempotencia a un endpoint. Para reut
 
 ## Errores al responder a un mensaje
 
-Para `POST .../messages`, las comprobaciones revisadas del mensaje al que respondes definen estas formas heredadas adicionales:
+Para `POST .../messages`, las comprobaciones del mensaje al que respondes devuelven estas formas heredadas adicionales:
 
 - `BRIDGE_MESSAGE_0001 | MESSAGE_NOT_FOUND` (`404`): no se encontró el Message indicado en `replyToMessageId`.
 - `BRIDGE_MESSAGE_0002 | MESSAGE_IS_NOT_ON_CONVERSATION` (`403`): el mensaje al que respondes pertenece a otra Conversation. Usa uno de la Conversation en la que vas a enviar el mensaje.
@@ -92,7 +92,7 @@ Conserva `code` completo, incluido su sufijo simbólico. Estas comprobaciones se
 
 ## Errores de carga de archivos
 
-El flujo de carga revisado define estos códigos heredados. El sufijo forma parte del `code` recibido, no es un campo de la solicitud. Consulta el contrato de respuesta de la operación y conserva la interpretación compatible anterior.
+El flujo de carga devuelve estos códigos heredados. El sufijo forma parte del `code` recibido, no es un campo de la solicitud.
 
 La operación determina qué errores de archivo corresponden: `POST .../files` comprueba los metadatos y puede devolver los códigos `0003` o `0004` de abajo. `POST .../messages` puede devolver `0001` o `0002` cuando el `mediaId` de un adjunto no existe o sigue pendiente. Los archivos de las plantillas salientes tienen su propio manejo de errores; no sustituyas `BRIDGE_AI_LEADSCOUT_0016` por estos códigos.
 
@@ -245,7 +245,7 @@ Al crear una conversación, `BRIDGE_CONVERSATION_0105` devuelve `409` con `extra
 
 - `0007`: la conversación fue liberada y esta operación no la recupera. Vuelve a iniciarla con `POST .../conversations`, solicitando los mismos contactos y líneas: Bridge recupera una conversación liberada cuando puede.
 - `0011`: un Agente está atendiendo la conversación. Consúltala con `GET .../conversations/{conversationId}` y reintenta cuando su `status` sea `ACTIVE`.
-- `0004`: la conversación no está activa, por ejemplo porque está bloqueada o eliminada. Revisa su `status` y reintenta solo cuando sea `ACTIVE`.
+- `0004`: la conversación está bloqueada o es fantasma (`status` `BLOCKED` o `GHOST` en `GET .../conversations/{conversationId}`). Una conversación bloqueada no acepta plantillas. En una conversación fantasma, reintenta cuando su `status` sea `ACTIVE`.
 - `0609`: la conversación aún no tiene plantilla inicial y esta plantilla no es de marketing ni de utilidad. Envía una plantilla de marketing o de utilidad: pasa a ser la plantilla inicial.
 - `0613`: otra solicitud está abriendo la conversación con su plantilla inicial, o esa plantilla aún se está enviando. Reintenta en unos segundos: el bloqueo dura como máximo 120 segundos desde que se creó la plantilla inicial. Dos solicitudes que abren a la vez la misma conversación pendiente no pueden enviar las dos: una recibe este error, o `0406`. La primera solicitud ya abrió la conversación: envía de nuevo solo si aún necesitas una segunda plantilla.
 - `0406`: a un contacto de esta conversación ya se le envió una plantilla de marketing o de utilidad dentro del periodo de espera promocional del workspace: otro envío ya lo tiene reservado. Bridge cuenta los envíos que registró o está registrando, no si WhatsApp los entregó. `extra.contactIds` lista esos contactos y `extra.retryAfterSeconds` es la espera más larga que queda, también en la cabecera `Retry-After`. Reintenta pasados esos segundos. Dos envíos de marketing o de utilidad que compiten por el mismo contacto en la misma conversación no pueden salir los dos: uno recibe este error.

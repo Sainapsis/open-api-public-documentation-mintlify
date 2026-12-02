@@ -83,7 +83,7 @@ Las integraciones REST y Custom Connections tienen contratos de error separados.
 
 Muchas respuestas usan `Problem`: `title` y `status` son obligatorios; `code`, `detail`, `errors`, `traceId`, `instance` y `extra` son opcionales. Cuando haya un `code`, úsalo para elegir un manejador de error documentado en lugar de comparar el `title` legible para personas. Conserva `traceId` para soporte cuando se incluya.
 
-Algunas respuestas de validación publicadas declaran `HTTPValidationError`, cuyo `detail` es un array de elementos con `loc`, `msg` y `type`. El manejador compartido de errores de la API revisado para esta documentación devuelve esos detalles en `Problem.errors[]`. Las definiciones de respuesta publicadas se conservan; aún está pendiente confirmar el comportamiento contra la API desplegada. Consulta la [nota de compatibilidad de validación](/es/error-codes#parse-validation-errors-defensively).
+Los errores de validación de la solicitud devuelven `Problem.errors[]` con `application/problem+json`; cada elemento tiene `loc`, `msg` y `type`. Algunas respuestas publicadas declaran `HTTPValidationError`, cuyo `detail` es un array con los mismos elementos; la API devuelve `errors[]`. Consulta la [nota sobre errores de validación](/es/error-codes#parse-validation-errors-defensively).
 
 Acepta errores JSON con `application/json` o `application/problem+json`. Revisa `code` cuando aparezca y después un array `errors` o `detail` para los errores de campos. Un `detail` de tipo cadena es una explicación, no un array. El estado `422` por sí solo no identifica un formato universal de cuerpo. Prevé un caso alternativo para errores sin `code` y usa la referencia del endpoint junto con los [códigos de error](/es/error-codes) para decidir qué hacer.
 

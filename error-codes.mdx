@@ -46,14 +46,14 @@ Accept JSON error bodies with either `application/json` or `application/problem+
 3. If `detail` is an array, read it as the `HTTPValidationError` form. A string `detail` is an explanation, not a list of field errors.
 4. Preserve the `X-Correlation-Id` response header, `traceId`, status and the request URL for support; see [Trace a request with `X-Correlation-Id`](/guides/responses#trace-a-request-with-its-correlation-id) for responses that do not carry the header. Do not require `code` or `extra` to exist, and do not match human-readable messages as identifiers.
 
-An invalid field and a rule involving several fields need not share a status. The reviewed outbound body rules raise `400` with `BRIDGE_CORE_0103` when `consent.status` is `GRANTED` without `capturedAt`, when `template.media` supplies both or neither of `mediaId` and `url`, or when `campaignName` is sent without `campaignId`. Invalid field types or UUIDs, and a `campaignName` over 200 characters, can instead produce `422` request-validation details. Handle the status and error body together; do not require an `errors` array for every invalid request.
+An invalid field and a rule involving several fields need not share a status. The outbound body rules raise `400` with `BRIDGE_CORE_0103` when `consent.status` is `GRANTED` without `capturedAt`, when `template.media` supplies both or neither of `mediaId` and `url`, or when `campaignName` is sent without `campaignId`. Invalid field types or UUIDs, and a `campaignName` over 200 characters, can instead produce `422` request-validation details. Handle the status and error body together; do not require an `errors` array for every invalid request.
 
 ### Legacy code strings
 
-Some legacy error handlers append a symbolic name to `code`, for example `BRIDGE_PRELOAD_FILE_0002 | PRELOAD_FILE_IS_PENDING`. Preserve the complete received value for logs and support. For catalog lookup, accept a known bare code or its explicitly recognized legacy form; do not compare human-readable `title` or `detail`, invent an unknown code, or rewrite the response body. The current deployed handler version has not been independently confirmed by this source review.
+Some legacy error handlers append a symbolic name to `code`, for example `BRIDGE_PRELOAD_FILE_0002 | PRELOAD_FILE_IS_PENDING`. Preserve the complete received value for logs and support. For catalog lookup, accept a known bare code or its explicitly recognized legacy form; do not compare human-readable `title` or `detail`, invent an unknown code, or rewrite the response body.
 
 <Warning>
-  **Validation compatibility:** some published OpenAPI responses declare `HTTPValidationError.detail[]` and `application/json`, while the shared API error handler reviewed for this documentation returns validation details as `Problem.errors[]` with `application/problem+json`. This editorial update preserves those published response definitions. Handle both forms; confirmation against the deployed API remains pending before choosing one as the only accepted form in a strict generated client.
+  **Validation errors:** request validation errors return `422` with `application/problem+json`. Each failing field is an item of `errors[]` with `loc`, `msg` and `type`. Some published OpenAPI responses declare `HTTPValidationError.detail[]` with `application/json` instead; the API returns `errors[]`.
 </Warning>
 
 ### Decide whether to retry
@@ -71,7 +71,7 @@ The general retry guidance does not add idempotency to an endpoint. For outbound
 
 ## Message reply errors
 
-For `POST .../messages`, the reviewed reply checks define these additional legacy forms:
+For `POST .../messages`, the reply checks return these additional legacy forms:
 
 - `BRIDGE_MESSAGE_0001 | MESSAGE_NOT_FOUND` (`404`): the Message named by `replyToMessageId` was not found.
 - `BRIDGE_MESSAGE_0002 | MESSAGE_IS_NOT_ON_CONVERSATION` (`403`): the reply target belongs to another Conversation. Use a target from the Conversation you are sending to.
@@ -80,7 +80,7 @@ Preserve the full `code` string, including its symbolic suffix. These checks con
 
 ## File upload errors
 
-The reviewed upload flow defines these legacy error strings. Their suffix is part of the received `code`, not a request field. Consult the operation response contract and keep the compatibility parsing above.
+The upload flow returns these legacy error strings. Their suffix is part of the received `code`, not a request field.
 
 The operation determines which file errors apply: `POST .../files` checks metadata and can return `0003` or `0004` below. `POST .../messages` can return `0001` or `0002` when an attached `mediaId` is missing or still pending. Outbound template media has its own error handling; do not substitute these codes for `BRIDGE_AI_LEADSCOUT_0016`.
 
@@ -221,7 +221,7 @@ When creating a conversation, `BRIDGE_CONVERSATION_0105` returns `409` with `ext
 
 - `0007`: the Conversation was released, and this operation does not recover it. Start it again with `POST .../conversations`, requesting the same Contacts and lines: Bridge recovers a released Conversation when it can.
 - `0011`: an Agent is handling the Conversation. Check it with `GET .../conversations/{conversationId}` and retry when its `status` is `ACTIVE`.
-- `0004`: the Conversation is not active, for example blocked or deleted. Check its `status` and retry only when it is `ACTIVE`.
+- `0004`: the Conversation is blocked or ghost (`status` `BLOCKED` or `GHOST` in `GET .../conversations/{conversationId}`). A blocked Conversation does not accept templates. For a ghost Conversation, retry when its `status` is `ACTIVE`.
 - `0609`: the Conversation has no opening template yet and this template is not a marketing or utility template. Send a marketing or utility template: it becomes the opening template.
 - `0613`: another request is opening the Conversation with its opening template, or that template is still being sent. Retry in a few seconds: the block lasts at most 120 seconds after the opening template was created. Two requests that open the same pending Conversation at once cannot both send: one gets this error, or `0406`. The first request has opened the Conversation: send again only if you still need a second template.
 - `0406`: a Contact of this Conversation was already sent a marketing or utility template inside the workspace's promotional cooldown: another send already holds it. Bridge counts the sends it recorded or is recording, not whether WhatsApp delivered them. `extra.contactIds` lists those Contacts and `extra.retryAfterSeconds` is the longest wait left, also in the `Retry-After` header. Retry after that many seconds. Two marketing or utility sends that compete for the same Contact in the same Conversation cannot both go out: one of them gets this error.

@@ -50,16 +50,16 @@ Aceite corpos de erro JSON tanto com `application/json` quanto com `application/
 3. Se `detail` for um array, interprete-o no formato `HTTPValidationError`. Um `detail` do tipo string é uma explicação, não uma lista de erros de campo.
 4. Preserve o cabeçalho de resposta `X-Correlation-Id`, `traceId`, o status e a URL da requisição para suporte; veja [Rastreie uma requisição com `X-Correlation-Id`](/pt-br/guides/responses#trace-a-request-with-its-correlation-id) para as respostas que não trazem o cabeçalho. Não exija que `code` ou `extra` existam nem compare mensagens legíveis por pessoas como identificadores.
 
-Um campo inválido e uma regra que relaciona vários campos não precisam ter o mesmo status. As regras do corpo outbound revisadas geram `400` com `BRIDGE_CORE_0103` quando `consent.status` é `GRANTED` sem `capturedAt`, quando `template.media` fornece ambos ou nenhum de `mediaId` e `url`, ou quando `campaignName` é enviado sem `campaignId`. Tipos de campo ou UUIDs inválidos, e um `campaignName` com mais de 200 caracteres, podem gerar, por sua vez, detalhes de validação de requisição com `422`. Interprete o status e o corpo do erro juntos; não exija um array `errors` para toda requisição inválida.
+Um campo inválido e uma regra que relaciona vários campos não precisam ter o mesmo status. As regras do corpo outbound geram `400` com `BRIDGE_CORE_0103` quando `consent.status` é `GRANTED` sem `capturedAt`, quando `template.media` fornece ambos ou nenhum de `mediaId` e `url`, ou quando `campaignName` é enviado sem `campaignId`. Tipos de campo ou UUIDs inválidos, e um `campaignName` com mais de 200 caracteres, podem gerar, por sua vez, detalhes de validação de requisição com `422`. Interprete o status e o corpo do erro juntos; não exija um array `errors` para toda requisição inválida.
 
 <a id="legacy-code-strings"></a>
 
 ### Códigos legados com sufixo
 
-Alguns tratadores de erro legados acrescentam um nome simbólico a `code`, por exemplo, `BRIDGE_PRELOAD_FILE_0002 | PRELOAD_FILE_IS_PENDING`. Preserve o valor recebido completo para logs e suporte. Para consultar o catálogo, aceite um código simples conhecido ou sua forma legada reconhecida explicitamente; não compare `title` ou `detail`, não invente um código desconhecido nem reescreva o corpo da resposta. Esta revisão do código-fonte não confirmou de forma independente qual versão do tratador está implantada.
+Alguns tratadores de erro legados acrescentam um nome simbólico a `code`, por exemplo, `BRIDGE_PRELOAD_FILE_0002 | PRELOAD_FILE_IS_PENDING`. Preserve o valor recebido completo para logs e suporte. Para consultar o catálogo, aceite um código simples conhecido ou sua forma legada reconhecida explicitamente; não compare `title` ou `detail`, não invente um código desconhecido nem reescreva o corpo da resposta.
 
 <Warning>
-  **Compatibilidade de validação:** algumas respostas OpenAPI publicadas declaram `HTTPValidationError.detail[]` e `application/json`, enquanto o tratador compartilhado de erros da API revisado para esta documentação retorna detalhes de validação como `Problem.errors[]` com `application/problem+json`. Esta atualização editorial preserva as definições de resposta publicadas. Trate os dois formatos; a confirmação na API implantada continua pendente antes de adotar um deles como único formato aceito por um cliente gerado estrito.
+  **Erros de validação:** os erros de validação da requisição retornam `422` com `application/problem+json`. Cada campo inválido é um item de `errors[]` com `loc`, `msg` e `type`. Algumas respostas OpenAPI publicadas declaram `HTTPValidationError.detail[]` com `application/json`; a API retorna `errors[]`.
 </Warning>
 
 <a id="decide-whether-to-retry"></a>
@@ -81,7 +81,7 @@ As orientações gerais de nova tentativa não acrescentam idempotência a um en
 
 ## Erros ao responder a uma mensagem
 
-Para `POST .../messages`, as verificações revisadas da mensagem à qual você responde definem estas formas legadas adicionais:
+Para `POST .../messages`, as verificações da mensagem à qual você responde retornam estas formas legadas adicionais:
 
 - `BRIDGE_MESSAGE_0001 | MESSAGE_NOT_FOUND` (`404`): o Message indicado em `replyToMessageId` não foi encontrado.
 - `BRIDGE_MESSAGE_0002 | MESSAGE_IS_NOT_ON_CONVERSATION` (`403`): a mensagem à qual você responde pertence a outra Conversation. Use uma da Conversation em que você enviará a mensagem.
@@ -92,7 +92,7 @@ Preserve o `code` completo, incluindo seu sufixo simbólico. Essas verificaçõe
 
 ## Erros de upload de arquivos
 
-O fluxo de upload revisado define estes códigos legados. O sufixo faz parte do `code` recebido, não é um campo da requisição. Consulte o contrato de resposta da operação e mantenha a interpretação compatível acima.
+O fluxo de upload retorna estes códigos legados. O sufixo faz parte do `code` recebido, não é um campo da requisição.
 
 A operação determina quais erros de arquivo se aplicam: `POST .../files` verifica os metadados e pode retornar os códigos `0003` ou `0004` abaixo. `POST .../messages` pode retornar `0001` ou `0002` quando o `mediaId` de um anexo não existe ou ainda está pendente. Os arquivos de templates outbound têm seu próprio tratamento de erros; não substitua `BRIDGE_AI_LEADSCOUT_0016` por esses códigos.
 
@@ -245,7 +245,7 @@ Ao criar uma conversa, `BRIDGE_CONVERSATION_0105` retorna `409` com `extra.reaso
 
 - `0007`: a conversa foi liberada e esta operação não a recupera. Inicie-a de novo com `POST .../conversations`, solicitando os mesmos contatos e linhas: o Bridge recupera uma conversa liberada quando consegue.
 - `0011`: um Agente está atendendo a conversa. Consulte-a com `GET .../conversations/{conversationId}` e tente de novo quando o `status` for `ACTIVE`.
-- `0004`: a conversa não está ativa, por exemplo porque está bloqueada ou excluída. Confira o `status` e tente de novo só quando for `ACTIVE`.
+- `0004`: a conversa está bloqueada ou é fantasma (`status` `BLOCKED` ou `GHOST` em `GET .../conversations/{conversationId}`). Uma conversa bloqueada não aceita templates. Em uma conversa fantasma, tente de novo quando o `status` for `ACTIVE`.
 - `0609`: a conversa ainda não tem template inicial e este template não é de marketing nem de utilidade. Envie um template de marketing ou de utilidade: ele passa a ser o template inicial.
 - `0613`: outra requisição está abrindo a conversa com seu template inicial, ou esse template ainda está sendo enviado. Tente de novo em alguns segundos: o bloqueio dura no máximo 120 segundos depois que o template inicial foi criado. Duas requisições que abrem ao mesmo tempo a mesma conversa pendente não podem ambas enviar: uma recebe este erro, ou `0406`. A primeira requisição já abriu a conversa: envie de novo só se você ainda precisar de um segundo template.
 - `0406`: um contato desta conversa já recebeu um template de marketing ou de utilidade dentro do período de espera promocional do workspace: outro envio já o reservou. O Bridge conta os envios que registrou ou está registrando, não se o WhatsApp os entregou. `extra.contactIds` lista esses contatos e `extra.retryAfterSeconds` é a maior espera restante, também no header `Retry-After`. Tente de novo depois desse número de segundos. Dois envios de marketing ou de utilidade que disputam o mesmo contato na mesma conversa não podem sair ambos: um recebe este erro.
