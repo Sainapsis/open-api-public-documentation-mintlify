@@ -35,10 +35,11 @@ Every operational correction should have a source, commit and verification scope
 Known items requiring confirmation in this revision:
 
 - The deployed API and dependency versions must be matched to the reviewed source before claiming production behavior was tested.
-- The shared error handler uses `Problem.errors[]` and `application/problem+json`, while some published responses declare `HTTPValidationError.detail[]` and `application/json`. The published pages state the handler's shape (`errors[]`); the OpenAPI declarations are unchanged until the contract is corrected.
 - `STICKER` and `WEBSITE` remain in `FileType`, without a published upload policy covering their extensions, MIME types and size limits. Do not invent that policy or remove enum values. A presign response does not validate actual file bytes or prove size/provider acceptance; integrators must validate their files against the published rules.
 - Reviewed legacy handlers can append a symbolic suffix to an error code. Preserve the full value and use only recognized catalog forms; see the error guide. Source-confirmed legacy examples are distinct from a verified deployed response.
 - Historical deployment dates and the retirement date of deprecated list filters are not verified. Do not infer them from a documentation commit date.
+
+Settled: the shared error handler returns validation errors as `Problem.errors[]` with `application/problem+json`, and the published pages state that shape. Some OpenAPI responses still declare `HTTPValidationError.detail[]` with `application/json`; those declarations stay unchanged until the contract is corrected.
 
 Webhooks sign Python's sorted JSON representation; the timestamp header is not part of the HMAC. Keep the reproducible vector and receiver guidance consistent. `forceSend` permits reuse, is not idempotency and differs between LeadScout and Agents routes. A successful creation or acceptance response is not a delivery receipt.
 

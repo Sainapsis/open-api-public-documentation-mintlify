@@ -27,7 +27,7 @@ Consulte [o feed OData](/pt-br/guides/odata-feed).
 
 ## Melhorias na documentação
 
-Esta revisão apresenta guias de integração por tarefa, renomeia o recurso de landing pages para **Custom Connections**, explica a reutilização e a recuperação de conversas outbound e melhora as orientações de erros e webhooks. As URLs de documentação `/lead-capture` continuam funcionando.
+Há guias de integração por tarefa. O recurso de landing pages agora se chama **Custom Connections**. Há orientações novas sobre a reutilização e a recuperação de conversas outbound, erros e webhooks. As URLs de documentação `/lead-capture` continuam funcionando.
 
 ---
 
@@ -72,7 +72,7 @@ Depois da remoção, o parâmetro será **rejeitado**, não ignorado. Enviá-lo 
 
 **Se você pesquisa por celular ou e-mail**, migre para o endpoint de consulta correspondente. Ele retorna o mesmo objeto que a lista fornece em cada linha e retorna `404` quando não há correspondência.
 
-`type` aceita os tipos de identificador já usados pela API em outros contextos: os mesmos valores de `identifierType` de um participante de conversa. Contatos aceitam `ID`, `EMAIL` e `PHONE`; usuários do Bridge aceitam `ID` e `EMAIL`, pois o celular de um usuário interno não é um identificador consultável no Bridge.
+`type` aceita os tipos de identificador já usados pela API em outros contextos: os mesmos valores de `identifierType` de um participante de conversa. Contatos aceitam `ID`, `EMAIL` e `PHONE`; usuários do Bridge aceitam `ID` e `EMAIL`, pois o celular de um usuário do Bridge não é um identificador consultável no Bridge.
 
 `ID` é aceito pelo mesmo motivo: um código que já trabalha com o par `{identifierType, identifier}` não deve precisar tratar um dos valores de forma diferente para montar outra URL. Ele retorna exatamente o mesmo resultado de `GET /contacts/{contactId}`, que continua sendo a URL canônica de um contato. Prefira essa URL quando já tiver o ID.
 

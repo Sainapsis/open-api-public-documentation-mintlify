@@ -96,7 +96,7 @@ Treat the cursor as opaque. Do not decode it, increment it, or build one yoursel
 - The Bridge User list's `email` and `status` filters are deprecated. Use lookup for a known email, or inspect each returned User's `status`.
 - Each page request consumes the workspace's shared request budget. Follow [Rate limits](/rate-limits), including `Retry-After` on `429`. This minimal example stops on non-200 responses instead of retrying automatically.
 
-The cursor marks where the next page starts and carries no expiry. The API rejects a cursor it did not issue as invalid. A traversal reads page by page and is not a snapshot: a record created or changed while you page may or may not appear.
+The cursor marks where the next page starts and carries no expiry. The API rejects a malformed cursor as invalid. A traversal reads page by page and is not a snapshot: a record created or changed while you page may or may not appear.
 
 ## References
 

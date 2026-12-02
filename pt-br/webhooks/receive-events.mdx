@@ -23,9 +23,9 @@ Retorne sucesso somente após a aceitação persistente. Se o armazenamento esti
 
 O emissor atual faz até **três tentativas HTTP** para uma operação de entrega. Ele espera **um segundo** e depois **dois segundos** antes das tentativas restantes. Qualquer resposta `2xx` encerra essas tentativas. Uma resposta diferente de `2xx`, uma falha de conexão ou uma exceção na requisição pode acionar a próxima tentativa. O timeout padrão do socket é de **10 segundos** por tentativa; confirme em poucos segundos, em vez de contar com uma tolerância de 30 segundos.
 
-O payload, a assinatura e os cabeçalhos de timestamp são reutilizados nessa operação de entrega. Essas três tentativas limitam uma operação de envio. O mesmo evento pode chegar mais de uma vez, por exemplo quando é entregue novamente em uma etapa anterior: desduplique-o pelo `id`. Não conte com o cabeçalho de resposta `Retry-After` para definir o intervalo das tentativas do Bridge.
+O payload, a assinatura e os cabeçalhos de timestamp são reutilizados nessa operação de entrega. Essas três tentativas limitam uma operação de envio. O mesmo evento pode chegar mais de uma vez, por exemplo quando é entregue novamente em uma etapa anterior: desduplique-o como explicado em [Duplicatas e identidade do evento](#duplicates-and-event-identity). Não conte com o cabeçalho de resposta `Retry-After` para definir o intervalo das tentativas do Bridge.
 
-Se todas as tentativas falharem, a entrega é considerada malsucedida. Para recuperar um evento, guarde o workspace, o tipo, o ID e o horário aproximado do evento e entre em contato com o suporte do Bridge. Não inclua credenciais de webhook em mensagens de suporte ou logs da aplicação.
+Se todas as tentativas falharem, a entrega é considerada malsucedida. Para que seja investigado, guarde o workspace, o tipo, o ID e o horário aproximado do evento e entre em contato com o suporte do Bridge. Não inclua credenciais de webhook em mensagens de suporte ou logs da aplicação.
 
 <a id="duplicates-and-event-identity"></a>
 
