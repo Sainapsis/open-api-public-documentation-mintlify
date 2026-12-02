@@ -5870,47 +5870,21 @@ Source: https://docs.bridge.new/api-reference/conversations-api/send-a-template
 **operationId:** `send_template_bridge_api_v1_workspaces__workspaceId__conversations__conversationId__send_template_post`
 
 Send one WhatsApp provider template into an existing conversation, as one message read by every WhatsApp Contact of
-the conversation. The sender is the API key, shown in Bridge with its sender name, not a Bridge User. To start a
-conversation with a template, use `POST /bridge/api/v1/workspaces/{workspaceId}/conversations` with
-`onboardingTemplates`.
+the conversation. The sender is the API key, shown in Bridge with its sender name. To start a conversation with a
+template, use `POST /bridge/api/v1/workspaces/{workspaceId}/conversations` with `onboardingTemplates`.
 
-The conversation must be active, not handled by an Agent, and have at least one WhatsApp Contact. The template must
-be a provider template of the workspace, approved for the line and language of every WhatsApp Contact. Send it by
-`template.id` (the request takes no `name`), with `template.parameters` keyed as
-`GET /bridge/api/v1/workspaces/{workspaceId}/templates/{templateId}` returns them. To replace the header file, send
-`template.media` with its `type` and a `mediaId` or a public `https` `url`.
+The conversation must be active, not handled by an Agent, and have a WhatsApp Contact. Send the template by
+`template.id`, approved for the line and language of every WhatsApp Contact, with `template.parameters` keyed as
+`GET /bridge/api/v1/workspaces/{workspaceId}/templates/{templateId}` returns them.
 
-A marketing or utility template is subject to the workspace's promotional cooldown for each Contact of the
-conversation, and it opens a conversation that has no opening template yet. The `Idempotency-Key` header is
-required: 1 to 255 characters, kept for 24 hours. The same key with the same send answers 201 with
-`Idempotent-Replayed: true` and sends nothing again. A 201 means Bridge stored the message for sending; see
-[Responses and retries](https://docs.bridge.new/guides/responses.md).
+A marketing or utility template is refused while a Contact of the conversation is inside the workspace's promotional
+cooldown: 409 `BRIDGE_CONVERSATION_0406`, with the wait in seconds in `Retry-After`. It also opens a conversation that
+has no opening template yet. The `Idempotency-Key` header is required and kept for 24 hours: the same key with the
+same send answers 201 with `Idempotent-Replayed: true` and sends nothing again. A 201 means Bridge stored the message
+for sending; see [Responses and retries](https://docs.bridge.new/guides/responses.md).
 
-Errors:
-- 403 `BRIDGE_CORE_0301`: `workspaceId` is not the workspace of the API key. 422 with the field in `errors[]`: the
-  body or the `Idempotency-Key` header is invalid.
-- 404 `BRIDGE_CONVERSATION_0001`, `BRIDGE_TEMPLATE_0001`, `BRIDGE_PRELOAD_FILE_0001 | PRELOAD_FILE_NOT_FOUND`: the
-  conversation, template or file is not in the workspace.
-- 409 `BRIDGE_CONVERSATION_0007`: the conversation was released. 409 `BRIDGE_CONVERSATION_0011`: an Agent is
-  handling it. 409 `BRIDGE_CONVERSATION_0004`: its `status` is `BLOCKED` or `GHOST` (created with `status` `GHOST`
-  or by a campaign). Do not send templates into it; to write to the Contact, start a conversation with
-  `POST /bridge/api/v1/workspaces/{workspaceId}/conversations`.
-- 409 `BRIDGE_CONVERSATION_0609`: the conversation has no opening template and this template is not marketing or
-  utility. 409 `BRIDGE_CONVERSATION_0613`: the opening template is still being sent.
-- 409 `BRIDGE_CONVERSATION_0406`: a Contact is inside the promotional cooldown; `Retry-After` gives the wait.
-- 409 `BRIDGE_CORE_1201`: a request with this `Idempotency-Key` is still running or was cut off. 422
-  `BRIDGE_CORE_1202`: the key was used for another send.
-- 422 `BRIDGE_CONVERSATION_0201`: the conversation has no WhatsApp Contact. 422 `BRIDGE_COMMERCIAL_CONSENT_0203`: a
-  Contact opted out of commercial messages.
-- 400 `BRIDGE_TEMPLATE_0006`: the template is not approved for a Contact's line and language. 400
-  `BRIDGE_PRELOAD_FILE_0002 | PRELOAD_FILE_IS_PENDING`: the file is not usable yet.
-- 422 `BRIDGE_TEMPLATE_0007`, `BRIDGE_TEMPLATE_0010`, `BRIDGE_TEMPLATE_0009`: a variable is missing, unknown or has
-  an invalid value.
-- 422 `BRIDGE_TEMPLATE_0011`, `BRIDGE_TEMPLATE_0012`, `BRIDGE_TEMPLATE_0013`: header media sent to a template
-  without a media header, of the wrong type (a document must be a PDF), or missing when the template needs it.
-
-What to do for each error: [Send a template](https://docs.bridge.new/guides/send-template.md#if-the-request-is-rejected). Retries with the
-same key: [Retry with the same key](https://docs.bridge.new/guides/send-template.md#retry-with-the-same-key).
+Every 4xx error code is listed under the responses. What to do for each one:
+[Send a template](https://docs.bridge.new/guides/send-template.md#if-the-request-is-rejected).
 
 [Exact OpenAPI contract](https://docs.bridge.new/api-reference/openapi.yaml)
 
@@ -6278,43 +6252,22 @@ Source: https://docs.bridge.new/api-reference/agents-api/start-an-outbound-conve
 
 **operationId:** `start_agent_outbound_bridge_api_v1_workspaces__workspaceId__agents__agentId__outbound_post`
 
-Start an outbound conversation with a known Contact, answered by the given Agent.
+Start an outbound conversation with a known Contact, answered by the given LeadScout or Service Agent. The
+conversation opens on one of the Agent's active WhatsApp lines, controlled by the Agent, with the template as its
+first message.
 
-Works for LeadScout and Service Agents. The Contact is resolved first, then the Agent, which must exist in
-the workspace and be available (see `GET /agents`). The template is referenced by `template.id` or
-`template.name` (the id wins when both are sent), must exist and be APPROVED, and a
-`handoffOverride` Bridge User must be valid. If `template.media.mediaId` is unknown, the request fails
-with 400 `BRIDGE_AI_LEADSCOUT_0016` only after the conversation was created or recovered, so a retry after
-that error may answer differently. Body rules (`consent.status=GRANTED` without `capturedAt`, `template.media`
-without exactly one of `mediaId` or `url`, `campaignName` without `campaignId`) fail with 400
-`BRIDGE_CORE_0103`; a `campaignName` over 200 characters fails with 422.
+The Agent must exist in the workspace and be available (see `GET /bridge/api/v1/workspaces/{workspaceId}/agents`).
+Reference the template by `template.id` or `template.name` (the id wins when both are sent); it must be APPROVED.
 
-The conversation opens on one of the Agent's active WhatsApp lines, controlled by the Agent, with the template
-as its first message. A line is picked in this order:
-- A free line.
-- Otherwise, a line holding a released conversation with this Contact that can be recovered. Recovering
-  returns `recovered=true` and replaces the previous outbound context and `agentContext`. This happens even
-  with `forceSend=false`.
-- Otherwise, when no line is free or recoverable: `forceSend=false` (default) fails with 409
-  `BRIDGE_AI_LEADSCOUT_0008`; `forceSend=true` reuses a line occupied by an active conversation with this
-  Contact, preferring one this Agent controls. If the chosen conversation is held by another Agent or a
-  Bridge User, the call fails with 409 `BRIDGE_AI_AGENT_OUTBOUND_0006` and nothing is written. Release it
-  first, then retry. Lines whose conversation is blocked or was released without recovery are never used, so
-  if no line is occupied by an active conversation the call fails with 409 `BRIDGE_AI_LEADSCOUT_0008` even
-  with `forceSend=true`.
+Bridge picks a free line first, then a line holding a released conversation with this Contact that can be recovered
+(`recovered=true`). When there is neither, `forceSend=false` (default) fails with 409 `BRIDGE_AI_LEADSCOUT_0008`, and
+`forceSend=true` reuses a line with an active conversation with this Contact, when there is one; if another Agent or
+a Bridge User holds it, the call fails with 409 `BRIDGE_AI_AGENT_OUTBOUND_0006` and writes nothing.
+`contact.providerChannelId` is a preferred line, not a guarantee. On reuse, an open LeadScout session fails with 409
+`BRIDGE_AI_LEADSCOUT_0017`; `extra` carries `conversationId`, `sessionId` and `stage`.
 
-`contact.providerChannelId` is a preference: the pinned line is used when it is free or recoverable;
-otherwise the same order applies over all the Agent's lines. Among occupied lines, one this Agent controls
-comes first; if none does, the pinned line is the one reused (and may fail with 0006).
-
-Reusing a conversation depends on the Agent type:
-- LeadScout: if its LeadScout session is still open and not expired, the call fails with 409
-  `BRIDGE_AI_LEADSCOUT_0017` (`extra` carries `conversationId`, `sessionId` and `stage`). If an expired
-  session cannot be finalized, it fails with 409 `BRIDGE_AI_LEADSCOUT_0018`.
-- Service Agent: an open, unexpired service session is continued; an expired one is closed as abandoned and a
-  new one opens.
-
-See [the complete outbound guide](https://docs.bridge.new/guides/agent-outbound.md) for prerequisites, the forceSend decision table, recovery, partial work and safe retry decisions.
+Line choice, sessions by Agent type, what to do on a conflict, partial work and safe retries:
+[Start an Agent outbound conversation](https://docs.bridge.new/guides/agent-outbound.md).
 
 [Exact OpenAPI contract](https://docs.bridge.new/api-reference/openapi.yaml)
 
@@ -12296,25 +12249,13 @@ Source: https://docs.bridge.new/es/api-reference/conversations-api/enviar-planti
 
 **operationId:** `send_template_bridge_api_v1_workspaces__workspaceId__conversations__conversationId__send_template_post`
 
-Envía una plantilla de proveedor de WhatsApp a una conversación existente, como un único mensaje que leen todos los contactos de WhatsApp de la conversación. El remitente es la API key, que Bridge muestra con su nombre de remitente, no un Usuario de Bridge. Para iniciar una conversación con una plantilla, usa `POST /bridge/api/v1/workspaces/{workspaceId}/conversations` con `onboardingTemplates`.
+Envía una plantilla de proveedor de WhatsApp a una conversación existente, como un único mensaje que leen todos los contactos de WhatsApp de la conversación. El remitente es la API key, que Bridge muestra con su nombre de remitente. Para iniciar una conversación con una plantilla, usa `POST /bridge/api/v1/workspaces/{workspaceId}/conversations` con `onboardingTemplates`.
 
-La conversación debe estar activa, no atendida por un Agente y tener al menos un contacto de WhatsApp. La plantilla debe ser una plantilla de proveedor del workspace, aprobada para la línea y el idioma de cada contacto de WhatsApp. Envíala por `template.id` (la solicitud no admite `name`), con `template.parameters` indexados como los devuelve `GET /bridge/api/v1/workspaces/{workspaceId}/templates/{templateId}`. Para reemplazar el archivo del encabezado, envía `template.media` con su `type` y un `mediaId` o una `url` `https` pública.
+La conversación debe estar activa, no atendida por un Agente y tener un contacto de WhatsApp. Envía la plantilla por `template.id`, aprobada para la línea y el idioma de cada contacto de WhatsApp, con `template.parameters` indexados como los devuelve `GET /bridge/api/v1/workspaces/{workspaceId}/templates/{templateId}`.
 
-Una plantilla de marketing o de utilidad está sujeta al periodo de espera promocional del workspace para cada contacto de la conversación, y abre una conversación que aún no tiene plantilla inicial. El encabezado `Idempotency-Key` es obligatorio: de 1 a 255 caracteres, se conserva 24 horas. La misma clave con el mismo envío responde 201 con `Idempotent-Replayed: true` y no vuelve a enviar nada. Un 201 significa que Bridge guardó el mensaje para enviarlo; consulta [Respuestas, errores y reintentos](https://docs.bridge.new/es/guides/responses.md).
+Una plantilla de marketing o de utilidad se rechaza mientras un contacto de la conversación está dentro del periodo de espera promocional del workspace: 409 `BRIDGE_CONVERSATION_0406`, con la espera en segundos en `Retry-After`. También abre una conversación que aún no tiene plantilla inicial. El encabezado `Idempotency-Key` es obligatorio y se conserva 24 horas: la misma clave con el mismo envío responde 201 con `Idempotent-Replayed: true` y no vuelve a enviar nada. Un 201 significa que Bridge guardó el mensaje para enviarlo; consulta [Respuestas, errores y reintentos](https://docs.bridge.new/es/guides/responses.md).
 
-Errores:
-- 403 `BRIDGE_CORE_0301`: `workspaceId` no es el workspace de la API key. 422 con el campo en `errors[]`: el cuerpo o el encabezado `Idempotency-Key` no es válido.
-- 404 `BRIDGE_CONVERSATION_0001`, `BRIDGE_TEMPLATE_0001`, `BRIDGE_PRELOAD_FILE_0001 | PRELOAD_FILE_NOT_FOUND`: la conversación, la plantilla o el archivo no está en el workspace.
-- 409 `BRIDGE_CONVERSATION_0007`: la conversación fue liberada. 409 `BRIDGE_CONVERSATION_0011`: la atiende un Agente. 409 `BRIDGE_CONVERSATION_0004`: su `status` es `BLOCKED` o `GHOST` (creada con `status` `GHOST` o por una campaña). No envíes plantillas en ella; para escribir al contacto, inicia una conversación con `POST /bridge/api/v1/workspaces/{workspaceId}/conversations`.
-- 409 `BRIDGE_CONVERSATION_0609`: la conversación no tiene plantilla inicial y esta plantilla no es de marketing ni de utilidad. 409 `BRIDGE_CONVERSATION_0613`: la plantilla inicial aún se está enviando.
-- 409 `BRIDGE_CONVERSATION_0406`: un contacto está dentro del periodo de espera promocional; `Retry-After` indica la espera.
-- 409 `BRIDGE_CORE_1201`: una solicitud con este `Idempotency-Key` sigue en curso o se cortó. 422 `BRIDGE_CORE_1202`: la clave se usó para otro envío.
-- 422 `BRIDGE_CONVERSATION_0201`: la conversación no tiene contacto de WhatsApp. 422 `BRIDGE_COMMERCIAL_CONSENT_0203`: un contacto rechazó los mensajes comerciales.
-- 400 `BRIDGE_TEMPLATE_0006`: la plantilla no está aprobada para la línea y el idioma de un contacto. 400 `BRIDGE_PRELOAD_FILE_0002 | PRELOAD_FILE_IS_PENDING`: el archivo aún no se puede usar.
-- 422 `BRIDGE_TEMPLATE_0007`, `BRIDGE_TEMPLATE_0010`, `BRIDGE_TEMPLATE_0009`: falta una variable, es desconocida o tiene un valor no válido.
-- 422 `BRIDGE_TEMPLATE_0011`, `BRIDGE_TEMPLATE_0012`, `BRIDGE_TEMPLATE_0013`: se envió multimedia de encabezado a una plantilla sin encabezado multimedia, de un tipo incorrecto (un documento debe ser PDF), o falta cuando la plantilla la necesita.
-
-Qué hacer con cada error: [Enviar una plantilla](https://docs.bridge.new/es/guides/send-template.md#if-the-request-is-rejected). Reintentos con la misma clave: [Reintenta con la misma clave](https://docs.bridge.new/es/guides/send-template.md#retry-with-the-same-key).
+Todos los códigos de error 4xx aparecen en las respuestas. Qué hacer con cada uno: [Envía una plantilla a una conversación existente](https://docs.bridge.new/es/guides/send-template.md#if-the-request-is-rejected).
 
 [Contrato OpenAPI exacto](https://docs.bridge.new/es/api-reference/openapi.yaml)
 
@@ -12669,22 +12610,13 @@ Source: https://docs.bridge.new/es/api-reference/agents-api/iniciar-conversaci%C
 
 **operationId:** `start_agent_outbound_bridge_api_v1_workspaces__workspaceId__agents__agentId__outbound_post`
 
-Inicia una conversación saliente con un Contact conocido, atendida por el Agent indicado.
+Inicia una conversación saliente con un contacto conocido, atendida por el Agente LeadScout o el Agente de servicio indicado. La conversación se abre en una de las líneas activas de WhatsApp del Agente, bajo su control, con la plantilla como primer mensaje.
 
-Funciona con Agents LeadScout y Service. Primero se resuelve el Contact y después el Agent, que debe existir en el workspace y estar disponible (consulta `GET /agents`). La plantilla se referencia mediante `template.id` o `template.name` (id tiene prioridad si se envían ambos), debe existir y estar APPROVED, y cualquier Bridge User de `handoffOverride` debe ser válido. Si `template.media.mediaId` es desconocido, la solicitud falla con 400 `BRIDGE_AI_LEADSCOUT_0016` solo después de crear o recuperar la conversación, por lo que un reintento tras ese error puede responder de otra manera. Las reglas del cuerpo (`consent.status=GRANTED` sin `capturedAt`, `template.media` sin exactamente uno de `mediaId` o `url`, o `campaignName` sin `campaignId`) fallan con 400 `BRIDGE_CORE_0103`; un `campaignName` de más de 200 caracteres falla con 422.
+El Agente debe existir en el workspace y estar disponible (consulta `GET /bridge/api/v1/workspaces/{workspaceId}/agents`). Referencia la plantilla por `template.id` o `template.name` (el id tiene prioridad si se envían ambos); debe estar APPROVED.
 
-La conversación se abre en una de las líneas activas de WhatsApp del Agent, bajo su control, con la plantilla como primer mensaje. Se elige una línea en este orden:
-- Una línea libre.
-- En su defecto, una línea con una conversación liberada recuperable con este Contact. La recuperación devuelve `recovered=true` y reemplaza el contexto saliente anterior y `agentContext`. Esto ocurre incluso con `forceSend=false`.
-- Si ninguna línea está libre o es recuperable: `forceSend=false` (predeterminado) falla con 409 `BRIDGE_AI_LEADSCOUT_0008`; `forceSend=true` reutiliza una línea ocupada por una conversación activa con este Contact, dando preferencia a una que controle este Agent. Si la conversación elegida está controlada por otro Agent o un Bridge User, la llamada falla con 409 `BRIDGE_AI_AGENT_OUTBOUND_0006` y no se escribe nada. Libérala primero y reintenta después. Nunca se usan líneas cuya conversación esté bloqueada o se haya liberado sin recuperación, por lo que, si ninguna línea está ocupada por una conversación activa, la llamada falla con 409 `BRIDGE_AI_LEADSCOUT_0008` incluso con `forceSend=true`.
+Bridge elige primero una línea libre y después una línea con una conversación liberada con este contacto que se pueda recuperar (`recovered=true`). Si no hay ninguna, `forceSend=false` (predeterminado) falla con 409 `BRIDGE_AI_LEADSCOUT_0008`, y `forceSend=true` reutiliza una línea con una conversación activa con este contacto, si la hay; si otro Agente o un Usuario de Bridge la controla, la llamada falla con 409 `BRIDGE_AI_AGENT_OUTBOUND_0006` y no escribe nada. `contact.providerChannelId` es una línea preferida, no una garantía. Al reutilizar, una sesión de LeadScout abierta falla con 409 `BRIDGE_AI_LEADSCOUT_0017`; `extra` trae `conversationId`, `sessionId` y `stage`.
 
-`contact.providerChannelId` es una preferencia: la línea indicada se usa cuando está libre o es recuperable; de lo contrario, se aplica el mismo orden entre todas las líneas del Agent. Entre las líneas ocupadas, tiene prioridad una que controle este Agent; si no existe, se reutiliza la línea indicada (y puede fallar con 0006).
-
-La reutilización de una conversación depende del tipo de Agent:
-- LeadScout: si su sesión de LeadScout sigue abierta y no ha vencido, la llamada falla con 409 `BRIDGE_AI_LEADSCOUT_0017` (`extra` incluye `conversationId`, `sessionId` y `stage`). Si no se puede finalizar una sesión vencida, falla con 409 `BRIDGE_AI_LEADSCOUT_0018`.
-- Service Agent: se continúa una sesión de servicio abierta que no haya vencido; una sesión vencida se cierra como abandonada y se abre una nueva.
-
-Consulta [la guía completa de envío saliente](https://docs.bridge.new/es/guides/agent-outbound.md) para los requisitos, la tabla de decisión de forceSend, la recuperación, el trabajo parcial y las decisiones de reintento seguro.
+Elección de línea, sesiones por tipo de Agente, qué hacer ante un conflicto, trabajo parcial y reintentos seguros: [Inicia una conversación saliente con un agente](https://docs.bridge.new/es/guides/agent-outbound.md).
 
 [Contrato OpenAPI exacto](https://docs.bridge.new/es/api-reference/openapi.yaml)
 
@@ -18667,25 +18599,13 @@ Source: https://docs.bridge.new/pt-br/api-reference/conversations-api/enviar-mod
 
 **operationId:** `send_template_bridge_api_v1_workspaces__workspaceId__conversations__conversationId__send_template_post`
 
-Envia um template de provedor do WhatsApp para uma conversa existente, como uma única mensagem lida por todos os contatos de WhatsApp da conversa. O remetente é a API key, que o Bridge mostra com o nome de remetente dela, não um Usuário do Bridge. Para iniciar uma conversa com um template, use `POST /bridge/api/v1/workspaces/{workspaceId}/conversations` com `onboardingTemplates`.
+Envia um template de provedor do WhatsApp para uma conversa existente, como uma única mensagem lida por todos os contatos de WhatsApp da conversa. O remetente é a API key, que o Bridge mostra com o nome de remetente dela. Para iniciar uma conversa com um template, use `POST /bridge/api/v1/workspaces/{workspaceId}/conversations` com `onboardingTemplates`.
 
-A conversa deve estar ativa, não atendida por um Agente e ter pelo menos um contato de WhatsApp. O template deve ser um template de provedor do workspace, aprovado para a linha e o idioma de cada contato de WhatsApp. Envie-o por `template.id` (a requisição não aceita `name`), com `template.parameters` indexados como `GET /bridge/api/v1/workspaces/{workspaceId}/templates/{templateId}` os retorna. Para substituir o arquivo do cabeçalho, envie `template.media` com seu `type` e um `mediaId` ou uma `url` `https` pública.
+A conversa deve estar ativa, não atendida por um Agente e ter um contato de WhatsApp. Envie o template por `template.id`, aprovado para a linha e o idioma de cada contato de WhatsApp, com `template.parameters` indexados como `GET /bridge/api/v1/workspaces/{workspaceId}/templates/{templateId}` os retorna.
 
-Um template de marketing ou de utilidade está sujeito ao período de espera promocional do workspace para cada contato da conversa, e abre uma conversa que ainda não tem template inicial. O cabeçalho `Idempotency-Key` é obrigatório: de 1 a 255 caracteres, mantido por 24 horas. A mesma chave com o mesmo envio responde 201 com `Idempotent-Replayed: true` e não envia nada de novo. Um 201 significa que o Bridge guardou a mensagem para envio; veja [Respostas, erros e novas tentativas](https://docs.bridge.new/pt-br/guides/responses.md).
+Um template de marketing ou de utilidade é recusado enquanto um contato da conversa estiver dentro do período de espera promocional do workspace: 409 `BRIDGE_CONVERSATION_0406`, com a espera em segundos em `Retry-After`. Ele também abre uma conversa que ainda não tem template inicial. O cabeçalho `Idempotency-Key` é obrigatório e mantido por 24 horas: a mesma chave com o mesmo envio responde 201 com `Idempotent-Replayed: true` e não envia nada de novo. Um 201 significa que o Bridge gravou a mensagem para envio; veja [Respostas, erros e novas tentativas](https://docs.bridge.new/pt-br/guides/responses.md).
 
-Erros:
-- 403 `BRIDGE_CORE_0301`: `workspaceId` não é o workspace da API key. 422 com o campo em `errors[]`: o corpo ou o cabeçalho `Idempotency-Key` é inválido.
-- 404 `BRIDGE_CONVERSATION_0001`, `BRIDGE_TEMPLATE_0001`, `BRIDGE_PRELOAD_FILE_0001 | PRELOAD_FILE_NOT_FOUND`: a conversa, o template ou o arquivo não está no workspace.
-- 409 `BRIDGE_CONVERSATION_0007`: a conversa foi liberada. 409 `BRIDGE_CONVERSATION_0011`: um Agente a está atendendo. 409 `BRIDGE_CONVERSATION_0004`: o `status` dela é `BLOCKED` ou `GHOST` (criada com `status` `GHOST` ou por uma campanha). Não envie templates nela; para escrever ao contato, inicie uma conversa com `POST /bridge/api/v1/workspaces/{workspaceId}/conversations`.
-- 409 `BRIDGE_CONVERSATION_0609`: a conversa não tem template inicial e este template não é de marketing nem de utilidade. 409 `BRIDGE_CONVERSATION_0613`: o template inicial ainda está sendo enviado.
-- 409 `BRIDGE_CONVERSATION_0406`: um contato está dentro do período de espera promocional; `Retry-After` informa a espera.
-- 409 `BRIDGE_CORE_1201`: uma requisição com este `Idempotency-Key` ainda está em andamento ou foi interrompida. 422 `BRIDGE_CORE_1202`: a chave foi usada para outro envio.
-- 422 `BRIDGE_CONVERSATION_0201`: a conversa não tem contato de WhatsApp. 422 `BRIDGE_COMMERCIAL_CONSENT_0203`: um contato recusou mensagens comerciais.
-- 400 `BRIDGE_TEMPLATE_0006`: o template não está aprovado para a linha e o idioma de um contato. 400 `BRIDGE_PRELOAD_FILE_0002 | PRELOAD_FILE_IS_PENDING`: o arquivo ainda não pode ser usado.
-- 422 `BRIDGE_TEMPLATE_0007`, `BRIDGE_TEMPLATE_0010`, `BRIDGE_TEMPLATE_0009`: uma variável está ausente, é desconhecida ou tem um valor inválido.
-- 422 `BRIDGE_TEMPLATE_0011`, `BRIDGE_TEMPLATE_0012`, `BRIDGE_TEMPLATE_0013`: mídia de cabeçalho enviada para um template sem cabeçalho de mídia, de tipo errado (um documento deve ser PDF), ou ausente quando o template precisa dela.
-
-O que fazer em cada erro: [Enviar um template](https://docs.bridge.new/pt-br/guides/send-template.md#if-the-request-is-rejected). Tentativas com a mesma chave: [Tente de novo com a mesma chave](https://docs.bridge.new/pt-br/guides/send-template.md#retry-with-the-same-key).
+Todos os códigos de erro 4xx aparecem nas respostas. O que fazer com cada um: [Envie um template para uma conversa existente](https://docs.bridge.new/pt-br/guides/send-template.md#if-the-request-is-rejected).
 
 [Contrato OpenAPI exato](https://docs.bridge.new/pt-br/api-reference/openapi.yaml)
 
@@ -19040,22 +18960,13 @@ Source: https://docs.bridge.new/pt-br/api-reference/agents-api/iniciar-conversa-
 
 **operationId:** `start_agent_outbound_bridge_api_v1_workspaces__workspaceId__agents__agentId__outbound_post`
 
-Inicia uma conversa de saída com um Contact conhecido, atendida pelo Agent indicado.
+Inicia uma conversa de saída com um contato conhecido, atendida pelo Agente LeadScout ou pelo Agente de serviço indicado. A conversa é aberta em uma das linhas ativas de WhatsApp do Agente, sob seu controle, com o template como primeira mensagem.
 
-Funciona com Agents LeadScout e Service. Primeiro é resolvido o Contact e depois o Agent, que deve existir no workspace e estar disponível (consulte `GET /agents`). O template é referenciado por `template.id` ou `template.name` (id tem precedência quando ambos são enviados), deve existir e estar APPROVED, e qualquer Bridge User de `handoffOverride` deve ser válido. Se `template.media.mediaId` for desconhecido, a solicitação falha com 400 `BRIDGE_AI_LEADSCOUT_0016` somente depois de a conversa ser criada ou recuperada, portanto uma nova tentativa após esse erro pode responder de forma diferente. As regras do corpo (`consent.status=GRANTED` sem `capturedAt`, `template.media` sem exatamente um de `mediaId` ou `url`, ou `campaignName` sem `campaignId`) falham com 400 `BRIDGE_CORE_0103`; um `campaignName` com mais de 200 caracteres falha com 422.
+O Agente deve existir no workspace e estar disponível (consulte `GET /bridge/api/v1/workspaces/{workspaceId}/agents`). Referencie o template por `template.id` ou `template.name` (o id tem precedência quando ambos são enviados); ele deve estar APPROVED.
 
-A conversa é aberta em uma das linhas ativas de WhatsApp do Agent, sob seu controle, com o template como primeira mensagem. A linha é escolhida nesta ordem:
-- Uma linha livre.
-- Caso contrário, uma linha com uma conversa liberada recuperável com este Contact. A recuperação retorna `recovered=true` e substitui o contexto de saída anterior e `agentContext`. Isso acontece mesmo com `forceSend=false`.
-- Se nenhuma linha estiver livre ou for recuperável: `forceSend=false` (padrão) falha com 409 `BRIDGE_AI_LEADSCOUT_0008`; `forceSend=true` reutiliza uma linha ocupada por uma conversa ativa com este Contact, dando preferência a uma controlada por este Agent. Se a conversa escolhida for controlada por outro Agent ou por um Bridge User, a chamada falha com 409 `BRIDGE_AI_AGENT_OUTBOUND_0006` e nada é gravado. Libere-a primeiro e tente novamente. Linhas cuja conversa está bloqueada ou foi liberada sem recuperação nunca são usadas; assim, se nenhuma linha estiver ocupada por uma conversa ativa, a chamada falha com 409 `BRIDGE_AI_LEADSCOUT_0008` mesmo com `forceSend=true`.
+O Bridge escolhe primeiro uma linha livre e depois uma linha com uma conversa liberada com este contato que possa ser recuperada (`recovered=true`). Se não houver nenhuma, `forceSend=false` (padrão) falha com 409 `BRIDGE_AI_LEADSCOUT_0008`, e `forceSend=true` reutiliza uma linha com uma conversa ativa com este contato, se houver; se outro Agente ou um Usuário do Bridge a atender, a chamada falha com 409 `BRIDGE_AI_AGENT_OUTBOUND_0006` e não grava nada. `contact.providerChannelId` é uma linha preferida, não uma garantia. Ao reutilizar, uma sessão de LeadScout aberta falha com 409 `BRIDGE_AI_LEADSCOUT_0017`; `extra` traz `conversationId`, `sessionId` e `stage`.
 
-`contact.providerChannelId` é uma preferência: a linha indicada é usada quando está livre ou é recuperável; caso contrário, a mesma ordem é aplicada entre todas as linhas do Agent. Entre as linhas ocupadas, uma controlada por este Agent tem prioridade; se nenhuma for, a linha indicada é reutilizada (e pode falhar com 0006).
-
-A reutilização de uma conversa depende do tipo de Agent:
-- LeadScout: se sua sessão do LeadScout ainda estiver aberta e não expirada, a chamada falha com 409 `BRIDGE_AI_LEADSCOUT_0017` (`extra` inclui `conversationId`, `sessionId` e `stage`). Se uma sessão expirada não puder ser finalizada, falha com 409 `BRIDGE_AI_LEADSCOUT_0018`.
-- Service Agent: uma sessão de serviço aberta e não expirada continua; uma sessão expirada é encerrada como abandonada e uma nova é aberta.
-
-Consulte [o guia completo de saída](https://docs.bridge.new/pt-br/guides/agent-outbound.md) para os pré-requisitos, a tabela de decisão de forceSend, a recuperação, o trabalho parcial e as decisões seguras de nova tentativa.
+Escolha de linha, sessões por tipo de Agente, o que fazer diante de um conflito, trabalho parcial e novas tentativas seguras: [Inicie uma conversa outbound com um Agente](https://docs.bridge.new/pt-br/guides/agent-outbound.md).
 
 [Contrato OpenAPI exato](https://docs.bridge.new/pt-br/api-reference/openapi.yaml)
 
