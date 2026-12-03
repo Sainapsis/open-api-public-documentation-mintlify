@@ -7,6 +7,14 @@ keywords: ["registro de cambios", "cambio incompatible", "obsolescencia", "migra
 
 <a id="overview"></a>
 
+## Enviar una plantilla rechaza la clave de marcador de posición de la documentación
+
+`POST .../conversations/{conversationId}/send-template` ahora responde `422` `BRIDGE_CORE_0101` cuando la cabecera `Idempotency-Key` es `<idempotency-key>`, el marcador de posición que usaba la documentación. Genera una clave nueva para cada envío, como un UUID, y reutilízala solo para reintentar ese envío. Una clave que ya se guardó con ese valor sigue repitiendo la respuesta hasta que vence, 24 horas después de la primera solicitud.
+
+Consulta [Reintenta con la misma clave](/es/guides/send-template#retry-with-the-same-key).
+
+---
+
 ## Descripción general
 
 Aquí se muestran los cambios que afectan las llamadas que ya haces, del más reciente al más antiguo. Los cambios aditivos —un endpoint nuevo o un campo opcional nuevo— no se incluyen salvo que reemplacen algo que se retirará; aparecen en la [referencia de la API REST](/es/api-reference/health/comprobar-estado) cuando se publican.

@@ -278,6 +278,7 @@ Códigos do header HTTP `Idempotency-Key` de `POST .../conversations/{conversati
 | ---- | ------ | ------ | ----------------------------- |
 | `BRIDGE_CORE_1201` | 409 | Requisição idempotente em andamento | Uma requisição com esta chave ainda está em andamento ou foi interrompida depois de gravar a mensagem. Tente de novo com a mesma chave depois de uma pausa. Se continuar respondendo `409` (pode durar até 24 horas), a mensagem pode existir: peça a um Usuário do Bridge que confira a conversa antes de enviar de novo com uma chave nova |
 | `BRIDGE_CORE_1202` | 422 | Chave de idempotência reutilizada | A chave já foi usada com uma requisição diferente. Use uma chave nova para o novo corpo |
+| `BRIDGE_CORE_0101` | 422 | Invalid Field Format | A `Idempotency-Key` é o marcador de posição da documentação `<idempotency-key>`. Gere uma chave nova para cada envio, como um UUID, e reutilize-a apenas para repetir esse envio |
 
 <a id="internal-user-error-codes"></a>
 

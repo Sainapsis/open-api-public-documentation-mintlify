@@ -9,6 +9,14 @@ keywords: ["changelog", "breaking change", "deprecation", "migration", "lookup",
 
 Changes that affect the calls you already make, newest first. Additive changes — a new endpoint, a new optional field — are not listed here unless they replace something being removed; they appear in the [REST API](/api-reference/health/health-check) reference when they ship.
 
+## Send a template refuses the documentation placeholder key
+
+`POST .../conversations/{conversationId}/send-template` now answers `422` `BRIDGE_CORE_0101` when the `Idempotency-Key` header is `<idempotency-key>`, the placeholder the documentation used. Generate a new key for each send, such as a UUID, and reuse it only to retry that send. A key you already stored with this value keeps replaying until it expires, 24 hours after the first request.
+
+See [Retry with the same key](/guides/send-template#retry-with-the-same-key).
+
+---
+
 ## Session provenance in the OData feed
 
 The `LeadscoutSessions` entity set gains five optional provenance fields: `ProvenanceSource`, `ProvenanceMedium`, `ProvenanceCampaignId`, `ProvenanceContentId` and `ProvenanceCapturedAt`.

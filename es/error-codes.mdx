@@ -278,6 +278,7 @@ Errores de la cabecera HTTP `Idempotency-Key` de `POST .../conversations/{conver
 | --- | --- | --- | --- |
 | `BRIDGE_CORE_1201` | 409 | Idempotency Request In Progress | Una solicitud con esta clave sigue en curso o se interrumpió después de guardar el mensaje. Reintenta con la misma clave después de una pausa. Si sigue respondiendo `409` (puede durar hasta 24 horas), el mensaje puede existir: pídele a un Usuario de Bridge que revise la conversación antes de enviar de nuevo con una clave nueva |
 | `BRIDGE_CORE_1202` | 422 | Idempotency Key Reused | La clave ya se usó con una solicitud distinta. Usa una clave nueva para el cuerpo nuevo |
+| `BRIDGE_CORE_0101` | 422 | Invalid Field Format | La `Idempotency-Key` es el marcador de posición de la documentación `<idempotency-key>`. Genera una clave nueva para cada envío, como un UUID, y reutilízala solo para reintentar ese envío |
 
 <a id="internal-user-error-codes"></a>
 

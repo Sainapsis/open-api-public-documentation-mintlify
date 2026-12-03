@@ -168,12 +168,17 @@ Use `POST .../conversations/{conversationId}/send-template` to send one provider
 
 ### Send it
 
-```http
-POST /bridge/api/v1/workspaces/{workspaceId}/conversations/{conversationId}/send-template
-x-api-key: YOUR_API_KEY
-Content-Type: application/json
-Idempotency-Key: erp-order-981-shipped
+```bash
+KEY=$(uuidgen)
+curl -i --request POST \
+  "https://api-connect-us.bridge.new/bridge/api/v1/workspaces/$WORKSPACE_ID/conversations/$CONVERSATION_ID/send-template" \
+  -H "x-api-key: $BRIDGE_API_KEY" \
+  -H "Content-Type: application/json" \
+  -H "Idempotency-Key: $KEY" \
+  --data @body.json
 ```
+
+Save this body as `body.json`. `-i` prints the status line and headers, so you can see `Idempotent-Replayed`. To retry this send, run `curl` again with the same `$KEY`. For a new send, run `KEY=$(uuidgen)` again.
 
 ```json
 {
@@ -256,6 +261,8 @@ Bridge reserves the cooldown of each Contact of the Conversation before it store
 | --- | --- | --- |
 | The `Idempotency-Key` HTTP header is missing, empty or longer than 255 characters | `422`, with the field in `errors[]` | Send a valid key. |
 | Same key, same send | `201` with the first Message and `Idempotent-Replayed: true` | Nothing was sent twice. Keep `messageId`. |
+| `201` at once and nothing arrives | It is a replay. Look for `Idempotent-Replayed: true` in the response headers | A new send needs a new key. |
+| The `Idempotency-Key` is the documentation placeholder `<idempotency-key>` | `422` `BRIDGE_CORE_0101` | Generate a new key for each send. |
 | Same key, different send, such as another body or another Conversation | `422` `BRIDGE_CORE_1202` | Use a new key for the new send. |
 | Same key while the first request is still running | `409` `BRIDGE_CORE_1201` | Retry with the same key after a pause. |
 | The first request failed before it stored anything | Bridge frees the key | Fix the cause and retry with the same key. |
