@@ -3,7 +3,7 @@
   "projection_version": 2,
   "contracts": {
     "api-reference/openapi.yaml": {
-      "whole_contract": "c4a46ffac90dd1e5e0a88cca041d47b7bf46827bb66c73eb06c2d471f82d660c",
+      "whole_contract": "a57d36092484691e1e5661bddc281b63039f3d30a7cf751662adf414ec6b07eb",
       "operation:GET /bridge/api/health": "90aa8cdfdb920e56a643bedf7bfa526f59c62b792ca1907c337c5116312f4d62",
       "operation:GET /bridge/api/v1/workspaces/{workspaceId}/conversations/{conversationId}": "bc59b0427a905cd8b6a590f1a1def3a7e4b8485460c41f477441c89151184451",
       "operation:PATCH /bridge/api/v1/workspaces/{workspaceId}/conversations/{conversationId}": "e081ca6d9487e6a1382d92254e47e3203f13c19739234d70153f4dabd922ae46",
@@ -42,7 +42,7 @@
       "schema:AgentLine": "66e79df3c80bc4b38f24f6dc948ee35998b2514327e22ea30299adeccbcccb21",
       "schema:AgentOutboundContactRef": "2b3a47bd37329d4140235cf140d7d16f2d992462b0da0742556497224212f46c",
       "schema:AgentOutboundContext": "209c34394b038df3d8202cf13c44b0edf85116f215d364d8d3dff6d83408ae22",
-      "schema:AgentOutboundFollowUp": "4b65ddd03dce41f9fd9372162a1f4b691698d62e867e80af6a045e0f2989eeb8",
+      "schema:AgentOutboundFollowUp": "2523d5b6f90cdbb289933c4aabf8c299dd18021cb43700683127f42243555306",
       "schema:AgentOutboundHandoffOverride": "36a3fc594e71b69e2cb763fb6d3e07b43c898430e72a3f5e5eb482f87271a3af",
       "schema:AgentOutboundPreAssignedUser": "eaff17f9c379b512591de025d6463935b66284189367a805c37c9b4d2a895e0e",
       "schema:AgentOutboundRequest": "065923af34f3f48797af2aa82ac729d10dc41e3bb3bcbfdc615abad142c16649",
@@ -101,7 +101,7 @@
       "schema:OpenAttributeRequest": "5d5a489c3a8978fd41fff55b8150740fe0c539938cc7836bdb5fe450e6ed4648",
       "schema:OutboundAgentContextRequest": "72bd3317b0ca1f202fbbfe1f4a966af1ff49c5f5503778923d7953c6876d053e",
       "schema:OutboundConsentRequest": "25aa0dc7e1708049deb35c842cba568dac23878e4a196309748e6137e9acd98c",
-      "schema:OutboundFollowUpRequest": "bb65ff22d4cf22507be7596cb2c9b89a738c0dcf87a8dd9e907c7969d9d13ae4",
+      "schema:OutboundFollowUpRequest": "267e39a572baccd6b7573c1252ade7972ac372b6fc38192268d52254125ba73a",
       "schema:OutboundTemplateMedia": "c4b6600b1b1332cf1083cbef000d035ff811a85187b1efc9eb31e003b15cb877",
       "schema:ParticipantIdentifierType": "18fc42a9f32db0406f99ab25ef5b198d54cd3ba8e88db81a4d3e20fb74dd9053",
       "schema:ParticipantOperationsRequest": "b5bc317917bc01696e324ba459d1707b4f4b22e04c81b0996e98d31eb0c60c0d",

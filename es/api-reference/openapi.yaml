@@ -4622,7 +4622,7 @@ components:
           title: Message Body
           description: Cuerpo de texto plano del mensaje de seguimiento.
           examples:
-            - Just confirming we're still on for tomorrow at 10am.
+            - Just confirming we are still on for tomorrow at 10am.
         mediaIds:
           items:
             type: string
@@ -6758,7 +6758,7 @@ components:
           title: Message Body
           description: Cuerpo de texto plano del mensaje de seguimiento.
           examples:
-            - Just confirming we're still on for tomorrow at 10am.
+            - Just confirming we are still on for tomorrow at 10am.
         mediaIds:
           items:
             type: string

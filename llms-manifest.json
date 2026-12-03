@@ -29,14 +29,14 @@
   },
   "inputs": {
     "api-reference/campaign-leads.openapi.yaml": "35cc6e7b7bf5d21e3302de5004264f86a123bbd99056a5e019a37082bb1fbb23",
-    "api-reference/openapi.yaml": "29b0febb4b1ca9af3853c94ce76a735950f543e359ca9722c4fa9fe9e594b7e2",
+    "api-reference/openapi.yaml": "c32834eb5864b6215d17d2efafbe14cc93adc2f291e2878ff54798044aa0296f",
     "changelog.mdx": "69a3283351da169f0e4e9ae4c5bc8b2cef52b58e669ce151dccb313821e8a74f",
     "connect-your-agent.mdx": "b6890e6a3dba6e3b7a392c5ba36de172b55fbeb885bf64f89afcff46b587563e",
     "credentials.mdx": "93fb281661ac3ade418fd0282107ac3164ebf608ff8ed1fa72a671450b23d24c",
     "docs.json": "7905fd0f8861221905ec9b8e84b29cfdebef3e4fe84415697082b2409c31802a",
     "error-codes.mdx": "72f3068930fadd1bea81182db48b729165b01e8219aa7503c3eae2a6e1b50c1c",
     "es/api-reference/campaign-leads.openapi.yaml": "c61aff8fb930f63919dfbfcd6a790dcee3e6071e88369ef367f0ddd5c79b1831",
-    "es/api-reference/openapi.yaml": "3ea35a7d948454015da210ba383033ec6440ccf97d181b83e14d3b55de2873e1",
+    "es/api-reference/openapi.yaml": "46d6d4bfab9f36b37fc2036e546123c0501f8ac880cb06107f24164bf7c6fddf",
     "es/changelog.mdx": "aa01dd1b20fbb50cc92bf9df141a95cb0282bb6f2dfd7abf622f12805e9fc6b5",
     "es/connect-your-agent.mdx": "5567cd04e04cab74fa9ba896b5a9d0230c724ea5f7537e5e3ad0beb32bedb3cf",
     "es/credentials.mdx": "0ba9a38cf594d3d5c4a6f5a5e4651abed6c607ae6c92504b86bdb515400ed686",
@@ -82,7 +82,7 @@
     "lead-capture/integration.mdx": "e41b09302ab3d26dcb1089158f3ef805e6ab5f1d1574bfa877dfbf9630651d03",
     "lead-capture/templates.mdx": "506d2ef49287c95004fcd43150af114e6ced5f39cc32caaa9e2566fcc101f66f",
     "pt-br/api-reference/campaign-leads.openapi.yaml": "e14bf143e575442f46977e908619a75d1904ba6b4defa7481e281d916edca52f",
-    "pt-br/api-reference/openapi.yaml": "7a97c5e1931fd783a581cb78fd91fb63562761b852254429e40176e20b86e3c4",
+    "pt-br/api-reference/openapi.yaml": "7ac130577308a7792e00937fbae7bcfb04750953c52a191ea91310c49721ebec",
     "pt-br/changelog.mdx": "b37228ddf0689e84ea0694779e0dcf86e424558d96ea45aae05454cc2b637e00",
     "pt-br/connect-your-agent.mdx": "9ae15d36219589d7aa2de202fe6874fda36aa20242ef9bdebbfa941703b68de6",
     "pt-br/credentials.mdx": "35dc44985ab97f0dde71a64b180d18a764f3557f6366401862c0fcf4c8993f5b",
@@ -1686,7 +1686,7 @@
       "source": "api-reference/openapi.yaml",
       "url": "https://docs.bridge.new/api-reference/openapi.yaml",
       "title": "Bridge API",
-      "sha256": "29b0febb4b1ca9af3853c94ce76a735950f543e359ca9722c4fa9fe9e594b7e2",
+      "sha256": "c32834eb5864b6215d17d2efafbe14cc93adc2f291e2878ff54798044aa0296f",
       "operationCount": 34
     },
     {
@@ -1702,7 +1702,7 @@
       "source": "es/api-reference/openapi.yaml",
       "url": "https://docs.bridge.new/es/api-reference/openapi.yaml",
       "title": "Bridge API",
-      "sha256": "3ea35a7d948454015da210ba383033ec6440ccf97d181b83e14d3b55de2873e1",
+      "sha256": "46d6d4bfab9f36b37fc2036e546123c0501f8ac880cb06107f24164bf7c6fddf",
       "operationCount": 34
     },
     {
@@ -1718,7 +1718,7 @@
       "source": "pt-br/api-reference/openapi.yaml",
       "url": "https://docs.bridge.new/pt-br/api-reference/openapi.yaml",
       "title": "Bridge API",
-      "sha256": "7a97c5e1931fd783a581cb78fd91fb63562761b852254429e40176e20b86e3c4",
+      "sha256": "7ac130577308a7792e00937fbae7bcfb04750953c52a191ea91310c49721ebec",
       "operationCount": 34
     },
     {

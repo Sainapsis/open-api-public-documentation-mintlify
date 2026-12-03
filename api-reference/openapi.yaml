@@ -4433,7 +4433,7 @@ components:
           title: Message Body
           description: Plain-text body for the follow-up message.
           examples:
-          - Just confirming we're still on for tomorrow at 10am.
+          - Just confirming we are still on for tomorrow at 10am.
         mediaIds:
           items:
             type: string
@@ -6475,7 +6475,7 @@ components:
           title: Message Body
           description: Plain-text body for the follow-up message.
           examples:
-          - Just confirming we're still on for tomorrow at 10am.
+          - Just confirming we are still on for tomorrow at 10am.
         mediaIds:
           items:
             type: string
