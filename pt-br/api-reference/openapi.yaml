@@ -4613,7 +4613,7 @@ components:
           title: Message Body
           description: Corpo em texto simples da mensagem de acompanhamento.
           examples:
-            - Just confirming we're still on for tomorrow at 10am.
+            - Just confirming we are still on for tomorrow at 10am.
         mediaIds:
           items:
             type: string
@@ -6729,7 +6729,7 @@ components:
           title: Message Body
           description: Corpo em texto simples da mensagem de acompanhamento.
           examples:
-            - Just confirming we're still on for tomorrow at 10am.
+            - Just confirming we are still on for tomorrow at 10am.
         mediaIds:
           items:
             type: string
