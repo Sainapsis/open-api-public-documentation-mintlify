@@ -3,14 +3,14 @@
   "projection_version": 2,
   "contracts": {
     "api-reference/openapi.yaml": {
-      "whole_contract": "c4a46ffac90dd1e5e0a88cca041d47b7bf46827bb66c73eb06c2d471f82d660c",
+      "whole_contract": "114761654360423fc3debac77d89fc0f76e389786f2c3029fed37d4d7c373a8f",
       "operation:GET /bridge/api/health": "90aa8cdfdb920e56a643bedf7bfa526f59c62b792ca1907c337c5116312f4d62",
       "operation:GET /bridge/api/v1/workspaces/{workspaceId}/conversations/{conversationId}": "bc59b0427a905cd8b6a590f1a1def3a7e4b8485460c41f477441c89151184451",
       "operation:PATCH /bridge/api/v1/workspaces/{workspaceId}/conversations/{conversationId}": "e081ca6d9487e6a1382d92254e47e3203f13c19739234d70153f4dabd922ae46",
       "operation:GET /bridge/api/v1/workspaces/{workspaceId}/conversations": "8f88fa884156abe0f8a4cbb0c5cca0109179e7f9ecf6266d205826607e4c7d44",
       "operation:POST /bridge/api/v1/workspaces/{workspaceId}/conversations": "938e9142442ca94210a582c8d45dba1fb39b3d980e31d31ba947af5ede2043ff",
       "operation:POST /bridge/api/v1/workspaces/{workspaceId}/conversations/{conversationId}/release": "ab5ba7487a6fae60128a342dc4840c981ff1ab98ed538b66b6d04dce70c596c4",
-      "operation:POST /bridge/api/v1/workspaces/{workspaceId}/conversations/{conversationId}/send-template": "38575016778727af3fffd203c4096ab3174cb42ed15d44f33df28ca37fa6ac64",
+      "operation:POST /bridge/api/v1/workspaces/{workspaceId}/conversations/{conversationId}/send-template": "682c7d6e46947510bf5cc217f0a0ff98abcc2a396e9152bab9ef3c0c6a56e06c",
       "operation:POST /bridge/api/v1/workspaces/{workspaceId}/messages": "7c6c35b03efa760761ca22437a1fc746ab5756bf6f0d9c2b785a8ab5d61595a6",
       "operation:GET /bridge/api/v1/workspaces/{workspaceId}/contacts/lookup": "a529f2d6125e4cec7cda28e798576c2a1eeb476e921201aa3faf27625c3f722a",
       "operation:GET /bridge/api/v1/workspaces/{workspaceId}/contacts/{contactId}": "7dcc6440f25de5e7ede1427655140ba9da58761ef3de9bd19ace65c2a77a77f8",
