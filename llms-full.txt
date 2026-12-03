@@ -1001,12 +1001,17 @@ Use `POST .../conversations/{conversationId}/send-template` to send one provider
 
 ### Send it
 
-```http
-POST /bridge/api/v1/workspaces/{workspaceId}/conversations/{conversationId}/send-template
-x-api-key: YOUR_API_KEY
-Content-Type: application/json
-Idempotency-Key: erp-order-981-shipped
+```bash
+KEY=$(uuidgen)
+curl -i --request POST \
+  "https://api-connect-us.bridge.new/bridge/api/v1/workspaces/$WORKSPACE_ID/conversations/$CONVERSATION_ID/send-template" \
+  -H "x-api-key: $BRIDGE_API_KEY" \
+  -H "Content-Type: application/json" \
+  -H "Idempotency-Key: $KEY" \
+  --data @body.json
 ```
+
+Save this body as `body.json`. `-i` prints the status line and headers, so you can see `Idempotent-Replayed`. To retry this send, run `curl` again with the same `$KEY`. For a new send, run `KEY=$(uuidgen)` again.
 
 ```json
 {
@@ -1089,6 +1094,8 @@ Bridge reserves the cooldown of each Contact of the Conversation before it store
 | --- | --- | --- |
 | The `Idempotency-Key` HTTP header is missing, empty or longer than 255 characters | `422`, with the field in `errors[]` | Send a valid key. |
 | Same key, same send | `201` with the first Message and `Idempotent-Replayed: true` | Nothing was sent twice. Keep `messageId`. |
+| `201` at once and nothing arrives | It is a replay. Look for `Idempotent-Replayed: true` in the response headers | A new send needs a new key. |
+| The `Idempotency-Key` is the documentation placeholder `<idempotency-key>` | `422` `BRIDGE_CORE_0101` | Generate a new key for each send. |
 | Same key, different send, such as another body or another Conversation | `422` `BRIDGE_CORE_1202` | Use a new key for the new send. |
 | Same key while the first request is still running | `409` `BRIDGE_CORE_1201` | Retry with the same key after a pause. |
 | The first request failed before it stored anything | Bridge frees the key | Fix the cause and retry with the same key. |
@@ -2350,6 +2357,7 @@ Error codes for the `Idempotency-Key` HTTP header of `POST .../conversations/{co
 | ---- | ------ | ----- | ------------------------------ |
 | `BRIDGE_CORE_1201` | 409 | Idempotency Request In Progress | A request with this key is still running, or was cut off after it stored the Message. Retry with the same key after a pause. If it keeps answering `409` (it can for up to 24 hours), the Message may exist: ask a Bridge User to check the Conversation before you send again with a new key |
 | `BRIDGE_CORE_1202` | 422 | Idempotency Key Reused | The key was already used with a different request. Use a new key for the new body |
+| `BRIDGE_CORE_0101` | 422 | Invalid Field Format | The `Idempotency-Key` is the documentation placeholder `<idempotency-key>`. Generate a new key for each send, such as a UUID, and reuse it only to retry that send |
 
 ## Internal User Error Codes
 
@@ -2522,6 +2530,14 @@ Changes to the Bridge API that affect your integration, newest first.
 ## Overview
 
 Changes that affect the calls you already make, newest first. Additive changes — a new endpoint, a new optional field — are not listed here unless they replace something being removed; they appear in the [REST API](https://docs.bridge.new/api-reference/health/health-check.md) reference when they ship.
+
+## Send a template refuses the documentation placeholder key
+
+`POST .../conversations/{conversationId}/send-template` now answers `422` `BRIDGE_CORE_0101` when the `Idempotency-Key` header is `<idempotency-key>`, the placeholder the documentation used. Generate a new key for each send, such as a UUID, and reuse it only to retry that send. A key you already stored with this value keeps replaying until it expires, 24 hours after the first request.
+
+See [Retry with the same key](https://docs.bridge.new/guides/send-template.md#retry-with-the-same-key).
+
+---
 
 ## Session provenance in the OData feed
 
@@ -7442,12 +7458,17 @@ Usa `POST .../conversations/{conversationId}/send-template` para enviar una plan
 
 ### Envíala
 
-```http
-POST /bridge/api/v1/workspaces/{workspaceId}/conversations/{conversationId}/send-template
-x-api-key: YOUR_API_KEY
-Content-Type: application/json
-Idempotency-Key: erp-order-981-shipped
+```bash
+KEY=$(uuidgen)
+curl -i --request POST \
+  "https://api-connect-us.bridge.new/bridge/api/v1/workspaces/$WORKSPACE_ID/conversations/$CONVERSATION_ID/send-template" \
+  -H "x-api-key: $BRIDGE_API_KEY" \
+  -H "Content-Type: application/json" \
+  -H "Idempotency-Key: $KEY" \
+  --data @body.json
 ```
+
+Guarda este cuerpo como `body.json`. `-i` imprime la línea de estado y las cabeceras, así que puedes ver `Idempotent-Replayed`. Para reintentar este envío, ejecuta `curl` otra vez con el mismo `$KEY`. Para un envío nuevo, ejecuta de nuevo `KEY=$(uuidgen)`.
 
 ```json
 {
@@ -7530,6 +7551,8 @@ Bridge reserva el periodo de espera de cada contacto de la conversación antes d
 | --- | --- | --- |
 | La cabecera HTTP `Idempotency-Key` falta, está vacía o tiene más de 255 caracteres | `422`, con el campo en `errors[]` | Envía una clave válida. |
 | Misma clave, mismo envío | `201` con el primer mensaje y `Idempotent-Replayed: true` | No se envió nada dos veces. Conserva `messageId`. |
+| `201` de inmediato y no llega nada | Es una repetición. Busca `Idempotent-Replayed: true` en las cabeceras de la respuesta | Un envío nuevo necesita una clave nueva. |
+| La `Idempotency-Key` es el marcador de posición de la documentación `<idempotency-key>` | `422` `BRIDGE_CORE_0101` | Genera una clave nueva para cada envío. |
 | Misma clave, envío distinto, por ejemplo otro cuerpo u otra conversación | `422` `BRIDGE_CORE_1202` | Usa una clave nueva para el envío nuevo. |
 | Misma clave mientras la primera solicitud sigue en curso | `409` `BRIDGE_CORE_1201` | Reintenta con la misma clave después de una pausa. |
 | La primera solicitud falló antes de guardar nada | Bridge libera la clave | Corrige la causa y reintenta con la misma clave. |
@@ -8797,6 +8820,7 @@ Errores de la cabecera HTTP `Idempotency-Key` de `POST .../conversations/{conver
 | --- | --- | --- | --- |
 | `BRIDGE_CORE_1201` | 409 | Idempotency Request In Progress | Una solicitud con esta clave sigue en curso o se interrumpió después de guardar el mensaje. Reintenta con la misma clave después de una pausa. Si sigue respondiendo `409` (puede durar hasta 24 horas), el mensaje puede existir: pídele a un Usuario de Bridge que revise la conversación antes de enviar de nuevo con una clave nueva |
 | `BRIDGE_CORE_1202` | 422 | Idempotency Key Reused | La clave ya se usó con una solicitud distinta. Usa una clave nueva para el cuerpo nuevo |
+| `BRIDGE_CORE_0101` | 422 | Invalid Field Format | La `Idempotency-Key` es el marcador de posición de la documentación `<idempotency-key>`. Genera una clave nueva para cada envío, como un UUID, y reutilízala solo para reintentar ese envío |
 
 ## Códigos de error de usuarios internos
 
@@ -8965,6 +8989,14 @@ Una solicitud outbound que envía `campaignId` también puede enviar un `campaig
 Source: https://docs.bridge.new/es/changelog
 
 Cambios de la API de Bridge que afectan tu integración, del más reciente al más antiguo.
+
+## Enviar una plantilla rechaza la clave de marcador de posición de la documentación
+
+`POST .../conversations/{conversationId}/send-template` ahora responde `422` `BRIDGE_CORE_0101` cuando la cabecera `Idempotency-Key` es `<idempotency-key>`, el marcador de posición que usaba la documentación. Genera una clave nueva para cada envío, como un UUID, y reutilízala solo para reintentar ese envío. Una clave que ya se guardó con ese valor sigue repitiendo la respuesta hasta que vence, 24 horas después de la primera solicitud.
+
+Consulta [Reintenta con la misma clave](https://docs.bridge.new/es/guides/send-template.md#retry-with-the-same-key).
+
+---
 
 ## Descripción general
 
@@ -13792,12 +13824,17 @@ Use `POST .../conversations/{conversationId}/send-template` para enviar um templ
 
 ### Envie
 
-```http
-POST /bridge/api/v1/workspaces/{workspaceId}/conversations/{conversationId}/send-template
-x-api-key: YOUR_API_KEY
-Content-Type: application/json
-Idempotency-Key: erp-order-981-shipped
+```bash
+KEY=$(uuidgen)
+curl -i --request POST \
+  "https://api-connect-us.bridge.new/bridge/api/v1/workspaces/$WORKSPACE_ID/conversations/$CONVERSATION_ID/send-template" \
+  -H "x-api-key: $BRIDGE_API_KEY" \
+  -H "Content-Type: application/json" \
+  -H "Idempotency-Key: $KEY" \
+  --data @body.json
 ```
+
+Salve este corpo como `body.json`. `-i` imprime a linha de status e os headers, então você pode ver `Idempotent-Replayed`. Para repetir este envio, execute `curl` de novo com o mesmo `$KEY`. Para um envio novo, execute `KEY=$(uuidgen)` outra vez.
 
 ```json
 {
@@ -13880,6 +13917,8 @@ O Bridge reserva o período de espera de cada contato da conversa antes de grava
 | --- | --- | --- |
 | O header HTTP `Idempotency-Key` está ausente, vazio ou tem mais de 255 caracteres | `422`, com o campo em `errors[]` | Envie uma chave válida. |
 | Mesma chave, mesmo envio | `201` com a primeira mensagem e `Idempotent-Replayed: true` | Nada foi enviado duas vezes. Guarde `messageId`. |
+| `201` na hora e nada chega | É uma repetição. Procure `Idempotent-Replayed: true` nos headers da resposta | Um envio novo precisa de uma chave nova. |
+| A `Idempotency-Key` é o marcador de posição da documentação `<idempotency-key>` | `422` `BRIDGE_CORE_0101` | Gere uma chave nova para cada envio. |
 | Mesma chave, envio diferente, por exemplo outro corpo ou outra conversa | `422` `BRIDGE_CORE_1202` | Use uma chave nova para o novo envio. |
 | Mesma chave enquanto a primeira requisição ainda está em andamento | `409` `BRIDGE_CORE_1201` | Tente de novo com a mesma chave depois de uma pausa. |
 | A primeira requisição falhou antes de gravar qualquer coisa | O Bridge libera a chave | Corrija a causa e tente de novo com a mesma chave. |
@@ -15147,6 +15186,7 @@ Códigos do header HTTP `Idempotency-Key` de `POST .../conversations/{conversati
 | ---- | ------ | ------ | ----------------------------- |
 | `BRIDGE_CORE_1201` | 409 | Requisição idempotente em andamento | Uma requisição com esta chave ainda está em andamento ou foi interrompida depois de gravar a mensagem. Tente de novo com a mesma chave depois de uma pausa. Se continuar respondendo `409` (pode durar até 24 horas), a mensagem pode existir: peça a um Usuário do Bridge que confira a conversa antes de enviar de novo com uma chave nova |
 | `BRIDGE_CORE_1202` | 422 | Chave de idempotência reutilizada | A chave já foi usada com uma requisição diferente. Use uma chave nova para o novo corpo |
+| `BRIDGE_CORE_0101` | 422 | Invalid Field Format | A `Idempotency-Key` é o marcador de posição da documentação `<idempotency-key>`. Gere uma chave nova para cada envio, como um UUID, e reutilize-a apenas para repetir esse envio |
 
 ## Códigos de erro de usuários internos
 
@@ -15319,6 +15359,14 @@ Mudanças da API Bridge que afetam sua integração, das mais recentes para as m
 ## Visão geral
 
 Mudanças que afetam as chamadas que você já faz, das mais recentes para as mais antigas. Alterações aditivas, como um novo endpoint ou campo opcional, não são listadas aqui, exceto quando substituem algo que será removido; elas aparecem na referência da [API REST](https://docs.bridge.new/pt-br/api-reference/health/verificar-integridade.md) quando são disponibilizadas.
+
+## Enviar um template recusa a chave de marcador de posição da documentação
+
+`POST .../conversations/{conversationId}/send-template` agora responde `422` `BRIDGE_CORE_0101` quando o header `Idempotency-Key` é `<idempotency-key>`, o marcador de posição que a documentação usava. Gere uma chave nova para cada envio, como um UUID, e reutilize-a apenas para repetir esse envio. Uma chave que já foi gravada com esse valor continua repetindo a resposta até expirar, 24 horas depois da primeira requisição.
+
+Consulte [Tente de novo com a mesma chave](https://docs.bridge.new/pt-br/guides/send-template.md#retry-with-the-same-key).
+
+---
 
 ## Procedência das sessões no feed OData
 

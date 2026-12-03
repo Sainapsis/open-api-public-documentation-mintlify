@@ -250,6 +250,7 @@ Error codes for the `Idempotency-Key` HTTP header of `POST .../conversations/{co
 | ---- | ------ | ----- | ------------------------------ |
 | `BRIDGE_CORE_1201` | 409 | Idempotency Request In Progress | A request with this key is still running, or was cut off after it stored the Message. Retry with the same key after a pause. If it keeps answering `409` (it can for up to 24 hours), the Message may exist: ask a Bridge User to check the Conversation before you send again with a new key |
 | `BRIDGE_CORE_1202` | 422 | Idempotency Key Reused | The key was already used with a different request. Use a new key for the new body |
+| `BRIDGE_CORE_0101` | 422 | Invalid Field Format | The `Idempotency-Key` is the documentation placeholder `<idempotency-key>`. Generate a new key for each send, such as a UUID, and reuse it only to retry that send |
 
 ## Internal User Error Codes
 

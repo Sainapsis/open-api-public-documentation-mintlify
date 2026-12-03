@@ -184,12 +184,17 @@ Usa `POST .../conversations/{conversationId}/send-template` para enviar una plan
 
 ### Envíala
 
-```http
-POST /bridge/api/v1/workspaces/{workspaceId}/conversations/{conversationId}/send-template
-x-api-key: YOUR_API_KEY
-Content-Type: application/json
-Idempotency-Key: erp-order-981-shipped
+```bash
+KEY=$(uuidgen)
+curl -i --request POST \
+  "https://api-connect-us.bridge.new/bridge/api/v1/workspaces/$WORKSPACE_ID/conversations/$CONVERSATION_ID/send-template" \
+  -H "x-api-key: $BRIDGE_API_KEY" \
+  -H "Content-Type: application/json" \
+  -H "Idempotency-Key: $KEY" \
+  --data @body.json
 ```
+
+Guarda este cuerpo como `body.json`. `-i` imprime la línea de estado y las cabeceras, así que puedes ver `Idempotent-Replayed`. Para reintentar este envío, ejecuta `curl` otra vez con el mismo `$KEY`. Para un envío nuevo, ejecuta de nuevo `KEY=$(uuidgen)`.
 
 ```json
 {
@@ -276,6 +281,8 @@ Bridge reserva el periodo de espera de cada contacto de la conversación antes d
 | --- | --- | --- |
 | La cabecera HTTP `Idempotency-Key` falta, está vacía o tiene más de 255 caracteres | `422`, con el campo en `errors[]` | Envía una clave válida. |
 | Misma clave, mismo envío | `201` con el primer mensaje y `Idempotent-Replayed: true` | No se envió nada dos veces. Conserva `messageId`. |
+| `201` de inmediato y no llega nada | Es una repetición. Busca `Idempotent-Replayed: true` en las cabeceras de la respuesta | Un envío nuevo necesita una clave nueva. |
+| La `Idempotency-Key` es el marcador de posición de la documentación `<idempotency-key>` | `422` `BRIDGE_CORE_0101` | Genera una clave nueva para cada envío. |
 | Misma clave, envío distinto, por ejemplo otro cuerpo u otra conversación | `422` `BRIDGE_CORE_1202` | Usa una clave nueva para el envío nuevo. |
 | Misma clave mientras la primera solicitud sigue en curso | `409` `BRIDGE_CORE_1201` | Reintenta con la misma clave después de una pausa. |
 | La primera solicitud falló antes de guardar nada | Bridge libera la clave | Corrige la causa y reintenta con la misma clave. |

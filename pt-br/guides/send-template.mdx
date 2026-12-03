@@ -184,12 +184,17 @@ Use `POST .../conversations/{conversationId}/send-template` para enviar um templ
 
 ### Envie
 
-```http
-POST /bridge/api/v1/workspaces/{workspaceId}/conversations/{conversationId}/send-template
-x-api-key: YOUR_API_KEY
-Content-Type: application/json
-Idempotency-Key: erp-order-981-shipped
+```bash
+KEY=$(uuidgen)
+curl -i --request POST \
+  "https://api-connect-us.bridge.new/bridge/api/v1/workspaces/$WORKSPACE_ID/conversations/$CONVERSATION_ID/send-template" \
+  -H "x-api-key: $BRIDGE_API_KEY" \
+  -H "Content-Type: application/json" \
+  -H "Idempotency-Key: $KEY" \
+  --data @body.json
 ```
+
+Salve este corpo como `body.json`. `-i` imprime a linha de status e os headers, então você pode ver `Idempotent-Replayed`. Para repetir este envio, execute `curl` de novo com o mesmo `$KEY`. Para um envio novo, execute `KEY=$(uuidgen)` outra vez.
 
 ```json
 {
@@ -276,6 +281,8 @@ O Bridge reserva o período de espera de cada contato da conversa antes de grava
 | --- | --- | --- |
 | O header HTTP `Idempotency-Key` está ausente, vazio ou tem mais de 255 caracteres | `422`, com o campo em `errors[]` | Envie uma chave válida. |
 | Mesma chave, mesmo envio | `201` com a primeira mensagem e `Idempotent-Replayed: true` | Nada foi enviado duas vezes. Guarde `messageId`. |
+| `201` na hora e nada chega | É uma repetição. Procure `Idempotent-Replayed: true` nos headers da resposta | Um envio novo precisa de uma chave nova. |
+| A `Idempotency-Key` é o marcador de posição da documentação `<idempotency-key>` | `422` `BRIDGE_CORE_0101` | Gere uma chave nova para cada envio. |
 | Mesma chave, envio diferente, por exemplo outro corpo ou outra conversa | `422` `BRIDGE_CORE_1202` | Use uma chave nova para o novo envio. |
 | Mesma chave enquanto a primeira requisição ainda está em andamento | `409` `BRIDGE_CORE_1201` | Tente de novo com a mesma chave depois de uma pausa. |
 | A primeira requisição falhou antes de gravar qualquer coisa | O Bridge libera a chave | Corrija a causa e tente de novo com a mesma chave. |

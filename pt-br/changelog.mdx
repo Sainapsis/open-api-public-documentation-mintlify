@@ -11,6 +11,14 @@ keywords: ["histórico de alterações", "mudança incompatível", "descontinua�
 
 Mudanças que afetam as chamadas que você já faz, das mais recentes para as mais antigas. Alterações aditivas, como um novo endpoint ou campo opcional, não são listadas aqui, exceto quando substituem algo que será removido; elas aparecem na referência da [API REST](/pt-br/api-reference/health/verificar-integridade) quando são disponibilizadas.
 
+## Enviar um template recusa a chave de marcador de posição da documentação
+
+`POST .../conversations/{conversationId}/send-template` agora responde `422` `BRIDGE_CORE_0101` quando o header `Idempotency-Key` é `<idempotency-key>`, o marcador de posição que a documentação usava. Gere uma chave nova para cada envio, como um UUID, e reutilize-a apenas para repetir esse envio. Uma chave que já foi gravada com esse valor continua repetindo a resposta até expirar, 24 horas depois da primeira requisição.
+
+Consulte [Tente de novo com a mesma chave](/pt-br/guides/send-template#retry-with-the-same-key).
+
+---
+
 ## Procedência das sessões no feed OData
 
 O conjunto de entidades `LeadscoutSessions` ganha cinco campos de procedência opcionais: `ProvenanceSource`, `ProvenanceMedium`, `ProvenanceCampaignId`, `ProvenanceContentId` e `ProvenanceCapturedAt`.
