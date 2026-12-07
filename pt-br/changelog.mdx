@@ -11,6 +11,19 @@ keywords: ["histórico de alterações", "mudança incompatível", "descontinua�
 
 Mudanças que afetam as chamadas que você já faz, das mais recentes para as mais antigas. Alterações aditivas, como um novo endpoint ou campo opcional, não são listadas aqui, exceto quando substituem algo que será removido; elas aparecem na referência da [API REST](/pt-br/api-reference/health/verificar-integridade) quando são disponibilizadas.
 
+<a id="the-release-stage-action-is-renamed-in-pipeline-record-webhooks"></a>
+
+## A ação de etapa que libera a conversa muda de nome nos webhooks de registros de pipeline
+
+Nos webhooks `pipeline_records` (`v1`), a ação de etapa que libera a conversa agora chega como `action.type: "RELEASE_CONVERSATION"`. Antes era `CLOSE_SESSION`.
+
+- **Mudou:** compare `action.type` com `RELEASE_CONVERSATION`. Os eventos enviados antes da mudança traziam `CLOSE_SESSION`; trate os dois valores como a mesma ação.
+- **Novo:** um trigger ou um tipo de ação que o payload ainda não nomeia chega como `UNKNOWN`. Novos valores podem ser adicionados, então trate os que você não reconhecer.
+
+Consulte [Webhooks de registros de pipeline](/pt-br/webhooks/pipeline-records).
+
+---
+
 ## Procedência das sessões no feed OData
 
 O conjunto de entidades `LeadscoutSessions` ganha cinco campos de procedência opcionais: `ProvenanceSource`, `ProvenanceMedium`, `ProvenanceCampaignId`, `ProvenanceContentId` e `ProvenanceCapturedAt`.

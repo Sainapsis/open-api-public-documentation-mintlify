@@ -9,6 +9,17 @@ keywords: ["changelog", "breaking change", "deprecation", "migration", "lookup",
 
 Changes that affect the calls you already make, newest first. Additive changes — a new endpoint, a new optional field — are not listed here unless they replace something being removed; they appear in the [REST API](/api-reference/health/health-check) reference when they ship.
 
+## The release stage action is renamed in pipeline record webhooks
+
+In `pipeline_records` webhooks (`v1`), the stage action that releases the conversation now arrives as `action.type: "RELEASE_CONVERSATION"`. It used to be `CLOSE_SESSION`.
+
+- **Changed:** compare `action.type` with `RELEASE_CONVERSATION`. Events sent before the change carried `CLOSE_SESSION`; treat both values as the same action.
+- **Added:** a trigger or an action type that the payload does not name yet arrives as `UNKNOWN`. New values can be added, so handle the ones you do not recognize.
+
+See [Pipeline record webhooks](/webhooks/pipeline-records).
+
+---
+
 ## Session provenance in the OData feed
 
 The `LeadscoutSessions` entity set gains five optional provenance fields: `ProvenanceSource`, `ProvenanceMedium`, `ProvenanceCampaignId`, `ProvenanceContentId` and `ProvenanceCapturedAt`.
