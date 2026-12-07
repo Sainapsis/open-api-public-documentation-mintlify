@@ -90,7 +90,7 @@ Values recorded before Bridge described the attributes arrive with `label` and `
 | `ACTION` | A stage action. Every `pipeline_action.*` event has this trigger |
 | `INBOUND_SESSION` | A conversation started by a contact, which created the record or was linked to it |
 | `CONTACT_MERGE` | A merge of two contacts: the record moved to the contact the merge kept, and `record.contactId` is that contact |
-| `TIME_RULE` | A time rule of the stage, which runs after some days in the stage or around a date of the record |
+| `UNKNOWN` | A cause this payload does not name yet. New triggers can be added |
 
 ### Close reasons
 
@@ -107,17 +107,13 @@ The `action` object of a `pipeline_action.*` event:
 | Field | Meaning |
 | --- | --- |
 | `action.id` | The action of the stage that ran |
-| `action.type` | `RELEASE_CONVERSATION`, `HAND_OFF_TO_USER`, `TRANSFER_TO_TEAM`, `SET_SESSION_PRIORITY`, `CREATE_TASK`, `NOTIFY`, `SEND_WHATSAPP_TEMPLATE`, `SEND_MESSAGE`, `CREATE_IN_PIPELINE`, or `MOVE_TO_STAGE` when a time rule moves the record. New types can be added |
+| `action.type` | `RELEASE_CONVERSATION`, `SET_SESSION_PRIORITY`, `CREATE_TASK`, `CREATE_IN_PIPELINE`, or `UNKNOWN` for a type this payload does not name yet. New types can be added |
 | `action.refId` | What the action points to: the task or record it created, or, when it was skipped with `TASK_STILL_OPEN` or `CONTACT_HAS_OPEN_RECORD`, the task or record that is still open |
 | `action.skipReason` | Only on `pipeline_action.skipped`: why the action did not apply |
 | `action.failureReason` | Only on `pipeline_action.failed`: why the action failed |
 
 <Note>
   `RELEASE_CONVERSATION` was called `CLOSE_SESSION`. Events sent before the rename carried `CLOSE_SESSION`; treat both values as the same action.
-</Note>
-
-<Note>
-  `HAND_OFF_TO_USER`, `TRANSFER_TO_TEAM`, `NOTIFY`, `SEND_WHATSAPP_TEMPLATE` and `SEND_MESSAGE` are not available yet. A stage that still holds one of them produces `pipeline_action.failed` with `ACTION_NOT_SUPPORTED`, or `pipeline_action.skipped` when the record has no conversation to act on.
 </Note>
 
 ### Skip reasons

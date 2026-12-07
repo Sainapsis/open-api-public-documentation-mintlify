@@ -100,7 +100,7 @@ Los valores registrados antes de que Bridge describiera los atributos llegan con
 | `ACTION` | Una acción de etapa. Todos los eventos `pipeline_action.*` tienen este trigger |
 | `INBOUND_SESSION` | Una conversación iniciada por un contacto, que creó el registro o se vinculó a él |
 | `CONTACT_MERGE` | Una fusión de dos contactos: el registro pasó al contacto que la fusión conservó, y `record.contactId` es ese contacto |
-| `TIME_RULE` | Una regla de tiempo de la etapa, que se ejecuta tras unos días en la etapa o alrededor de una fecha del registro |
+| `UNKNOWN` | Una causa que este payload todavía no nombra. Se pueden agregar triggers nuevos |
 
 <a id="close-reasons"></a>
 
@@ -121,17 +121,13 @@ El objeto `action` de un evento `pipeline_action.*`:
 | Campo | Significado |
 | --- | --- |
 | `action.id` | La acción de la etapa que corrió |
-| `action.type` | `RELEASE_CONVERSATION`, `HAND_OFF_TO_USER`, `TRANSFER_TO_TEAM`, `SET_SESSION_PRIORITY`, `CREATE_TASK`, `NOTIFY`, `SEND_WHATSAPP_TEMPLATE`, `SEND_MESSAGE`, `CREATE_IN_PIPELINE`, o `MOVE_TO_STAGE` cuando una regla de tiempo mueve el registro. Se pueden agregar tipos nuevos |
+| `action.type` | `RELEASE_CONVERSATION`, `SET_SESSION_PRIORITY`, `CREATE_TASK`, `CREATE_IN_PIPELINE`, o `UNKNOWN` para un tipo que este payload todavía no nombra. Se pueden agregar tipos nuevos |
 | `action.refId` | A qué apunta la acción: la tarea o el registro que creó o, cuando se omitió con `TASK_STILL_OPEN` o `CONTACT_HAS_OPEN_RECORD`, la tarea o el registro que sigue abierto |
 | `action.skipReason` | Solo en `pipeline_action.skipped`: por qué la acción no aplicaba |
 | `action.failureReason` | Solo en `pipeline_action.failed`: por qué falló la acción |
 
 <Note>
   `RELEASE_CONVERSATION` se llamaba `CLOSE_SESSION`. Los eventos enviados antes del cambio de nombre traían `CLOSE_SESSION`; trata ambos valores como la misma acción.
-</Note>
-
-<Note>
-  `HAND_OFF_TO_USER`, `TRANSFER_TO_TEAM`, `NOTIFY`, `SEND_WHATSAPP_TEMPLATE` y `SEND_MESSAGE` todavía no están disponibles. Una etapa que aún tiene una de ellas produce `pipeline_action.failed` con `ACTION_NOT_SUPPORTED`, o `pipeline_action.skipped` cuando el registro no tiene una conversación sobre la que actuar.
 </Note>
 
 <a id="skip-reasons"></a>
