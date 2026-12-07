@@ -99,6 +99,8 @@ Los valores registrados antes de que Bridge describiera los atributos llegan con
 | `API` | La [API REST](/es/guides/pipeline-records) |
 | `ACTION` | Una acción de etapa. Todos los eventos `pipeline_action.*` tienen este trigger |
 | `INBOUND_SESSION` | Una conversación iniciada por un contacto, que creó el registro o se vinculó a él |
+| `CONTACT_MERGE` | Una fusión de dos contactos: el registro pasó al contacto que la fusión conservó, y `record.contactId` es ese contacto |
+| `TIME_RULE` | Una regla de tiempo de la etapa, que se ejecuta tras unos días en la etapa o alrededor de una fecha del registro |
 
 <a id="close-reasons"></a>
 
@@ -119,13 +121,17 @@ El objeto `action` de un evento `pipeline_action.*`:
 | Campo | Significado |
 | --- | --- |
 | `action.id` | La acción de la etapa que corrió |
-| `action.type` | `CREATE_TASK`, `CREATE_IN_PIPELINE`, `CLOSE_SESSION`, `SET_SESSION_PRIORITY` o `TRANSFER_TO_TEAM` |
+| `action.type` | `RELEASE_CONVERSATION`, `HAND_OFF_TO_USER`, `TRANSFER_TO_TEAM`, `SET_SESSION_PRIORITY`, `CREATE_TASK`, `NOTIFY`, `SEND_WHATSAPP_TEMPLATE`, `SEND_MESSAGE`, `CREATE_IN_PIPELINE`, o `MOVE_TO_STAGE` cuando una regla de tiempo mueve el registro. Se pueden agregar tipos nuevos |
 | `action.refId` | A qué apunta la acción: la tarea o el registro que creó o, cuando se omitió con `TASK_STILL_OPEN` o `CONTACT_HAS_OPEN_RECORD`, la tarea o el registro que sigue abierto |
 | `action.skipReason` | Solo en `pipeline_action.skipped`: por qué la acción no aplicaba |
 | `action.failureReason` | Solo en `pipeline_action.failed`: por qué falló la acción |
 
 <Note>
-  `TRANSFER_TO_TEAM` todavía no está soportada. Una etapa que aún la tiene produce `pipeline_action.failed` con `ACTION_NOT_SUPPORTED`, o `pipeline_action.skipped` con `NO_OPEN_SESSION` cuando el registro no tiene una conversación abierta.
+  `RELEASE_CONVERSATION` se llamaba `CLOSE_SESSION`. Los eventos enviados antes del cambio de nombre traían `CLOSE_SESSION`; trata ambos valores como la misma acción.
+</Note>
+
+<Note>
+  `HAND_OFF_TO_USER`, `TRANSFER_TO_TEAM`, `NOTIFY`, `SEND_WHATSAPP_TEMPLATE` y `SEND_MESSAGE` todavía no están disponibles. Una etapa que aún tiene una de ellas produce `pipeline_action.failed` con `ACTION_NOT_SUPPORTED`, o `pipeline_action.skipped` cuando el registro no tiene una conversación sobre la que actuar.
 </Note>
 
 <a id="skip-reasons"></a>
@@ -136,10 +142,12 @@ Una acción omitida es un resultado normal: la acción no aplicaba a este regist
 
 | `skipReason` | Significado |
 | --- | --- |
+| `NO_ACTIVE_CONVERSATION` | La acción necesita una conversación del contacto y el contacto no tiene ninguna activa |
 | `NO_OPEN_SESSION` | La acción necesita la conversación abierta del registro y el registro no tiene ninguna. Un `CREATE_TASK` para quien atiende la conversación se omite así solo cuando el registro nunca tuvo conversación |
 | `SESSION_CLOSED` | `SET_SESSION_PRIORITY`: la conversación se cerró antes de poder fijar la prioridad |
-| `ALREADY_RELEASED` | `CLOSE_SESSION`: la conversación ya estaba liberada |
-| `OTHER_OPEN_RECORDS` | `CLOSE_SESSION`: la conversación sigue abierta porque el contacto tiene otro registro abierto |
+| `ALREADY_RELEASED` | `RELEASE_CONVERSATION`: la conversación ya estaba liberada |
+| `OTHER_OPEN_RECORDS` | `RELEASE_CONVERSATION`: la conversación sigue abierta porque el contacto tiene otro registro abierto |
+| `RELEASE_BY_ADVISOR` | `RELEASE_CONVERSATION`: un Bridge User liberó la conversación desde la app de Bridge, así que la acción no tenía nada que hacer |
 | `TASK_STILL_OPEN` | `CREATE_TASK`: la tarea que esta acción creó en una entrada anterior a la etapa sigue abierta, así que no se creó una segunda tarea. `action.refId` es esa tarea |
 | `ASSIGNEE_NOT_RESOLVED` | `CREATE_TASK` para quien atiende la conversación del registro: nadie la atendió, después de varios reintentos mientras la conversación estaba abierta, o de inmediato si estaba cerrada |
 | `TEAM_HAS_NO_MEMBERS` | `CREATE_TASK` para un equipo: el equipo no tiene miembros activos |
@@ -157,7 +165,7 @@ Una acción omitida es un resultado normal: la acción no aplicaba a este regist
 
 | Código | Significado |
 | --- | --- |
-| `ACTION_NOT_SUPPORTED` | El tipo de acción todavía no está soportado, por ejemplo `TRANSFER_TO_TEAM` |
+| `ACTION_NOT_SUPPORTED` | El tipo de acción todavía no está disponible, por ejemplo `TRANSFER_TO_TEAM` |
 | `INVALID_ACTION_CONFIG` | A la acción le falta un ajuste que necesita, por ejemplo el título de una tarea o una prioridad |
 | `TARGET_PIPELINE_NOT_FOUND` | `CREATE_IN_PIPELINE`: el pipeline de destino ya no existe |
 | `TARGET_STAGE_NOT_FOUND` | `CREATE_IN_PIPELINE`: la etapa de destino no es una etapa regular de la versión actual del pipeline de destino |
@@ -775,7 +783,7 @@ Se pueden agregar códigos nuevos a las dos listas. El significado de un código
     },
     "action": {
       "id": "6d1b8e4f-3a7c-4f92-b5e0-9c2d7a4f8b31",
-      "type": "CLOSE_SESSION",
+      "type": "RELEASE_CONVERSATION",
       "skipReason": "NO_OPEN_SESSION"
     },
     "trigger": "ACTION",
