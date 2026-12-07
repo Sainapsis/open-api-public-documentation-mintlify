@@ -2523,6 +2523,17 @@ Changes to the Bridge API that affect your integration, newest first.
 
 Changes that affect the calls you already make, newest first. Additive changes — a new endpoint, a new optional field — are not listed here unless they replace something being removed; they appear in the [REST API](https://docs.bridge.new/api-reference/health/health-check.md) reference when they ship.
 
+## The release stage action is renamed in pipeline record webhooks
+
+In `pipeline_records` webhooks (`v1`), the stage action that releases the conversation now arrives as `action.type: "RELEASE_CONVERSATION"`. It used to be `CLOSE_SESSION`.
+
+- **Changed:** compare `action.type` with `RELEASE_CONVERSATION`. Events sent before the change carried `CLOSE_SESSION`; treat both values as the same action.
+- **Added:** a trigger or an action type that the payload does not name yet arrives as `UNKNOWN`. New values can be added, so handle the ones you do not recognize.
+
+See [Pipeline record webhooks](https://docs.bridge.new/webhooks/pipeline-records.md).
+
+---
+
 ## Session provenance in the OData feed
 
 The `LeadscoutSessions` entity set gains five optional provenance fields: `ProvenanceSource`, `ProvenanceMedium`, `ProvenanceCampaignId`, `ProvenanceContentId` and `ProvenanceCapturedAt`.
@@ -4193,7 +4204,7 @@ Values recorded before Bridge described the attributes arrive with `label` and `
 | `ACTION` | A stage action. Every `pipeline_action.*` event has this trigger |
 | `INBOUND_SESSION` | A conversation started by a contact, which created the record or was linked to it |
 | `CONTACT_MERGE` | A merge of two contacts: the record moved to the contact the merge kept, and `record.contactId` is that contact |
-| `TIME_RULE` | A time rule of the stage, which runs after some days in the stage or around a date of the record |
+| `UNKNOWN` | A cause this payload does not name yet. New triggers can be added |
 
 ### Close reasons
 
@@ -4210,7 +4221,7 @@ The `action` object of a `pipeline_action.*` event:
 | Field | Meaning |
 | --- | --- |
 | `action.id` | The action of the stage that ran |
-| `action.type` | `RELEASE_CONVERSATION`, `HAND_OFF_TO_USER`, `TRANSFER_TO_TEAM`, `SET_SESSION_PRIORITY`, `CREATE_TASK`, `NOTIFY`, `SEND_WHATSAPP_TEMPLATE`, `SEND_MESSAGE`, `CREATE_IN_PIPELINE`, or `MOVE_TO_STAGE` when a time rule moves the record. New types can be added |
+| `action.type` | `RELEASE_CONVERSATION`, `SET_SESSION_PRIORITY`, `CREATE_TASK`, `CREATE_IN_PIPELINE`, or `UNKNOWN` for a type this payload does not name yet. New types can be added |
 | `action.refId` | What the action points to: the task or record it created, or, when it was skipped with `TASK_STILL_OPEN` or `CONTACT_HAS_OPEN_RECORD`, the task or record that is still open |
 | `action.skipReason` | Only on `pipeline_action.skipped`: why the action did not apply |
 | `action.failureReason` | Only on `pipeline_action.failed`: why the action failed |
@@ -4218,10 +4229,6 @@ The `action` object of a `pipeline_action.*` event:
 **Note**
 
   `RELEASE_CONVERSATION` was called `CLOSE_SESSION`. Events sent before the rename carried `CLOSE_SESSION`; treat both values as the same action.
-
-**Note**
-
-  `HAND_OFF_TO_USER`, `TRANSFER_TO_TEAM`, `NOTIFY`, `SEND_WHATSAPP_TEMPLATE` and `SEND_MESSAGE` are not available yet. A stage that still holds one of them produces `pipeline_action.failed` with `ACTION_NOT_SUPPORTED`, or `pipeline_action.skipped` when the record has no conversation to act on.
 
 ### Skip reasons
 
@@ -8978,6 +8985,17 @@ Cambios de la API de Bridge que afectan tu integración, del más reciente al m�
 
 Aquí se muestran los cambios que afectan las llamadas que ya haces, del más reciente al más antiguo. Los cambios aditivos —un endpoint nuevo o un campo opcional nuevo— no se incluyen salvo que reemplacen algo que se retirará; aparecen en la [referencia de la API REST](https://docs.bridge.new/es/api-reference/health/comprobar-estado.md) cuando se publican.
 
+## La acción de etapa que libera la conversación cambia de nombre en los webhooks de registros de pipeline
+
+En los webhooks `pipeline_records` (`v1`), la acción de etapa que libera la conversación ahora llega como `action.type: "RELEASE_CONVERSATION"`. Antes era `CLOSE_SESSION`.
+
+- **Cambió:** compara `action.type` con `RELEASE_CONVERSATION`. Los eventos enviados antes del cambio traían `CLOSE_SESSION`; trata ambos valores como la misma acción.
+- **Nuevo:** un trigger o un tipo de acción que el payload todavía no nombra llega como `UNKNOWN`. Se pueden agregar valores nuevos, así que maneja los que no reconozcas.
+
+Consulta [Webhooks de registros de pipeline](https://docs.bridge.new/es/webhooks/pipeline-records.md).
+
+---
+
 ## Procedencia de las sesiones en el feed OData
 
 El conjunto de entidades `LeadscoutSessions` incorpora cinco campos de procedencia opcionales: `ProvenanceSource`, `ProvenanceMedium`, `ProvenanceCampaignId`, `ProvenanceContentId` y `ProvenanceCapturedAt`.
@@ -10647,7 +10665,7 @@ Los valores registrados antes de que Bridge describiera los atributos llegan con
 | `ACTION` | Una acción de etapa. Todos los eventos `pipeline_action.*` tienen este trigger |
 | `INBOUND_SESSION` | Una conversación iniciada por un contacto, que creó el registro o se vinculó a él |
 | `CONTACT_MERGE` | Una fusión de dos contactos: el registro pasó al contacto que la fusión conservó, y `record.contactId` es ese contacto |
-| `TIME_RULE` | Una regla de tiempo de la etapa, que se ejecuta tras unos días en la etapa o alrededor de una fecha del registro |
+| `UNKNOWN` | Una causa que este payload todavía no nombra. Se pueden agregar triggers nuevos |
 
 ### Motivos de cierre
 
@@ -10664,7 +10682,7 @@ El objeto `action` de un evento `pipeline_action.*`:
 | Campo | Significado |
 | --- | --- |
 | `action.id` | La acción de la etapa que corrió |
-| `action.type` | `RELEASE_CONVERSATION`, `HAND_OFF_TO_USER`, `TRANSFER_TO_TEAM`, `SET_SESSION_PRIORITY`, `CREATE_TASK`, `NOTIFY`, `SEND_WHATSAPP_TEMPLATE`, `SEND_MESSAGE`, `CREATE_IN_PIPELINE`, o `MOVE_TO_STAGE` cuando una regla de tiempo mueve el registro. Se pueden agregar tipos nuevos |
+| `action.type` | `RELEASE_CONVERSATION`, `SET_SESSION_PRIORITY`, `CREATE_TASK`, `CREATE_IN_PIPELINE`, o `UNKNOWN` para un tipo que este payload todavía no nombra. Se pueden agregar tipos nuevos |
 | `action.refId` | A qué apunta la acción: la tarea o el registro que creó o, cuando se omitió con `TASK_STILL_OPEN` o `CONTACT_HAS_OPEN_RECORD`, la tarea o el registro que sigue abierto |
 | `action.skipReason` | Solo en `pipeline_action.skipped`: por qué la acción no aplicaba |
 | `action.failureReason` | Solo en `pipeline_action.failed`: por qué falló la acción |
@@ -10672,10 +10690,6 @@ El objeto `action` de un evento `pipeline_action.*`:
 **Nota**
 
   `RELEASE_CONVERSATION` se llamaba `CLOSE_SESSION`. Los eventos enviados antes del cambio de nombre traían `CLOSE_SESSION`; trata ambos valores como la misma acción.
-
-**Nota**
-
-  `HAND_OFF_TO_USER`, `TRANSFER_TO_TEAM`, `NOTIFY`, `SEND_WHATSAPP_TEMPLATE` y `SEND_MESSAGE` todavía no están disponibles. Una etapa que aún tiene una de ellas produce `pipeline_action.failed` con `ACTION_NOT_SUPPORTED`, o `pipeline_action.skipped` cuando el registro no tiene una conversación sobre la que actuar.
 
 ### Motivos de omisión
 
@@ -15336,6 +15350,17 @@ Mudanças da API Bridge que afetam sua integração, das mais recentes para as m
 
 Mudanças que afetam as chamadas que você já faz, das mais recentes para as mais antigas. Alterações aditivas, como um novo endpoint ou campo opcional, não são listadas aqui, exceto quando substituem algo que será removido; elas aparecem na referência da [API REST](https://docs.bridge.new/pt-br/api-reference/health/verificar-integridade.md) quando são disponibilizadas.
 
+## A ação de etapa que libera a conversa muda de nome nos webhooks de registros de pipeline
+
+Nos webhooks `pipeline_records` (`v1`), a ação de etapa que libera a conversa agora chega como `action.type: "RELEASE_CONVERSATION"`. Antes era `CLOSE_SESSION`.
+
+- **Mudou:** compare `action.type` com `RELEASE_CONVERSATION`. Os eventos enviados antes da mudança traziam `CLOSE_SESSION`; trate os dois valores como a mesma ação.
+- **Novo:** um trigger ou um tipo de ação que o payload ainda não nomeia chega como `UNKNOWN`. Novos valores podem ser adicionados, então trate os que você não reconhecer.
+
+Consulte [Webhooks de registros de pipeline](https://docs.bridge.new/pt-br/webhooks/pipeline-records.md).
+
+---
+
 ## Procedência das sessões no feed OData
 
 O conjunto de entidades `LeadscoutSessions` ganha cinco campos de procedência opcionais: `ProvenanceSource`, `ProvenanceMedium`, `ProvenanceCampaignId`, `ProvenanceContentId` e `ProvenanceCapturedAt`.
@@ -17005,7 +17030,7 @@ Os valores registrados antes de o Bridge descrever os atributos chegam com `labe
 | `ACTION` | Uma ação de etapa. Todos os eventos `pipeline_action.*` têm este trigger |
 | `INBOUND_SESSION` | Uma conversa iniciada por um contato, que criou o registro ou foi vinculada a ele |
 | `CONTACT_MERGE` | Uma fusão de dois contatos: o registro passou para o contato que a fusão manteve, e `record.contactId` é esse contato |
-| `TIME_RULE` | Uma regra de tempo da etapa, que é executada após alguns dias na etapa ou em torno de uma data do registro |
+| `UNKNOWN` | Uma causa que este payload ainda não nomeia. Novos triggers podem ser adicionados |
 
 ### Motivos de fechamento
 
@@ -17022,7 +17047,7 @@ O objeto `action` de um evento `pipeline_action.*`:
 | Campo | Significado |
 | --- | --- |
 | `action.id` | A ação da etapa que foi executada |
-| `action.type` | `RELEASE_CONVERSATION`, `HAND_OFF_TO_USER`, `TRANSFER_TO_TEAM`, `SET_SESSION_PRIORITY`, `CREATE_TASK`, `NOTIFY`, `SEND_WHATSAPP_TEMPLATE`, `SEND_MESSAGE`, `CREATE_IN_PIPELINE`, ou `MOVE_TO_STAGE` quando uma regra de tempo move o registro. Novos tipos podem ser adicionados |
+| `action.type` | `RELEASE_CONVERSATION`, `SET_SESSION_PRIORITY`, `CREATE_TASK`, `CREATE_IN_PIPELINE`, ou `UNKNOWN` para um tipo que este payload ainda não nomeia. Novos tipos podem ser adicionados |
 | `action.refId` | Para o que a ação aponta: a tarefa ou o registro que ela criou ou, quando foi ignorada com `TASK_STILL_OPEN` ou `CONTACT_HAS_OPEN_RECORD`, a tarefa ou o registro que continua aberto |
 | `action.skipReason` | Só em `pipeline_action.skipped`: por que a ação não se aplicava |
 | `action.failureReason` | Só em `pipeline_action.failed`: por que a ação falhou |
@@ -17030,10 +17055,6 @@ O objeto `action` de um evento `pipeline_action.*`:
 **Nota**
 
   `RELEASE_CONVERSATION` se chamava `CLOSE_SESSION`. Os eventos enviados antes da mudança de nome traziam `CLOSE_SESSION`; trate os dois valores como a mesma ação.
-
-**Nota**
-
-  `HAND_OFF_TO_USER`, `TRANSFER_TO_TEAM`, `NOTIFY`, `SEND_WHATSAPP_TEMPLATE` e `SEND_MESSAGE` ainda não estão disponíveis. Uma etapa que ainda tem uma delas produz `pipeline_action.failed` com `ACTION_NOT_SUPPORTED`, ou `pipeline_action.skipped` quando o registro não tem uma conversa sobre a qual agir.
 
 ### Motivos para ignorar
 
