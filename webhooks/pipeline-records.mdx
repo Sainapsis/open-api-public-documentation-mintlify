@@ -89,6 +89,8 @@ Values recorded before Bridge described the attributes arrive with `label` and `
 | `API` | The [REST API](/guides/pipeline-records) |
 | `ACTION` | A stage action. Every `pipeline_action.*` event has this trigger |
 | `INBOUND_SESSION` | A conversation started by a contact, which created the record or was linked to it |
+| `CONTACT_MERGE` | A merge of two contacts: the record moved to the contact the merge kept, and `record.contactId` is that contact |
+| `UNKNOWN` | A cause this payload does not name yet. New triggers can be added |
 
 ### Close reasons
 
@@ -105,13 +107,13 @@ The `action` object of a `pipeline_action.*` event:
 | Field | Meaning |
 | --- | --- |
 | `action.id` | The action of the stage that ran |
-| `action.type` | `CREATE_TASK`, `CREATE_IN_PIPELINE`, `CLOSE_SESSION`, `SET_SESSION_PRIORITY` or `TRANSFER_TO_TEAM` |
+| `action.type` | `RELEASE_CONVERSATION`, `SET_SESSION_PRIORITY`, `CREATE_TASK`, `CREATE_IN_PIPELINE`, or `UNKNOWN` for a type this payload does not name yet. New types can be added |
 | `action.refId` | What the action points to: the task or record it created, or, when it was skipped with `TASK_STILL_OPEN` or `CONTACT_HAS_OPEN_RECORD`, the task or record that is still open |
 | `action.skipReason` | Only on `pipeline_action.skipped`: why the action did not apply |
 | `action.failureReason` | Only on `pipeline_action.failed`: why the action failed |
 
 <Note>
-  `TRANSFER_TO_TEAM` is not supported yet. A stage that still holds it produces `pipeline_action.failed` with `ACTION_NOT_SUPPORTED`, or `pipeline_action.skipped` with `NO_OPEN_SESSION` when the record has no open conversation.
+  `RELEASE_CONVERSATION` was called `CLOSE_SESSION`. Events sent before the rename carried `CLOSE_SESSION`; treat both values as the same action.
 </Note>
 
 ### Skip reasons
@@ -120,10 +122,12 @@ A skipped action is a normal outcome: the action did not apply to this record, s
 
 | `skipReason` | Meaning |
 | --- | --- |
+| `NO_ACTIVE_CONVERSATION` | The action needs a conversation of the contact and the contact has no active one |
 | `NO_OPEN_SESSION` | The action needs the record's open conversation and the record has none. A `CREATE_TASK` for whoever attends the conversation is skipped this way only when the record never had a conversation |
 | `SESSION_CLOSED` | `SET_SESSION_PRIORITY`: the conversation closed before the priority could be set |
-| `ALREADY_RELEASED` | `CLOSE_SESSION`: the conversation had already been released |
-| `OTHER_OPEN_RECORDS` | `CLOSE_SESSION`: the conversation stays open because the contact has another open record |
+| `ALREADY_RELEASED` | `RELEASE_CONVERSATION`: the conversation had already been released |
+| `OTHER_OPEN_RECORDS` | `RELEASE_CONVERSATION`: the conversation stays open because the contact has another open record |
+| `RELEASE_BY_ADVISOR` | `RELEASE_CONVERSATION`: a Bridge User released the conversation from the Bridge app, so the action had nothing left to do |
 | `TASK_STILL_OPEN` | `CREATE_TASK`: the task this action created on an earlier entry into the stage is still open, so no second task was created. `action.refId` is that task |
 | `ASSIGNEE_NOT_RESOLVED` | `CREATE_TASK` for whoever attends the record's conversation: nobody did, after several retries while the conversation was open, or at once when it was closed |
 | `TEAM_HAS_NO_MEMBERS` | `CREATE_TASK` for a team: the team has no active members |
@@ -139,7 +143,7 @@ A skipped action is a normal outcome: the action did not apply to this record, s
 
 | Code | Meaning |
 | --- | --- |
-| `ACTION_NOT_SUPPORTED` | The action type is not supported yet, for example `TRANSFER_TO_TEAM` |
+| `ACTION_NOT_SUPPORTED` | The action type is not available yet, for example `TRANSFER_TO_TEAM` |
 | `INVALID_ACTION_CONFIG` | The action is missing a setting it needs, for example a task title or a priority |
 | `TARGET_PIPELINE_NOT_FOUND` | `CREATE_IN_PIPELINE`: the target pipeline no longer exists |
 | `TARGET_STAGE_NOT_FOUND` | `CREATE_IN_PIPELINE`: the target stage is not a regular stage of the target pipeline's current version |
@@ -749,7 +753,7 @@ New codes can be added to both lists. The meaning of an existing code never chan
     },
     "action": {
       "id": "6d1b8e4f-3a7c-4f92-b5e0-9c2d7a4f8b31",
-      "type": "CLOSE_SESSION",
+      "type": "RELEASE_CONVERSATION",
       "skipReason": "NO_OPEN_SESSION"
     },
     "trigger": "ACTION",
