@@ -63,7 +63,7 @@
     "es/webhooks/conversations.mdx": "9edacb3c421bc1f16d775792383448276c9e9004379faf61599ec4e9e524fc59",
     "es/webhooks/events.mdx": "5f9810856c25420f1317d13424229ee1e77c6af4d9a81675307969304e123da8",
     "es/webhooks/leadscout-sessions.mdx": "9e81fe3a15d2f4876d8b938776c56e077708699e5438d029bc1b91922aa226d4",
-    "es/webhooks/pipeline-records.mdx": "a504d7752814b6aab97822881b22a666a019bd926eb107fb02905bb99c7e7496",
+    "es/webhooks/pipeline-records.mdx": "20d840869c9b1d12da6edaa13e64db152b674157f0ad2accc3785dd84cbdd003",
     "es/webhooks/receive-events.mdx": "6426f01837079dc070dfa4f78f168e51a91ca38b175cf029b47488621afe02df",
     "es/webhooks/verifying-signatures.mdx": "d25a001254bb25140355c8b742ff6f154a1ba1b6b0e23359f23327bf043600e8",
     "guides/agent-outbound.mdx": "fa8948520fb972cb5f8ecc9f1c99fa4faaabf856c200be41b4bcbb7e0b72d148",
@@ -109,7 +109,7 @@
     "pt-br/webhooks/conversations.mdx": "a7714d7840a3183d99ae6e510a073e68567c40862577c7184f94dc0d725eab54",
     "pt-br/webhooks/events.mdx": "83e0a983262fa54843b5e596ee20195b19bc2d1d2de258c30027fad98783ae73",
     "pt-br/webhooks/leadscout-sessions.mdx": "86a14bd113c2177cd9a7f23c34144ebbc59b47c550fe615f1d187bf797c7c362",
-    "pt-br/webhooks/pipeline-records.mdx": "c3b69b7b8f40b15e23796fffcddb60ef2a30c9e052adcada69e8bfc52d2219ae",
+    "pt-br/webhooks/pipeline-records.mdx": "2b48335868804ba271f003e96e3b0c9cd47023296657bfc4fce14c164e77dfb2",
     "pt-br/webhooks/receive-events.mdx": "186a1f3f71b4201e071bd66989867c64665a379f3c06e1b4cf18e60918932e75",
     "pt-br/webhooks/verifying-signatures.mdx": "27e126d6edbe017da7116c4001bafe6e555e3bd7d762eebae303177fedfa0dc0",
     "rate-limits.mdx": "2086bce51e2186c53bf59abd724cbb063efe81b7714c4e31317c3c3ab78c63d1",
@@ -120,7 +120,7 @@
     "webhooks/conversations.mdx": "275e8a5f6d86a184b968dca1e7492bda69f3d447fa604f5c4409ced4dc839cda",
     "webhooks/events.mdx": "67a8f094425c3fbe3d1fc87ee1e5d110389cde4e917ef66a1a372f0b9fbdb864",
     "webhooks/leadscout-sessions.mdx": "1f265f7d05eb3531c7c8571866e1b589a6d16f01154aa11ddc9a71f794352914",
-    "webhooks/pipeline-records.mdx": "bc48b94ffaf99b22bb89d4fb16ff001e38e1b5e74a9be7eebe506af3d738c44b",
+    "webhooks/pipeline-records.mdx": "6ed19b1519a179e9ed4f5f9901500df74b43f7c791ece765738cd3dfe2d31817",
     "webhooks/receive-events.mdx": "336ad11bc338a39e8a560f34b7fb4b3db22ce77eb9a7ae36fca4ad3f3ad4e9ec",
     "webhooks/verifying-signatures.mdx": "d4dae049067563b56268f8c231b65136d75c8098b612c5b1184ea97f616392d3"
   },
@@ -1744,32 +1744,32 @@
       "sha256": "b5c22d9e6eb9acfab839ab729b652c52a618cf5ffe3a681d440054d797d8507a"
     },
     "llms-full-en.json": {
-      "bytes": 375349,
-      "sha256": "d78b6e5bd20f1bb7073ce0cbb3217b9ab6926e8e1d9ecc15ca30ed42190730dc"
+      "bytes": 378504,
+      "sha256": "cc97aa16c4510116415be69beea3112df1dd5e8de84073e4056e359edccdfb25"
     },
     "llms-es.json": {
       "bytes": 45590,
       "sha256": "5e077361527d5501eec6386b407c08a21eca988aeb270372be363a9e5ccefcd6"
     },
     "llms-full-es.json": {
-      "bytes": 401689,
-      "sha256": "bdf0bbd4efd5aa02325acdfd6719e9e7297888d69fdd1d34a64d259e59e86a94"
+      "bytes": 405082,
+      "sha256": "a51c9de299efd20d71330add2198d33fa559155f70e45515a7e1f4af6c1efcfa"
     },
     "llms-pt-br.json": {
       "bytes": 45494,
       "sha256": "03c923d20affc35caacd6e59ea9e0c7c699191a7ba47e85d73143c04117e1b8e"
     },
     "llms-full-pt-br.json": {
-      "bytes": 399677,
-      "sha256": "64f78fdc91a8f3ad1b53742dda7b6a1b8e3c59667c0c91fa0293557dd3e37130"
+      "bytes": 402990,
+      "sha256": "129851ad8761c39a3bbae3d87b00dfd59e137ae00854091ecc33a50e5a840802"
     },
     "llms.txt": {
       "bytes": 51382,
       "sha256": "7c2a0cf47abf48c92cc6b193e34bbb6fdc4a25a06de01468f0ad2d7715def090"
     },
     "llms-full.txt": {
-      "bytes": 1046254,
-      "sha256": "e02edc312ab6f5e8214d100a2cd218f088147a68dbfab4dde3446fc14c8b0d9f"
+      "bytes": 1056067,
+      "sha256": "a9515ebd7248d468bcbe6f6c4a389fbaa92848a4c2a8095fe5514a822135ecf2"
     },
     "sitemap.xml": {
       "bytes": 119596,
