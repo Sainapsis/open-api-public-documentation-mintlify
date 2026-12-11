@@ -116,19 +116,27 @@ Los valores registrados antes de que Bridge describiera los atributos llegan con
 
 Las acciones de una etapa corren **cada vez que un registro entra a la etapa**: cuando se crea en ella, cuando pasa a ella y cuando se reabre en ella. Eso incluye los registros creados de forma masiva, así que una importación grande a una etapa con acciones produce un evento de acción por cada registro y acción.
 
+Las acciones corren una tras otra, en el orden en que la etapa las lista. Una acción que falla o se omite no detiene la siguiente.
+
+Cuando una versión más reciente del pipeline cambió solo acciones de etapa, un registro que pertenece a una versión anterior corre las acciones de la versión más reciente. En ese caso `action.id` puede pertenecer a una versión más reciente que `record.pipeline.version`.
+
 El objeto `action` de un evento `pipeline_action.*`:
 
 | Campo | Significado |
 | --- | --- |
 | `action.id` | La acción de la etapa que corrió |
-| `action.type` | `RELEASE_CONVERSATION`, `SET_SESSION_PRIORITY`, `CREATE_TASK`, `CREATE_IN_PIPELINE`, o `UNKNOWN` para un tipo que este payload todavía no nombra. Se pueden agregar tipos nuevos |
-| `action.refId` | A qué apunta la acción: la tarea o el registro que creó o, cuando se omitió con `TASK_STILL_OPEN` o `CONTACT_HAS_OPEN_RECORD`, la tarea o el registro que sigue abierto |
+| `action.type` | `RELEASE_CONVERSATION`, `HAND_OFF_TO_USER`, `TRANSFER_TO_TEAM`, `SET_SESSION_PRIORITY`, `CREATE_TASK`, `CREATE_IN_PIPELINE`, `NOTIFY`, `SEND_WHATSAPP_TEMPLATE`, `SEND_MESSAGE`, o `UNKNOWN` para un tipo que este payload todavía no nombra. Se pueden agregar tipos nuevos |
+| `action.refId` | A qué apunta la acción: la tarea o el registro que creó, el mensaje que envió o, cuando se omitió con `TASK_STILL_OPEN` o `CONTACT_HAS_OPEN_RECORD`, la tarea o el registro que sigue abierto |
 | `action.skipReason` | Solo en `pipeline_action.skipped`: por qué la acción no aplicaba |
 | `action.failureReason` | Solo en `pipeline_action.failed`: por qué falló la acción |
 
 <Note>
   `RELEASE_CONVERSATION` se llamaba `CLOSE_SESSION`. Los eventos enviados antes del cambio de nombre traían `CLOSE_SESSION`; trata ambos valores como la misma acción.
 </Note>
+
+`HAND_OFF_TO_USER` y `TRANSFER_TO_TEAM` mueven la conversación del contacto: los Bridge Users que están en ella salen y entra el Bridge User elegido o un miembro del equipo. Cuando todos los miembros del equipo que pueden tomarla están ocupados, la conversación espera al equipo y pasa al siguiente que tenga cupo; la acción cuenta como ejecutada.
+
+`NOTIFY` escribe un aviso en el chat de Notificaciones de la app de Bridge para quien atiende la conversación, un Bridge User o cada miembro activo de un equipo. `SEND_WHATSAPP_TEMPLATE` envía al contacto una plantilla de WhatsApp aprobada, en el idioma del contacto y por su línea, y `SEND_MESSAGE` envía el mensaje compuesto en la etapa: texto, botones o un enlace, y una imagen, un video o un documento. Cuando la ventana de 24 horas del contacto está cerrada, el mensaje se entrega después de que el contacto responde; la acción cuenta como ejecutada en cuanto se crea el mensaje.
 
 <a id="skip-reasons"></a>
 
@@ -139,14 +147,16 @@ Una acción omitida es un resultado normal: la acción no aplicaba a este regist
 | `skipReason` | Significado |
 | --- | --- |
 | `NO_ACTIVE_CONVERSATION` | La acción necesita una conversación del contacto y el contacto no tiene ninguna activa |
-| `NO_OPEN_SESSION` | La acción necesita la conversación abierta del registro y el registro no tiene ninguna. Un `CREATE_TASK` para quien atiende la conversación se omite así solo cuando el registro nunca tuvo conversación |
+| `NO_OPEN_SESSION` | La acción necesita la conversación abierta del registro y el registro no tiene ninguna. Un `CREATE_TASK` o `NOTIFY` para quien atiende la conversación se omite así solo cuando el registro nunca tuvo conversación |
 | `SESSION_CLOSED` | `SET_SESSION_PRIORITY`: la conversación se cerró antes de poder fijar la prioridad |
 | `ALREADY_RELEASED` | `RELEASE_CONVERSATION`: la conversación ya estaba liberada |
-| `OTHER_OPEN_RECORDS` | `RELEASE_CONVERSATION`: la conversación sigue abierta porque el contacto tiene otro registro abierto |
+| `CONVERSATION_NOT_ACTIVE` | `HAND_OFF_TO_USER`, `TRANSFER_TO_TEAM`, `SEND_WHATSAPP_TEMPLATE` o `SEND_MESSAGE`: la conversación del contacto ya estaba liberada, así que no se movió a nadie ni se envió nada |
+| `CONVERSATION_CONTROLLED_BY_AGENT` | `SEND_WHATSAPP_TEMPLATE` o `SEND_MESSAGE`: un agente de IA está atendiendo la conversación, así que no se envió nada |
+| `OTHER_OPEN_RECORDS` | `RELEASE_CONVERSATION`: la conversación sigue abierta porque el contacto tiene otro registro abierto. No cuentan los registros que el mismo movimiento crea con `CREATE_IN_PIPELINE`, ni los que esos registros crean a su vez |
 | `RELEASE_BY_ADVISOR` | `RELEASE_CONVERSATION`: un Bridge User liberó la conversación desde la app de Bridge, así que la acción no tenía nada que hacer |
 | `TASK_STILL_OPEN` | `CREATE_TASK`: la tarea que esta acción creó en una entrada anterior a la etapa sigue abierta, así que no se creó una segunda tarea. `action.refId` es esa tarea |
-| `ASSIGNEE_NOT_RESOLVED` | `CREATE_TASK` para quien atiende la conversación del registro: nadie la atendió, después de varios reintentos mientras la conversación estaba abierta, o de inmediato si estaba cerrada |
-| `TEAM_HAS_NO_MEMBERS` | `CREATE_TASK` para un equipo: el equipo no tiene miembros activos |
+| `ASSIGNEE_NOT_RESOLVED` | `CREATE_TASK` o `NOTIFY` para quien atiende la conversación del registro: nadie la atendió, después de varios reintentos mientras la conversación estaba abierta, o de inmediato si estaba cerrada |
+| `TEAM_HAS_NO_MEMBERS` | `CREATE_TASK` o `NOTIFY` para un equipo: el equipo no tiene miembros activos |
 | `CONTACT_HAS_OPEN_RECORD` | `CREATE_IN_PIPELINE` hacia un pipeline que permite un solo registro abierto por contacto: el contacto ya tiene uno ahí. `action.refId` es ese registro |
 
 <a id="failure-reasons"></a>
@@ -156,18 +166,23 @@ Una acción omitida es un resultado normal: la acción no aplicaba a este regist
 `failureReason` es `CODE` o `CODE: detail`. Decide según la parte antes de los dos puntos; el detalle sirve para soporte y su texto puede cambiar. El código es uno de estos:
 
 - Un código propio de las acciones de etapa, de la lista de abajo.
-- El código de error del dominio de Bridge que rechazó la acción, por ejemplo `BRIDGE_TASK_0308` cuando no se pudo crear la tarea.
+- El código de error del dominio de Bridge que rechazó la acción, por ejemplo `BRIDGE_TASK_0308` cuando no se pudo crear la tarea, o `BRIDGE_TEMPLATE_0007` cuando un valor que la plantilla necesita está vacío.
 - `HTTP_<status>`, cuando ese dominio respondió sin código de error, por ejemplo `HTTP_503`.
 
 | Código | Significado |
 | --- | --- |
-| `ACTION_NOT_SUPPORTED` | El tipo de acción todavía no está disponible, por ejemplo `TRANSFER_TO_TEAM` |
+| `ACTION_NOT_SUPPORTED` | El tipo de acción todavía no está disponible |
 | `INVALID_ACTION_CONFIG` | A la acción le falta un ajuste que necesita, por ejemplo el título de una tarea o una prioridad |
 | `TARGET_PIPELINE_NOT_FOUND` | `CREATE_IN_PIPELINE`: el pipeline de destino ya no existe |
 | `TARGET_STAGE_NOT_FOUND` | `CREATE_IN_PIPELINE`: la etapa de destino no es una etapa regular de la versión actual del pipeline de destino |
 | `CHAIN_LIMIT_REACHED` | `CREATE_IN_PIPELINE`: la cadena de registros creados unos a partir de otros ya tiene 10 registros |
-| `TEAM_NOT_FOUND` | `CREATE_TASK` para un equipo: el equipo ya no existe o está deshabilitado |
-| `TEAM_TOO_LARGE` | `CREATE_TASK` para un equipo: el equipo tiene más miembros activos de los que admite una tarea (48) |
+| `TEAM_NOT_FOUND` | `CREATE_TASK` o `NOTIFY` para un equipo: el equipo ya no existe o está deshabilitado |
+| `TEAM_TOO_LARGE` | `CREATE_TASK` o `NOTIFY` para un equipo: el equipo tiene más miembros activos de los que alcanza una acción (48) |
+| `NO_ELIGIBLE_ADVISOR` | `HAND_OFF_TO_USER` o `NOTIFY` a un Bridge User, o `NOTIFY` para quien atiende la conversación del registro: el Bridge User ya no existe en el workspace. `TRANSFER_TO_TEAM`: el equipo ya no existe o está deshabilitado, no atiende conversaciones de clientes, o ninguno de sus miembros puede tomar la conversación ahora. La conversación queda como estaba |
+| `TEMPLATE_NOT_AVAILABLE` | `SEND_WHATSAPP_TEMPLATE`: la plantilla ya no existe o no está aprobada en la línea de WhatsApp del contacto |
+| `MESSAGE_TOO_LONG` | `SEND_MESSAGE`: con sus valores completados, el mensaje es más largo de lo que WhatsApp permite |
+| `MESSAGE_EMPTY` | `SEND_MESSAGE`: con sus valores completados, un texto que el mensaje necesita (su texto, su cuerpo, un encabezado de texto o un botón) queda en blanco |
+| `MESSAGE_NOT_BUILT` | `SEND_WHATSAPP_TEMPLATE` o `SEND_MESSAGE`: Bridge no pudo armar el mensaje, por ejemplo porque no puede leer el archivo del encabezado de la plantilla |
 | `TIMEOUT` | Bridge no respondió a tiempo, después de varios reintentos |
 | `NETWORK_ERROR` | No se pudo llegar a Bridge, después de varios reintentos |
 | `UNEXPECTED_ERROR` | Un error inesperado, después de varios reintentos |
@@ -184,6 +199,7 @@ Se pueden agregar códigos nuevos a las dos listas. El significado de un código
 - `pipeline_record.closed` se envía después de su `pipeline_record.stage_changed`. Cuando se reintenta una entrega, solo se vuelve a enviar el evento que no se entregó, así que `pipeline_record.closed` puede llegar más tarde que su `pipeline_record.stage_changed`.
 - Los eventos de registros distintos no tienen orden. Para un registro, ordena sus eventos por `timestamp`.
 - Los eventos `pipeline_action.*` llegan después del `pipeline_record.created`, `pipeline_record.stage_changed` o `pipeline_record.reopened` que corrió las acciones.
+- Los eventos `pipeline_action.*` de un mismo movimiento se envían en el orden en que corrieron las acciones. Una entrega reintentada puede llegar después de eventos posteriores, así que ordénalos por `timestamp`.
 - Los registros que existían antes de suscribirte aparecen con su siguiente cambio.
 
 ---
@@ -725,7 +741,7 @@ Se pueden agregar códigos nuevos a las dos listas. El significado de un código
     "action": {
       "id": "6d1b8e4f-3a7c-4f92-b5e0-9c2d7a4f8b31",
       "type": "TRANSFER_TO_TEAM",
-      "failureReason": "ACTION_NOT_SUPPORTED"
+      "failureReason": "NO_ELIGIBLE_ADVISOR: BRIDGE_CONVERSATION_1008: No member of the team is online and available right now"
     },
     "trigger": "ACTION",
     "conversationId": "c8e1a4f7-5d2b-4c96-a0e3-9b7f2d6c1a58",

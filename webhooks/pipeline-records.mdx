@@ -102,19 +102,27 @@ Values recorded before Bridge described the attributes arrive with `label` and `
 
 The actions of a stage run **every time a record enters the stage**: when it is created in it, when it moves to it and when it is reopened into it. That includes records created in bulk, so a large import into a stage with actions produces one action event per record and action.
 
+The actions run one after another, in the order the stage lists them. An action that fails or is skipped does not stop the next one.
+
+When a newer version of the pipeline changed only stage actions, a record that belongs to an older version runs the actions of the newer version. In that case `action.id` can belong to a newer version than `record.pipeline.version`.
+
 The `action` object of a `pipeline_action.*` event:
 
 | Field | Meaning |
 | --- | --- |
 | `action.id` | The action of the stage that ran |
-| `action.type` | `RELEASE_CONVERSATION`, `SET_SESSION_PRIORITY`, `CREATE_TASK`, `CREATE_IN_PIPELINE`, or `UNKNOWN` for a type this payload does not name yet. New types can be added |
-| `action.refId` | What the action points to: the task or record it created, or, when it was skipped with `TASK_STILL_OPEN` or `CONTACT_HAS_OPEN_RECORD`, the task or record that is still open |
+| `action.type` | `RELEASE_CONVERSATION`, `HAND_OFF_TO_USER`, `TRANSFER_TO_TEAM`, `SET_SESSION_PRIORITY`, `CREATE_TASK`, `CREATE_IN_PIPELINE`, `NOTIFY`, `SEND_WHATSAPP_TEMPLATE`, `SEND_MESSAGE`, or `UNKNOWN` for a type this payload does not name yet. New types can be added |
+| `action.refId` | What the action points to: the task or record it created, the message it sent, or, when it was skipped with `TASK_STILL_OPEN` or `CONTACT_HAS_OPEN_RECORD`, the task or record that is still open |
 | `action.skipReason` | Only on `pipeline_action.skipped`: why the action did not apply |
 | `action.failureReason` | Only on `pipeline_action.failed`: why the action failed |
 
 <Note>
   `RELEASE_CONVERSATION` was called `CLOSE_SESSION`. Events sent before the rename carried `CLOSE_SESSION`; treat both values as the same action.
 </Note>
+
+`HAND_OFF_TO_USER` and `TRANSFER_TO_TEAM` move the contact's conversation: the Bridge Users in it leave and the chosen Bridge User, or a member of the team, joins it. When every member of the team who can take it is busy, the conversation waits for the team and goes to the next one with room; the action counts as executed.
+
+`NOTIFY` writes a notice in the Notifications chat of the Bridge app for whoever attends the conversation, a Bridge User or every active member of a team. `SEND_WHATSAPP_TEMPLATE` sends an approved WhatsApp template to the contact, in the contact's language and on the contact's line, and `SEND_MESSAGE` sends the message composed in the stage: text, buttons or a link, and an image, a video or a document. When the contact's 24-hour window is closed, the message is delivered after the contact replies; the action counts as executed once the message is created.
 
 ### Skip reasons
 
@@ -123,14 +131,16 @@ A skipped action is a normal outcome: the action did not apply to this record, s
 | `skipReason` | Meaning |
 | --- | --- |
 | `NO_ACTIVE_CONVERSATION` | The action needs a conversation of the contact and the contact has no active one |
-| `NO_OPEN_SESSION` | The action needs the record's open conversation and the record has none. A `CREATE_TASK` for whoever attends the conversation is skipped this way only when the record never had a conversation |
+| `NO_OPEN_SESSION` | The action needs the record's open conversation and the record has none. A `CREATE_TASK` or `NOTIFY` for whoever attends the conversation is skipped this way only when the record never had a conversation |
 | `SESSION_CLOSED` | `SET_SESSION_PRIORITY`: the conversation closed before the priority could be set |
 | `ALREADY_RELEASED` | `RELEASE_CONVERSATION`: the conversation had already been released |
-| `OTHER_OPEN_RECORDS` | `RELEASE_CONVERSATION`: the conversation stays open because the contact has another open record |
+| `CONVERSATION_NOT_ACTIVE` | `HAND_OFF_TO_USER`, `TRANSFER_TO_TEAM`, `SEND_WHATSAPP_TEMPLATE` or `SEND_MESSAGE`: the contact's conversation had already been released, so nobody was moved and nothing was sent |
+| `CONVERSATION_CONTROLLED_BY_AGENT` | `SEND_WHATSAPP_TEMPLATE` or `SEND_MESSAGE`: an AI agent is attending the conversation, so nothing was sent |
+| `OTHER_OPEN_RECORDS` | `RELEASE_CONVERSATION`: the conversation stays open because the contact has another open record. The records the same move creates with `CREATE_IN_PIPELINE`, and the ones those records create in turn, do not count |
 | `RELEASE_BY_ADVISOR` | `RELEASE_CONVERSATION`: a Bridge User released the conversation from the Bridge app, so the action had nothing left to do |
 | `TASK_STILL_OPEN` | `CREATE_TASK`: the task this action created on an earlier entry into the stage is still open, so no second task was created. `action.refId` is that task |
-| `ASSIGNEE_NOT_RESOLVED` | `CREATE_TASK` for whoever attends the record's conversation: nobody did, after several retries while the conversation was open, or at once when it was closed |
-| `TEAM_HAS_NO_MEMBERS` | `CREATE_TASK` for a team: the team has no active members |
+| `ASSIGNEE_NOT_RESOLVED` | `CREATE_TASK` or `NOTIFY` for whoever attends the record's conversation: nobody did, after several retries while the conversation was open, or at once when it was closed |
+| `TEAM_HAS_NO_MEMBERS` | `CREATE_TASK` or `NOTIFY` for a team: the team has no active members |
 | `CONTACT_HAS_OPEN_RECORD` | `CREATE_IN_PIPELINE` into a pipeline that allows one open record per contact: the contact already has one there. `action.refId` is that record |
 
 ### Failure reasons
@@ -138,18 +148,23 @@ A skipped action is a normal outcome: the action did not apply to this record, s
 `failureReason` is `CODE` or `CODE: detail`. Switch on the part before the colon; the detail helps support and its text can change. The code is one of:
 
 - A code of the stage actions themselves, listed below.
-- The error code of the Bridge domain that refused the action, for example `BRIDGE_TASK_0308` when the task could not be created.
+- The error code of the Bridge domain that refused the action, for example `BRIDGE_TASK_0308` when the task could not be created, or `BRIDGE_TEMPLATE_0007` when a value the template needs is empty.
 - `HTTP_<status>`, when that domain answered with no error code, for example `HTTP_503`.
 
 | Code | Meaning |
 | --- | --- |
-| `ACTION_NOT_SUPPORTED` | The action type is not available yet, for example `TRANSFER_TO_TEAM` |
+| `ACTION_NOT_SUPPORTED` | The action type is not available yet |
 | `INVALID_ACTION_CONFIG` | The action is missing a setting it needs, for example a task title or a priority |
 | `TARGET_PIPELINE_NOT_FOUND` | `CREATE_IN_PIPELINE`: the target pipeline no longer exists |
 | `TARGET_STAGE_NOT_FOUND` | `CREATE_IN_PIPELINE`: the target stage is not a regular stage of the target pipeline's current version |
 | `CHAIN_LIMIT_REACHED` | `CREATE_IN_PIPELINE`: the chain of records created from one another already holds 10 records |
-| `TEAM_NOT_FOUND` | `CREATE_TASK` for a team: the team no longer exists or is disabled |
-| `TEAM_TOO_LARGE` | `CREATE_TASK` for a team: the team has more active members than a task can hold (48) |
+| `TEAM_NOT_FOUND` | `CREATE_TASK` or `NOTIFY` for a team: the team no longer exists or is disabled |
+| `TEAM_TOO_LARGE` | `CREATE_TASK` or `NOTIFY` for a team: the team has more active members than one action can reach (48) |
+| `NO_ELIGIBLE_ADVISOR` | `HAND_OFF_TO_USER` or `NOTIFY` to a Bridge User, or `NOTIFY` for whoever attends the record's conversation: the Bridge User no longer exists in the workspace. `TRANSFER_TO_TEAM`: the team no longer exists or is disabled, does not take customer conversations, or none of its members can take the conversation now. The conversation stays as it was |
+| `TEMPLATE_NOT_AVAILABLE` | `SEND_WHATSAPP_TEMPLATE`: the template no longer exists or is not approved on the contact's WhatsApp line |
+| `MESSAGE_TOO_LONG` | `SEND_MESSAGE`: with its values filled in, the message is longer than WhatsApp allows |
+| `MESSAGE_EMPTY` | `SEND_MESSAGE`: with its values filled in, a text the message needs (its text, its body, a text header or a button) is blank |
+| `MESSAGE_NOT_BUILT` | `SEND_WHATSAPP_TEMPLATE` or `SEND_MESSAGE`: Bridge could not build the message, for example because the file of the template's header cannot be read |
 | `TIMEOUT` | Bridge did not answer in time, after several retries |
 | `NETWORK_ERROR` | Bridge could not be reached, after several retries |
 | `UNEXPECTED_ERROR` | An unexpected error, after several retries |
@@ -164,6 +179,7 @@ New codes can be added to both lists. The meaning of an existing code never chan
 - `pipeline_record.closed` is sent after its `pipeline_record.stage_changed`. When a delivery is retried, only the event that was not delivered is sent again, so `pipeline_record.closed` can arrive later than its `pipeline_record.stage_changed`.
 - Events of different records are not ordered. For one record, order its events by `timestamp`.
 - `pipeline_action.*` events arrive after the `pipeline_record.created`, `pipeline_record.stage_changed` or `pipeline_record.reopened` that ran the actions.
+- The `pipeline_action.*` events of one move are sent in the order the actions ran. A retried delivery can arrive after later events, so order them by `timestamp`.
 - Records that existed before you subscribed appear with their next change.
 
 ---
@@ -699,7 +715,7 @@ New codes can be added to both lists. The meaning of an existing code never chan
     "action": {
       "id": "6d1b8e4f-3a7c-4f92-b5e0-9c2d7a4f8b31",
       "type": "TRANSFER_TO_TEAM",
-      "failureReason": "ACTION_NOT_SUPPORTED"
+      "failureReason": "NO_ELIGIBLE_ADVISOR: BRIDGE_CONVERSATION_1008: No member of the team is online and available right now"
     },
     "trigger": "ACTION",
     "conversationId": "c8e1a4f7-5d2b-4c96-a0e3-9b7f2d6c1a58",
