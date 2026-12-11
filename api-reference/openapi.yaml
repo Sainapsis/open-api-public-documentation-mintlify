@@ -1001,6 +1001,11 @@ paths:
                     title: Opening Template In Flight
                     status: 409
                     code: BRIDGE_CONVERSATION_0613
+                TEMPLATE_NOT_SUPPORTED_ON_CHANNEL:
+                  value:
+                    title: Template Not Supported On Channel
+                    status: 409
+                    code: BRIDGE_CONVERSATION_0219
               schema:
                 $ref: '#/components/schemas/Problem'
           headers:
