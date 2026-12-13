@@ -225,6 +225,7 @@ Errores de las operaciones de conversaciones.
 | `BRIDGE_CONVERSATION_0211` | Max Participants Exceeded | La conversación debe respetar una cantidad máxima de participantes |
 | `BRIDGE_CONVERSATION_0212` | Max Initial Messages Exceeded | Se superó el máximo de mensajes iniciales |
 | `BRIDGE_CONVERSATION_0213` | Messages Not In Conversation | Los mensajes deben pertenecer a la misma conversación |
+| `BRIDGE_CONVERSATION_0219` | Template Not Supported On Channel | Las plantillas de proveedor solo se envían por WhatsApp y esta conversación no tiene ningún contacto de WhatsApp |
 | `BRIDGE_CONVERSATION_0406` | Template Cooldown Active | A un contacto de esta conversación ya se le envió una plantilla de marketing o de utilidad dentro del periodo de espera promocional del workspace; reintenta pasado el tiempo indicado |
 | `BRIDGE_CONVERSATION_0601` | Onboarding Template Not Found | No existe una plantilla indicada en el reemplazo de plantillas de inicio |
 | `BRIDGE_CONVERSATION_0602` | Onboarding Template Not In Workspace | Una plantilla indicada en el reemplazo de inicio pertenece a otro espacio de trabajo |
@@ -248,9 +249,10 @@ Al crear una conversación, `BRIDGE_CONVERSATION_0105` devuelve `409` con `extra
 - `0004`: la conversación está bloqueada o es una conversación fantasma (`status` `BLOCKED` o `GHOST` en `GET .../conversations/{conversationId}`), como una creada con `status` `GHOST` o por una campaña. No envíes plantillas a esa conversación; para escribirle al contacto, inicia una conversación con `POST .../conversations`.
 - `0609`: la conversación aún no tiene plantilla inicial y esta plantilla no es de marketing ni de utilidad. Envía una plantilla de marketing o de utilidad: pasa a ser la plantilla inicial.
 - `0613`: otra solicitud está abriendo la conversación con su plantilla inicial, o esa plantilla aún se está enviando. Reintenta en unos segundos: el bloqueo dura como máximo 120 segundos desde que se creó la plantilla inicial. Dos solicitudes que abren a la vez la misma conversación pendiente no pueden enviar las dos: una recibe este error, o `0406`. La primera solicitud ya abrió la conversación: envía de nuevo solo si aún necesitas una segunda plantilla.
+- `0219`: la conversación tiene contactos, pero ninguno en WhatsApp, como una conversación con solo contactos de Instagram o Messenger. Las plantillas de proveedor solo se envían por WhatsApp. No reintentes: envía plantillas a una conversación que tenga un contacto de WhatsApp. En una conversación con contactos en varios canales, la plantilla va solo a sus contactos de WhatsApp.
 - `0406`: a un contacto de esta conversación ya se le envió una plantilla de marketing o de utilidad dentro del periodo de espera promocional del workspace: otro envío ya lo tiene reservado. Bridge cuenta los envíos que registró o está registrando, no si WhatsApp los entregó. `extra.contactIds` lista esos contactos y `extra.retryAfterSeconds` es la espera más larga que queda, también en la cabecera `Retry-After`. Reintenta pasados esos segundos. Dos envíos de marketing o de utilidad que compiten por el mismo contacto en la misma conversación no pueden salir los dos: uno recibe este error.
 
-También devuelve `BRIDGE_CONVERSATION_0001` como `404` cuando la conversación no existe en tu workspace (envía el `conversationId` de una de tus conversaciones) y `BRIDGE_CONVERSATION_0201` como `422` cuando no tiene ningún contacto de WhatsApp (envía a una conversación que tenga uno: `GET .../conversations/{conversationId}` lista sus participantes).
+También devuelve `BRIDGE_CONVERSATION_0001` como `404` cuando la conversación no existe en tu workspace (envía el `conversationId` de una de tus conversaciones) y `BRIDGE_CONVERSATION_0201` como `422` cuando no tiene ningún contacto (envía a una conversación que tenga un contacto de WhatsApp: `GET .../conversations/{conversationId}` lista sus participantes).
 
 <a id="external-user-error-codes"></a>
 
