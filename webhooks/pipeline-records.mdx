@@ -1,8 +1,8 @@
 ---
 title: "Pipeline record events"
 sidebarTitle: "Pipeline records"
-description: "Webhook events for pipeline records and stage actions: event types, payload fields, triggers, close reasons and action result codes."
-keywords: ["webhook", "pipeline", "pipeline record", "stage", "stage action", "skipReason", "failureReason", "CRM"]
+description: "Webhook events for pipeline records, stage actions and time rules: event types, payload fields, triggers, close reasons and action result codes."
+keywords: ["webhook", "pipeline", "pipeline record", "stage", "stage action", "time rule", "skipReason", "failureReason", "CRM"]
 ---
 
 <span className="bridge-version-badge">v1</span>
@@ -24,9 +24,9 @@ Use the [pipeline records guide](/guides/pipeline-records) when your system also
 | `pipeline_record.reopened` | `pipeline_record` | A closed record went back to an open stage |
 | `pipeline_record.linked` | `pipeline_record` | A conversation was linked to the record |
 | `pipeline_record.unlinked` | `pipeline_record` | A conversation was unlinked from the record |
-| `pipeline_action.executed` | `pipeline_action` | A stage action ran |
-| `pipeline_action.failed` | `pipeline_action` | A stage action failed. `action.failureReason` says why |
-| `pipeline_action.skipped` | `pipeline_action` | A stage action did not apply and did not run. `action.skipReason` says why |
+| `pipeline_action.executed` | `pipeline_action` | A stage action or a time rule ran |
+| `pipeline_action.failed` | `pipeline_action` | A stage action or a time rule failed. `action.failureReason` says why |
+| `pipeline_action.skipped` | `pipeline_action` | A stage action or a time rule did not apply and did not run. `action.skipReason` says why |
 
 Each change produces one event, except a move into a final stage, which produces two: `pipeline_record.stage_changed`, then `pipeline_record.closed`. Both carry the same `payload`; the `eventId` of `pipeline_record.closed` ends in `:closed`.
 
@@ -59,12 +59,12 @@ Fields without a value are left out of the payload, except `record.values`, whic
 | `record.ownerId` | When the record has an owner | Bridge User who owns the record |
 | `record.externalId` | When the record has one | Your own identifier for the record |
 | `record.values` | All | The record's attribute values. See [Record values](#record-values) |
-| `action` | `pipeline_action.*` | The stage action and its result. See [Stage action events](#stage-action-events) |
+| `action` | `pipeline_action.*` | The stage action or time rule and its result. See [Stage action events](#stage-action-events) |
 | `previousStage` | Stage moves and `pipeline_record.reopened` | `id` of the stage the record left |
 | `reason` | Moves that carried a close reason | `id`, `label` and, when there is one, `note` of the close reason |
 | `trigger` | All | What caused the change. See [Triggers](#triggers) |
 | `conversationId`, `sessionId` | When the change happened in a conversation | The conversation and its session |
-| `author` | All | `id` and `type` of who made the change. Stage actions are made by the system |
+| `author` | All | `id` and `type` of who made the change. Stage actions and time rules are made by the system |
 
 ### Record values
 
@@ -87,14 +87,15 @@ Values recorded before Bridge described the attributes arrive with `label` and `
 | `ADVISOR` | A Bridge User working in the Bridge app |
 | `CONVERSATION_RELEASE` | A Bridge User releasing a conversation and closing its record at the same time |
 | `API` | The [REST API](/guides/pipeline-records) |
-| `ACTION` | A stage action. Every `pipeline_action.*` event has this trigger |
+| `ACTION` | A stage action. Every `pipeline_action.*` event of a stage action has this trigger |
 | `INBOUND_SESSION` | A conversation started by a contact, which created the record or was linked to it |
 | `CONTACT_MERGE` | A merge of two contacts: the record moved to the contact the merge kept, and `record.contactId` is that contact |
+| `TIME_RULE` | A time rule of the stage, which runs after some days in the stage or around a date of the record. Its `pipeline_action.*` events and the moves it makes have this trigger. See [Time rules](#time-rules) |
 | `UNKNOWN` | A cause this payload does not name yet. New triggers can be added |
 
 ### Close reasons
 
-`reason` is present when the move carried a close reason, for example when a record is closed as lost with the reason "Price". `reason.id` is the close reason of the pipeline, `reason.label` its text and `reason.note` the free text written with it. A move into a final stage can also have no close reason.
+`reason` is present when the move carried a close reason, for example when a record is closed as lost with the reason "Price". `reason.id` is the close reason of the pipeline, `reason.label` its text and `reason.note` the free text written with it. A move into a final stage can also have no close reason, for example a move made by a time rule.
 
 ---
 
@@ -110,8 +111,8 @@ The `action` object of a `pipeline_action.*` event:
 
 | Field | Meaning |
 | --- | --- |
-| `action.id` | The action of the stage that ran |
-| `action.type` | `RELEASE_CONVERSATION`, `HAND_OFF_TO_USER`, `TRANSFER_TO_TEAM`, `SET_SESSION_PRIORITY`, `CREATE_TASK`, `CREATE_IN_PIPELINE`, `NOTIFY`, `SEND_WHATSAPP_TEMPLATE`, `SEND_MESSAGE`, or `UNKNOWN` for a type this payload does not name yet. New types can be added |
+| `action.id` | The action of the stage that ran or, when `trigger` is `TIME_RULE`, the time rule |
+| `action.type` | `RELEASE_CONVERSATION`, `HAND_OFF_TO_USER`, `TRANSFER_TO_TEAM`, `SET_SESSION_PRIORITY`, `CREATE_TASK`, `CREATE_IN_PIPELINE`, `NOTIFY`, `SEND_WHATSAPP_TEMPLATE`, `SEND_MESSAGE`, `MOVE_TO_STAGE` when a time rule moves the record, or `UNKNOWN` for a type this payload does not name yet. New types can be added |
 | `action.refId` | What the action points to: the task or record it created, the message it sent, or, when it was skipped with `TASK_STILL_OPEN` or `CONTACT_HAS_OPEN_RECORD`, the task or record that is still open |
 | `action.skipReason` | Only on `pipeline_action.skipped`: why the action did not apply |
 | `action.failureReason` | Only on `pipeline_action.failed`: why the action failed |
@@ -122,7 +123,31 @@ The `action` object of a `pipeline_action.*` event:
 
 `HAND_OFF_TO_USER` and `TRANSFER_TO_TEAM` move the contact's conversation: the Bridge Users in it leave and the chosen Bridge User, or a member of the team, joins it. When every member of the team who can take it is busy, the conversation waits for the team and goes to the next one with room; the action counts as executed.
 
-`NOTIFY` writes a notice in the Notifications chat of the Bridge app for whoever attends the conversation, a Bridge User or every active member of a team. `SEND_WHATSAPP_TEMPLATE` sends an approved WhatsApp template to the contact, in the contact's language and on the contact's line, and `SEND_MESSAGE` sends the message composed in the stage: text, buttons or a link, and an image, a video or a document. When the contact's 24-hour window is closed, the message is delivered after the contact replies; the action counts as executed once the message is created.
+`NOTIFY` writes a notice in the Notifications chat of the Bridge app for whoever attends the conversation, a Bridge User or every active member of a team. `SEND_WHATSAPP_TEMPLATE` sends an approved WhatsApp template to the contact, in the contact's language and on the contact's line, and `SEND_MESSAGE` sends the message composed in the stage: text, buttons or a link, and an image, a video or a document. When the contact's 24-hour window is closed, the message is delivered after the contact replies; the action counts as executed once the message is created. When the contact's conversation was released, or the contact has none, `SEND_WHATSAPP_TEMPLATE` resumes it or starts one on the contact's line to send the template, unless a `RELEASE_CONVERSATION` of the same entry into the stage released it.
+
+### Time rules
+
+A stage can also have time rules, which act while a record waits in the stage: after a number of days in the stage, or, at 07:00 in the workspace's time zone, a number of days before or after a date of the record. A rule runs at most once each time a record enters the stage, and only for records that entered the stage after the rule was added. If the record leaves the stage first, the rule does not run and no event is sent.
+
+The result of a rule arrives as `pipeline_action.executed`, `pipeline_action.failed` or `pipeline_action.skipped` with `trigger` `TIME_RULE`. `action.id` is the id of the rule, and `action.type` says what the rule does:
+
+| `action.type` | What the time rule does |
+| --- | --- |
+| `NOTIFY` | Writes a notice in the Notifications chat of the Bridge app for the Bridge User attending the contact's conversation or, when nobody is, for the record's owner |
+| `SEND_WHATSAPP_TEMPLATE` | Sends an approved WhatsApp template to the contact, like the stage action and with the same results, for example `CONVERSATION_CONTROLLED_BY_AGENT` or `TEMPLATE_NOT_AVAILABLE`. When the contact's conversation was released, or the contact has none, Bridge resumes or starts one on the contact's line to send it |
+| `MOVE_TO_STAGE` | Moves the record to another stage of its pipeline. The rules of a final stage cannot move the record |
+
+A rule that notifies or moves runs between 07:00 and the workspace's closing time, on a day the workspace is open. A rule that sends a template runs within the [contact hours](#contact-hours). A rule due outside those hours runs at the next opening.
+
+A rule can be limited to contacts who have not replied. When the contact wrote after the record entered the stage, the rule is skipped with `CONTACT_REPLIED`.
+
+A move by a time rule arrives as `pipeline_record.stage_changed` with `trigger` `TIME_RULE` and, when the new stage is final, `pipeline_record.closed` with no `reason`. The actions of the new stage then run as on any other entry, with `trigger` `ACTION`.
+
+When the new stage needs data that the record or its contact lacks, the move waits. The first time, the rule is skipped with `REQUIRED_DATA_MISSING` and the Bridge User attending the conversation, or the record's owner, is told what is missing. The rule then tries again every day and whenever the record changes, without sending more events, until the record moves or leaves the stage. A `REQUIRED_DATA_MISSING` can therefore be followed by a `pipeline_action.executed` with the same `action.id`.
+
+### Contact hours
+
+When a record enters a stage through the API, a stage action or a time rule, `SEND_WHATSAPP_TEMPLATE` and `SEND_MESSAGE` send only within the workspace's contact hours: its business hours and, for a workspace in Colombia, only the hours the law allows for contacting customers. Outside them, the message waits for the next opening without holding back the actions after it, and its `pipeline_action.*` event arrives when it is sent. If the record leaves the stage first, nothing is sent and no event arrives. When the contact hours have no opening in the next 14 days, the action is skipped with `NO_SENDING_WINDOW`. Records that a Bridge User creates or moves, or that a conversation started by the contact creates, send their messages at once.
 
 ### Skip reasons
 
@@ -130,11 +155,11 @@ A skipped action is a normal outcome: the action did not apply to this record, s
 
 | `skipReason` | Meaning |
 | --- | --- |
-| `NO_ACTIVE_CONVERSATION` | The action needs a conversation of the contact and the contact has no active one |
+| `NO_ACTIVE_CONVERSATION` | The action needs a conversation of the contact and the contact has no active one. A `SEND_WHATSAPP_TEMPLATE` is skipped this way only when Bridge finds no line of the contact to start one on |
 | `NO_OPEN_SESSION` | The action needs the record's open conversation and the record has none. A `CREATE_TASK` or `NOTIFY` for whoever attends the conversation is skipped this way only when the record never had a conversation |
 | `SESSION_CLOSED` | `SET_SESSION_PRIORITY`: the conversation closed before the priority could be set |
 | `ALREADY_RELEASED` | `RELEASE_CONVERSATION`: the conversation had already been released |
-| `CONVERSATION_NOT_ACTIVE` | `HAND_OFF_TO_USER`, `TRANSFER_TO_TEAM`, `SEND_WHATSAPP_TEMPLATE` or `SEND_MESSAGE`: the contact's conversation had already been released, so nobody was moved and nothing was sent |
+| `CONVERSATION_NOT_ACTIVE` | `HAND_OFF_TO_USER`, `TRANSFER_TO_TEAM` or `SEND_MESSAGE`: the contact's conversation had already been released, so nobody was moved and nothing was sent. `SEND_WHATSAPP_TEMPLATE`: a `RELEASE_CONVERSATION` of the same entry into the stage released the conversation, or Bridge found no line of the contact to resume it on, so nothing was sent |
 | `CONVERSATION_CONTROLLED_BY_AGENT` | `SEND_WHATSAPP_TEMPLATE` or `SEND_MESSAGE`: an AI agent is attending the conversation, so nothing was sent |
 | `OTHER_OPEN_RECORDS` | `RELEASE_CONVERSATION`: the conversation stays open because the contact has another open record. The records the same move creates with `CREATE_IN_PIPELINE`, and the ones those records create in turn, do not count |
 | `RELEASE_BY_ADVISOR` | `RELEASE_CONVERSATION`: a Bridge User released the conversation from the Bridge app, so the action had nothing left to do |
@@ -142,6 +167,10 @@ A skipped action is a normal outcome: the action did not apply to this record, s
 | `ASSIGNEE_NOT_RESOLVED` | `CREATE_TASK` or `NOTIFY` for whoever attends the record's conversation: nobody did, after several retries while the conversation was open, or at once when it was closed |
 | `TEAM_HAS_NO_MEMBERS` | `CREATE_TASK` or `NOTIFY` for a team: the team has no active members |
 | `CONTACT_HAS_OPEN_RECORD` | `CREATE_IN_PIPELINE` into a pipeline that allows one open record per contact: the contact already has one there. `action.refId` is that record |
+| `CONTACT_REPLIED` | A time rule limited to contacts who have not replied: the contact wrote after the record entered the stage |
+| `NO_RECIPIENT` | `NOTIFY` of a time rule: nobody attends the contact's conversation and the record has no owner, so nobody was notified |
+| `REQUIRED_DATA_MISSING` | `MOVE_TO_STAGE`: the new stage needs data that the record or its contact lacks. The rule keeps waiting and moves the record once the data is complete; this event is sent only the first time |
+| `NO_SENDING_WINDOW` | `SEND_WHATSAPP_TEMPLATE` or `SEND_MESSAGE` waiting for the [contact hours](#contact-hours): they have no opening in the next 14 days, so nothing was sent |
 
 ### Failure reasons
 
@@ -180,6 +209,7 @@ New codes can be added to both lists. The meaning of an existing code never chan
 - Events of different records are not ordered. For one record, order its events by `timestamp`.
 - `pipeline_action.*` events arrive after the `pipeline_record.created`, `pipeline_record.stage_changed` or `pipeline_record.reopened` that ran the actions.
 - The `pipeline_action.*` events of one move are sent in the order the actions ran. A retried delivery can arrive after later events, so order them by `timestamp`.
+- The `pipeline_action.*` events of a time rule, and of a message that waits for the contact hours, arrive when they run, which can be days after the record entered the stage.
 - Records that existed before you subscribed appear with their next change.
 
 ---
@@ -775,6 +805,59 @@ New codes can be added to both lists. The meaning of an existing code never chan
     "trigger": "ACTION",
     "conversationId": "c8e1a4f7-5d2b-4c96-a0e3-9b7f2d6c1a58",
     "sessionId": "e3f9b6d2-7a1c-4e85-b4f0-8d2a5c9e3b16",
+    "author": {
+      "id": "pipelines-action-engine",
+      "type": "CORE_SYSTEM"
+    }
+  }
+}
+```
+
+```json Time rule skipped
+{
+  "eventId": "b1d5e8a2c7f4",
+  "eventType": "pipeline_action.skipped",
+  "entity": "pipeline_action",
+  "workspaceId": "3b1f6c2e-9a4d-4e7b-8c21-5d0f7a9e1b42",
+  "timestamp": "2026-11-12T12:00:00.345Z",
+  "payload": {
+    "record": {
+      "id": "9c4e2a71-3f58-4b0d-a6e2-1d7b8c5f0e93",
+      "name": "ACME - Licenses 2027",
+      "pipeline": {
+        "id": "f2a8d1c4-6b3e-4f9a-b7d0-2c5e8a1f4d36",
+        "version": 3,
+        "label": "B2B Sales"
+      },
+      "stage": {
+        "id": "1a6d9f3b-4c8e-4b27-9f05-3e7c1a8d6b40",
+        "label": "Negotiation",
+        "state": "OPEN"
+      },
+      "contactId": "a71c5e3d-2b9f-4d08-8e46-0f3a9b7c1d52",
+      "ownerId": "d4b2f8a6-1e7c-4a39-b5d0-6c8e2f1a9b74",
+      "externalId": "CRM-88412",
+      "values": [
+        {
+          "id": "8d3f1a6c-2e7b-4c95-a1d4-6f0b9e3c7a28",
+          "label": "Amount",
+          "type": "CURRENCY",
+          "value": 12500000
+        },
+        {
+          "id": "b5e9c2a7-4d1f-4b83-9e60-1c7a3f8d5b42",
+          "label": "Probability",
+          "type": "PERCENT",
+          "value": 62.5
+        }
+      ]
+    },
+    "action": {
+      "id": "5f2c8a1e-7b4d-4e93-a6c0-3d9b1f7e2a58",
+      "type": "MOVE_TO_STAGE",
+      "skipReason": "REQUIRED_DATA_MISSING"
+    },
+    "trigger": "TIME_RULE",
     "author": {
       "id": "pipelines-action-engine",
       "type": "CORE_SYSTEM"

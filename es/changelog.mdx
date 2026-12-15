@@ -11,6 +11,22 @@ keywords: ["registro de cambios", "cambio incompatible", "obsolescencia", "migra
 
 Aquí se muestran los cambios que afectan las llamadas que ya haces, del más reciente al más antiguo. Los cambios aditivos —un endpoint nuevo o un campo opcional nuevo— no se incluyen salvo que reemplacen algo que se retirará; aparecen en la [referencia de la API REST](/es/api-reference/health/comprobar-estado) cuando se publican.
 
+<a id="time-rules-in-pipeline-record-webhooks"></a>
+
+## Reglas de tiempo en los webhooks de registros de pipeline
+
+En los webhooks `pipeline_records` (`v1`), una etapa ahora puede tener reglas de tiempo: tras unos días en la etapa, o alrededor de una fecha del registro, una regla avisa a un Bridge User, envía una plantilla de WhatsApp al contacto o mueve el registro a otra etapa.
+
+- **Cambió:** los eventos `pipeline_action.*` ya no vienen solo de acciones de etapa. Los eventos de una regla de tiempo traen `trigger: "TIME_RULE"`, y su `action.id` es el id de la regla. Si lees cada evento `pipeline_action.*` como una acción de etapa, revisa `trigger`.
+- **Cambió:** cuando un registro entra a una etapa por la API, por una acción de etapa o por una regla de tiempo, `SEND_WHATSAPP_TEMPLATE` y `SEND_MESSAGE` esperan el horario de contacto del workspace, así que sus eventos `pipeline_action.*` pueden llegar más tarde que el movimiento.
+- **Cambió:** una acción de etapa `SEND_WHATSAPP_TEMPLATE` ya no omite a un contacto cuya conversación se liberó, o que no tiene ninguna: retoma la conversación, o inicia una por la línea del contacto, y envía la plantilla. Se omite con `CONVERSATION_NOT_ACTIVE` o `NO_ACTIVE_CONVERSATION` solo cuando un `RELEASE_CONVERSATION` de la misma entrada a la etapa liberó la conversación, o Bridge no encuentra una línea del contacto. Si cuentas esas omisiones, espera `pipeline_action.executed` en su lugar.
+- **Nuevo:** un movimiento hecho por una regla de tiempo llega como `pipeline_record.stage_changed` con `trigger: "TIME_RULE"` y, en una etapa final, como `pipeline_record.closed` sin `reason`. Su resultado llega con `action.type: "MOVE_TO_STAGE"`.
+- **Nuevo:** los motivos de omisión `CONTACT_REPLIED`, `NO_RECIPIENT`, `REQUIRED_DATA_MISSING` y `NO_SENDING_WINDOW`. Un `REQUIRED_DATA_MISSING` no es definitivo: la regla sigue esperando y más tarde puede enviar `pipeline_action.executed` con el mismo `action.id`.
+
+Consulta [Reglas de tiempo](/es/webhooks/pipeline-records#time-rules).
+
+---
+
 <a id="the-release-stage-action-is-renamed-in-pipeline-record-webhooks"></a>
 
 ## La acción de etapa que libera la conversación cambia de nombre en los webhooks de registros de pipeline

@@ -695,7 +695,7 @@ Os campos sem valor não aparecem no payload. `recipientsCC` e `recipientsBCC` l
 
 <span className="bridge-version-badge">v1</span>
 
-Enviadas quando um registro de pipeline muda e quando uma ação de etapa é executada. [Eventos de registros de pipeline](/pt-br/webhooks/pipeline-records) descreve cada campo, `trigger`, motivo de fechamento e código de resultado das ações, com um exemplo de cada tipo de evento.
+Enviadas quando um registro de pipeline muda e quando uma ação de etapa ou uma regra de tempo é executada. [Eventos de registros de pipeline](/pt-br/webhooks/pipeline-records) descreve cada campo, `trigger`, motivo de fechamento e código de resultado das ações, com um exemplo de cada tipo de evento.
 
 <Tabs>
   <Tab title="Tipos de evento">
@@ -708,9 +708,9 @@ Enviadas quando um registro de pipeline muda e quando uma ação de etapa é exe
     | `pipeline_record.reopened` | Um registro fechado voltou para uma etapa aberta |
     | `pipeline_record.linked` | Uma conversa foi vinculada ao registro |
     | `pipeline_record.unlinked` | Uma conversa foi desvinculada do registro |
-    | `pipeline_action.executed` | Uma ação de etapa foi executada |
-    | `pipeline_action.failed` | Uma ação de etapa falhou |
-    | `pipeline_action.skipped` | Uma ação de etapa não se aplicava e não foi executada |
+    | `pipeline_action.executed` | Uma ação de etapa ou uma regra de tempo foi executada |
+    | `pipeline_action.failed` | Uma ação de etapa ou uma regra de tempo falhou |
+    | `pipeline_action.skipped` | Uma ação de etapa ou uma regra de tempo não se aplicava e não foi executada |
   </Tab>
   <Tab title="Exemplo de payload">
     ```json
