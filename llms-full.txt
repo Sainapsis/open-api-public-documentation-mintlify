@@ -1361,7 +1361,7 @@ A pipeline record follows one piece of work for a Contact, such as a sales oppor
 
 - Get a server-side API Key from [Authentication](https://docs.bridge.new/credentials.md) and send it in `x-api-key`, as with every other operation. The `workspaceId` in the path must be the workspace of that key. Any other workspace is refused with `403` `BRIDGE_CORE_0301`, and nothing is read or written.
 - Pipelines must be enabled for the workspace. Otherwise every operation answers `403` `BRIDGE_PIPELINE_0301`.
-- [Retrieve the pipeline](https://docs.bridge.new/api-reference/pipelines-api/retrieve-a-pipeline-with-its-stages-and-attributes.md) you write to. It lists the `stageId` values, the attribute ids you use as `values` keys and the active close reasons. [List the pipelines](https://docs.bridge.new/api-reference/pipelines-api/list-the-pipelines-of-a-workspace.md) to find its id.
+- [Retrieve the pipeline](https://docs.bridge.new/api-reference/pipelines-api/retrieve-a-pipeline-with-its-stages-and-attributes.md) you write to. It lists the `stageId` values, the attribute ids you use as `values` keys and, on each final stage, the close reasons a move there accepts. [List the pipelines](https://docs.bridge.new/api-reference/pipelines-api/list-the-pipelines-of-a-workspace.md) to find its id.
 
 ```json 403 BRIDGE_CORE_0301
 {
@@ -1389,7 +1389,7 @@ A pipeline record follows one piece of work for a Contact, such as a sales oppor
 
 Name the Contact with exactly one of `contact.id`, `contact.phone` or `contact.email`. Bridge finds the Contact the same way as [contact lookup](https://docs.bridge.new/api-reference/contacts-api/retrieve-a-contact-by-an-identifier.md); a Contact merged into another one resolves to the Contact that replaced it. The Contact is never created: when it does not exist the request fails with `404` `BRIDGE_EXTERNAL_0001`, so [create the Contact](https://docs.bridge.new/api-reference/contacts-api/create-a-new-contact.md) first and retry.
 
-Without `pipelineId` the record goes to the workspace's default pipeline, and without `stageId` to the pipeline's initial stage. A final stage is refused at creation. A pipeline set not to accept records from the API refuses the creation with `403` `BRIDGE_PIPELINE_0317`.
+Without `pipelineId` the record goes to the default pipeline: the pipeline that receives new conversations started by Contacts, which [the list of pipelines](https://docs.bridge.new/api-reference/pipelines-api/list-the-pipelines-of-a-workspace.md) marks with `isDefault: true`. When no pipeline receives them, the request fails with `422` `BRIDGE_PIPELINE_0320`: send `pipelineId`. Without `stageId` the record goes to the pipeline's initial stage. A final stage is refused at creation. A pipeline set not to accept records from the API refuses the creation with `403` `BRIDGE_PIPELINE_0317`.
 
 ```bash
 curl --fail-with-body --request POST \
@@ -1446,7 +1446,9 @@ A created record answers `201` with a `Location` header and the record. Keep its
 
 ### Link the record to your own id
 
-Send `externalId` with the id the record has in your system. A pipeline holds **one record per `externalId`**: a second creation with the same `externalId` in the same pipeline fails with `409` `BRIDGE_PIPELINE_0003`, and `extra.recordId` is the record that already has it. Read that record instead of creating another one. To find it later, [list records](https://docs.bridge.new/api-reference/pipeline-records-api/list-pipeline-records.md) with `externalId` (and `pipelineId` when it is not the default pipeline).
+Send `externalId` with the id the record has in your system. A pipeline holds **one record per `externalId`**: a second creation with the same `externalId` in the same pipeline fails with `409` `BRIDGE_PIPELINE_0003`, and `extra.recordId` is the record that already has it. Read that record instead of creating another one. To find it later, [list records](https://docs.bridge.new/api-reference/pipeline-records-api/list-pipeline-records.md) with `externalId` (and `pipelineId` when it is not the default pipeline). Without `pipelineId`, that list also fails with `422` `BRIDGE_PIPELINE_0320` when the workspace has no default pipeline.
+
+When a pipeline is deleted in Bridge, its open records are closed and continue as new records in another pipeline. The new records have no `externalId`. See [Deleted stages and pipelines](https://docs.bridge.new/webhooks/pipeline-records.md#deleted-stages-and-pipelines).
 
 The record id is chosen by Bridge; the request body has no field to set it.
 
@@ -1534,7 +1536,7 @@ Every record has a `revision` that goes up by one each time the record changes. 
 
 ## Move, close and reopen
 
-[Move the record](https://docs.bridge.new/api-reference/pipeline-records-api/move-a-pipeline-record-to-another-stage.md) with the `stageId` of a stage of the pipeline version it follows. Moving it to a **final stage closes it**. A move to a final stage can carry `reasonId`, one of the active close reasons of the pipeline, and a `reasonNote` of up to 500 characters, which needs `reasonId`. The close reason is optional: without one, the record closes with `closeReason: null`.
+[Move the record](https://docs.bridge.new/api-reference/pipeline-records-api/move-a-pipeline-record-to-another-stage.md) with the `stageId` of a stage of the pipeline version it follows. Moving it to a **final stage closes it**. Each final stage has its own close reasons, listed on that stage when you [retrieve the pipeline](https://docs.bridge.new/api-reference/pipelines-api/retrieve-a-pipeline-with-its-stages-and-attributes.md). A move to a final stage can carry `reasonId`, one of the close reasons of that stage, and a `reasonNote` of up to 500 characters, which needs `reasonId`. A final stage that asks for a close reason also offers `OTHER`, listed last, which needs a `reasonNote` that explains it. A final stage that does not ask for one accepts no `reasonId`. The close reason is optional: without one, the record closes with `closeReason: null`.
 
 ```bash
 curl --fail-with-body --request POST \
@@ -1548,7 +1550,7 @@ curl --fail-with-body --request POST \
   }'
 ```
 
-The answer is `200` with the record. A closed record has `state: "FINAL"`, `closedAt` and, when the move carried one, `closeReason` with the `id`, `label` and `note` of the reason.
+The answer is `200` with the record. A closed record has `state: "FINAL"`, `closedAt` and, when the move carried one, `closeReason` with the `id`, `label` and `note` of the reason. A record closed with `OTHER` has `closeReason` `{ "id": "OTHER", "label": "Other", "note": ... }`, with the note you sent.
 
 | Problem | Answer |
 | --- | --- |
@@ -1556,7 +1558,9 @@ The answer is `200` with the record. A closed record has `state: "FINAL"`, `clos
 | The record is closed | `409` `BRIDGE_PIPELINE_0306`: reopen it first |
 | The stage is not in the record's pipeline version | `422` `BRIDGE_PIPELINE_0311`, with `errRecordStage` in `extra.errors` |
 | A close reason or note on a move to an open stage | `422` `BRIDGE_PIPELINE_0311`, with `errReasonOnlyFinal` in `extra.errors` |
-| The close reason does not exist, or is retired | `422` `BRIDGE_PIPELINE_0315`, or `422` `BRIDGE_PIPELINE_0314` |
+| The final stage does not offer that close reason, or does not ask for one | `422` `BRIDGE_PIPELINE_0315` |
+| The close reason of the final stage is retired | `422` `BRIDGE_PIPELINE_0314` |
+| `OTHER` without a `reasonNote` | `422` `BRIDGE_PIPELINE_0311`, with `errReasonNote` in `extra.errors` |
 | The stage requires a complete Contact | `422` `BRIDGE_PIPELINE_0305`; `extra.missing` names what the Contact lacks |
 
 [Reopen a closed record](https://docs.bridge.new/api-reference/pipeline-records-api/reopen-a-closed-pipeline-record.md) to take it back to the open stage it was in before it was closed; its close reason is cleared. When its history names no open stage of its version, the record goes to the pipeline's initial stage. The body is optional and only takes `expectedRevision`. Reopening an open record fails with `409` `BRIDGE_PIPELINE_0307`.
@@ -1567,7 +1571,7 @@ The answer is `200` with the record. A closed record has `state: "FINAL"`, `clos
 
   A stage can have actions, such as creating a task or creating a record in another pipeline. They run **every time a record enters the stage**: when it is created in the stage, when it is moved to it and when it is reopened into it. That includes every record you create through the API, so a bulk import into a stage with actions runs them once per record. Check the actions of the stage before an import.
 
-The actions run after the API answers; the response does not wait for them. Their results arrive as [`pipeline_action.*` webhook events](https://docs.bridge.new/webhooks/pipeline-records.md#stage-action-events).
+The actions run after the API answers; the response does not wait for them. Their results arrive as [`pipeline_action.*` webhook events](https://docs.bridge.new/webhooks/pipeline-records.md#stage-action-events). A record that Bridge moves because a stage or a pipeline was deleted runs no actions.
 
 ## Errors and limits
 
@@ -2382,10 +2386,11 @@ Error codes for the pipelines and pipeline records operations. See [Create and m
 | `BRIDGE_PIPELINE_0306` | 409 | Pipeline Record Not Open | The record is closed. Reopen it before moving it |
 | `BRIDGE_PIPELINE_0307` | 409 | Pipeline Record Not Final | Only a closed record can be reopened |
 | `BRIDGE_PIPELINE_0311` | 422 | Pipeline Record Validation Failed | The record is not valid. `extra.errors` lists every problem, each with `path`, `code` and `message` |
-| `BRIDGE_PIPELINE_0314` | 422 | Close Reason Retired | The close reason is retired. Use an active one from the pipeline |
-| `BRIDGE_PIPELINE_0315` | 422 | Close Reason Not Found | The close reason does not exist in the pipeline |
+| `BRIDGE_PIPELINE_0314` | 422 | Close Reason Retired | The close reason of the final stage is retired. Use one of the close reasons that stage lists |
+| `BRIDGE_PIPELINE_0315` | 422 | Close Reason Not Found | The final stage does not offer this close reason, or does not ask for one. Use one of the close reasons that stage lists, or send none |
 | `BRIDGE_PIPELINE_0317` | 403 | Pipeline Entry Disabled | The pipeline does not accept records created through the API |
 | `BRIDGE_PIPELINE_0318` | 409 | Contact Has Open Record | The pipeline allows one open record per Contact and the Contact already has one. `extra.openRecordId` is that record: work on it instead |
+| `BRIDGE_PIPELINE_0320` | 422 | Default Pipeline Not Set | The request names no pipeline and no pipeline of the workspace receives new conversations started by Contacts. Send `pipelineId` |
 | `BRIDGE_PIPELINE_0401` | 409 | Idempotency Request In Progress | A request with this `Idempotency-Key` is still running. Retry after a pause; if it keeps failing, retry with a new key |
 | `BRIDGE_PIPELINE_0402` | 422 | Idempotency Key Reused | The `Idempotency-Key` was already used with a different request. Use a new key for a new change |
 
@@ -2398,7 +2403,7 @@ Error codes for the pipelines and pipeline records operations. See [Create and m
 | `errRecordValue` | A value does not match its attribute's type |
 | `errRecordValueKey` | A `values` key is not an attribute of the record in the pipeline version |
 | `errRecordNoChange` | The update changes nothing |
-| `errReasonNote` | `reasonNote` is too long or was sent without `reasonId` |
+| `errReasonNote` | `reasonNote` is too long or was sent without `reasonId`, or `reasonId` is `OTHER` and `reasonNote` is missing or blank |
 | `errReasonOnlyFinal` | A close reason or note was sent on a move to an open stage |
 
 The pipelines operations also return `403` `BRIDGE_CORE_0301` when the `workspaceId` in the path is not the workspace of the API Key, `404` `BRIDGE_EXTERNAL_0001` when the Contact does not exist, `404` `BRIDGE_WORKSPACE_0001`, `400` `BRIDGE_CORE_0104` for an invalid cursor, and `429` `BRIDGE_RATE_LIMIT_0001`.
@@ -2525,6 +2530,21 @@ Changes to the Bridge API that affect your integration, newest first.
 ## Overview
 
 Changes that affect the calls you already make, newest first. Additive changes — a new endpoint, a new optional field — are not listed here unless they replace something being removed; they appear in the [REST API](https://docs.bridge.new/api-reference/health/health-check.md) reference when they ship.
+
+## Close reasons per stage and relocated pipeline records
+
+In the pipeline records API and in `pipeline_records` webhooks (`v1`), close reasons belong to each final stage, the default pipeline is the one that receives new conversations, and Bridge moves the open records of a deleted stage or pipeline.
+
+- **Changed:** a move to a final stage takes a `reasonId` that the stage offers; a reason of another stage is refused with `422` `BRIDGE_PIPELINE_0315`. A final stage that asks for a reason also offers `OTHER`, which needs a `reasonNote`; without one the move is refused with `422` `BRIDGE_PIPELINE_0311` and `errReasonNote`. A record closed with `OTHER` carries `{ "id": "OTHER", "label": "Other", "note": ... }` in `closeReason` and in the webhook `reason`.
+- **Deprecated:** the top-level `closeReasons` of a pipeline. It lists the active reasons of every final stage that asks for one, without `OTHER`. Read the close reasons of each final stage instead.
+- **Changed:** without `pipelineId`, creating a record and listing records by `externalId` use the pipeline that receives new conversations started by Contacts, marked `isDefault: true`. When no pipeline receives them, both fail with `422` `BRIDGE_PIPELINE_0320`. Send `pipelineId` to choose the pipeline.
+- **Added:** the trigger `RELOCATION`. A record of a deleted stage arrives as `pipeline_record.stage_changed` in the stage that replaces it. A record of a deleted pipeline is closed with `pipeline_record.updated`, without `pipeline_record.closed`, and continues as a new record in another pipeline with `pipeline_record.created`. If you detect closed records only through `pipeline_record.closed`, also check `record.stage.state` in `pipeline_record.updated`.
+- **Added:** `record.successorRecordId` and `record.fromRecordId` in `pipeline_record.*` webhooks. The record closed because its pipeline was deleted names the record that continues it, and that record names the one it came from. `fromRecordId` is also set on a record created by a `CREATE_IN_PIPELINE` stage action, with the record whose action created it.
+- **Fixed:** the `order` of a pipeline's stages starts at 0, not 1.
+
+See [Deleted stages and pipelines](https://docs.bridge.new/webhooks/pipeline-records.md#deleted-stages-and-pipelines) and [Move, close and reopen](https://docs.bridge.new/guides/pipeline-records.md#move-close-and-reopen).
+
+---
 
 ## Time rules in pipeline record webhooks
 
@@ -3907,7 +3927,7 @@ Triggered when a pipeline record changes and when a stage action or a time rule 
     | `pipeline_record.created` | A record was created |
     | `pipeline_record.stage_changed` | A record moved to another stage |
     | `pipeline_record.closed` | A record moved into a final stage; sent right after its `pipeline_record.stage_changed` |
-    | `pipeline_record.updated` | The record's values changed |
+    | `pipeline_record.updated` | The record's values changed, or the record was closed because its pipeline was deleted |
     | `pipeline_record.reopened` | A closed record went back to an open stage |
     | `pipeline_record.linked` | A conversation was linked to the record |
     | `pipeline_record.unlinked` | A conversation was unlinked from the record |
@@ -4133,7 +4153,7 @@ Triggered when a LeadScout session is created, changes stage or other tracked de
 
 Source: https://docs.bridge.new/webhooks/pipeline-records
 
-Webhook events for pipeline records, stage actions and time rules: event types, payload fields, triggers, close reasons and action result codes.
+Webhook events for pipeline records, stage actions and time rules: event types, payload fields, triggers, close reasons, deleted stages and pipelines, and action result codes.
 
 v1
 
@@ -4150,7 +4170,7 @@ Use the [pipeline records guide](https://docs.bridge.new/guides/pipeline-records
 | `pipeline_record.created` | `pipeline_record` | A record was created |
 | `pipeline_record.stage_changed` | `pipeline_record` | A record moved to another stage |
 | `pipeline_record.closed` | `pipeline_record` | The move landed in a final stage. Sent right after its `pipeline_record.stage_changed`, with the same payload |
-| `pipeline_record.updated` | `pipeline_record` | The record's values changed |
+| `pipeline_record.updated` | `pipeline_record` | The record's values changed, or the record was closed because its pipeline was deleted |
 | `pipeline_record.reopened` | `pipeline_record` | A closed record went back to an open stage |
 | `pipeline_record.linked` | `pipeline_record` | A conversation was linked to the record |
 | `pipeline_record.unlinked` | `pipeline_record` | A conversation was unlinked from the record |
@@ -4158,7 +4178,7 @@ Use the [pipeline records guide](https://docs.bridge.new/guides/pipeline-records
 | `pipeline_action.failed` | `pipeline_action` | A stage action or a time rule failed. `action.failureReason` says why |
 | `pipeline_action.skipped` | `pipeline_action` | A stage action or a time rule did not apply and did not run. `action.skipReason` says why |
 
-Each change produces one event, except a move into a final stage, which produces two: `pipeline_record.stage_changed`, then `pipeline_record.closed`. Both carry the same `payload`; the `eventId` of `pipeline_record.closed` ends in `:closed`.
+Each change produces one event, except a move into a final stage, which produces two: `pipeline_record.stage_changed`, then `pipeline_record.closed`. Both carry the same `payload`; the `eventId` of `pipeline_record.closed` ends in `:closed`. A record closed because its pipeline was deleted sends only `pipeline_record.updated`; see [Deleted stages and pipelines](https://docs.bridge.new/webhooks/pipeline-records.md#deleted-stages-and-pipelines).
 
 ---
 
@@ -4184,10 +4204,12 @@ Fields without a value are left out of the payload, except `record.values`, whic
 | `record.id` | All | Record identifier, the `id` of the [pipeline records API](https://docs.bridge.new/api-reference/pipeline-records-api/retrieve-a-pipeline-record.md) |
 | `record.name` | All | Record name |
 | `record.pipeline` | All | `id`, `version` and `label` of the pipeline the record belongs to |
-| `record.stage` | All | `id`, `label` and `state` of the stage the record is in after the change. `state` is `OPEN` or `FINAL` |
+| `record.stage` | All | `id`, `label` and `state` of the stage the record is in after the change. `state` is `FINAL` when the record is closed and `OPEN` otherwise |
 | `record.contactId` | All | Contact the record belongs to |
 | `record.ownerId` | When the record has an owner | Bridge User who owns the record |
 | `record.externalId` | When the record has one | Your own identifier for the record |
+| `record.fromRecordId` | When the record came from another record | `id` of the record it came from: the record whose `CREATE_IN_PIPELINE` stage action created it, or the closed record it continues after a pipeline was deleted |
+| `record.successorRecordId` | When the record was closed because its pipeline was deleted | `id` of the record that continues it in another pipeline |
 | `record.values` | All | The record's attribute values. See [Record values](https://docs.bridge.new/webhooks/pipeline-records.md#record-values) |
 | `action` | `pipeline_action.*` | The stage action or time rule and its result. See [Stage action events](https://docs.bridge.new/webhooks/pipeline-records.md#stage-action-events) |
 | `previousStage` | Stage moves and `pipeline_record.reopened` | `id` of the stage the record left |
@@ -4221,17 +4243,30 @@ Values recorded before Bridge described the attributes arrive with `label` and `
 | `INBOUND_SESSION` | A conversation started by a contact, which created the record or was linked to it |
 | `CONTACT_MERGE` | A merge of two contacts: the record moved to the contact the merge kept, and `record.contactId` is that contact |
 | `TIME_RULE` | A time rule of the stage, which runs after some days in the stage or around a date of the record. Its `pipeline_action.*` events and the moves it makes have this trigger. See [Time rules](https://docs.bridge.new/webhooks/pipeline-records.md#time-rules) |
+| `RELOCATION` | The deletion of the stage or the pipeline the record was open in: Bridge moved the record to another stage, or closed it and continued it in another pipeline. See [Deleted stages and pipelines](https://docs.bridge.new/webhooks/pipeline-records.md#deleted-stages-and-pipelines) |
 | `UNKNOWN` | A cause this payload does not name yet. New triggers can be added |
 
 ### Close reasons
 
-`reason` is present when the move carried a close reason, for example when a record is closed as lost with the reason "Price". `reason.id` is the close reason of the pipeline, `reason.label` its text and `reason.note` the free text written with it. A move into a final stage can also have no close reason, for example a move made by a time rule.
+`reason` is present when the move carried a close reason, for example when a record is closed as lost with the reason "Price". Each final stage has its own close reasons. `reason.id` is one of the reasons of the final stage the record moved to, `reason.label` its text when the record was closed and `reason.note` the free text written with it.
+
+A final stage that asks for a close reason also offers `OTHER`, which always comes with a note:
+
+```json
+{
+  "id": "OTHER",
+  "label": "Other",
+  "note": "The customer moved abroad"
+}
+```
+
+A move into a final stage can also have no close reason, for example a move made by a time rule, or a move into a final stage that does not ask for one.
 
 ---
 
 ## Stage action events
 
-The actions of a stage run **every time a record enters the stage**: when it is created in it, when it moves to it and when it is reopened into it. That includes records created in bulk, so a large import into a stage with actions produces one action event per record and action.
+The actions of a stage run **every time a record enters the stage**: when it is created in it, when it moves to it and when it is reopened into it. That includes records created in bulk, so a large import into a stage with actions produces one action event per record and action. The one exception is a record that Bridge moves because a stage or a pipeline was deleted; see [Deleted stages and pipelines](https://docs.bridge.new/webhooks/pipeline-records.md#deleted-stages-and-pipelines).
 
 The actions run one after another, in the order the stage lists them. An action that fails or is skipped does not stop the next one.
 
@@ -4329,6 +4364,39 @@ A skipped action is a normal outcome: the action did not apply to this record, s
 | `UNEXPECTED_ERROR` | An unexpected error, after several retries |
 
 New codes can be added to both lists. The meaning of an existing code never changes, so treat an unknown code as "did not run" and keep processing.
+
+---
+
+## Deleted stages and pipelines
+
+A stage or a pipeline can be deleted in Bridge while it still has open records. Bridge then moves each open record and sends its events with `trigger` `RELOCATION`. Closed records are not moved.
+
+| What was deleted | Events for each open record |
+| --- | --- |
+| A stage | `pipeline_record.stage_changed`. `record.stage` is the stage chosen when the stage was deleted, never a final stage, so no `pipeline_record.closed` follows. `previousStage.id` is the deleted stage, and `record.pipeline.version` is the version of the pipeline the record follows now |
+| A pipeline | `pipeline_record.updated` for the record, closed where it is: `record.stage` is still the stage it was in, `record.stage.state` is `FINAL`, and there is no `reason` and no `pipeline_record.closed`. And `pipeline_record.created` for a new record in the first stage of the pipeline chosen when the pipeline was deleted |
+
+A moved record keeps each value whose attribute has the same `id` and `type` in the version it follows now and that is still valid there, for example a `LIST` value that is still one of the options; the other values are dropped. The new record of a deleted pipeline has the same Contact and name as the closed one, and the same owner unless that Bridge User was removed from the workspace. It keeps the values of the closed record by the same rule, and it has no `externalId`. The events link the two records: `record.successorRecordId` of the closed record is the `id` of the new record, and `record.fromRecordId` of the new record is the `id` of the closed one. They belong to different records, so they can arrive in any order.
+
+```json pipeline_record.updated
+{
+  "record": {
+    "id": "9c4e2a71-3f58-4b0d-a6e2-1d7b8c5f0e93",
+    "successorRecordId": "3d8f6b2e-7c14-5a90-b2e6-4f1c9d7a0e58"
+  }
+}
+```
+
+```json pipeline_record.created
+{
+  "record": {
+    "id": "3d8f6b2e-7c14-5a90-b2e6-4f1c9d7a0e58",
+    "fromRecordId": "9c4e2a71-3f58-4b0d-a6e2-1d7b8c5f0e93"
+  }
+}
+```
+
+No stage action or time rule runs for these moves, so no `pipeline_action.*` event follows them.
 
 ---
 
@@ -7932,7 +8000,7 @@ Un registro de pipeline sigue un trabajo con un contacto, como una oportunidad d
 
 - Obtén una API Key de servidor en [Autenticación](https://docs.bridge.new/es/credentials.md) y envíala en `x-api-key`, como en cualquier otra operación. El `workspaceId` de la ruta debe ser el workspace de esa key. Cualquier otro workspace se rechaza con `403` `BRIDGE_CORE_0301`, y no se lee ni se escribe nada.
 - Los pipelines deben estar habilitados para el workspace. Si no, todas las operaciones responden `403` `BRIDGE_PIPELINE_0301`.
-- [Obtén el pipeline](https://docs.bridge.new/es/api-reference/pipelines-api/obtener-un-pipeline-con-sus-etapas-y-atributos.md) en el que escribes. Lista los valores de `stageId`, los ids de atributo que usas como claves de `values` y los motivos de cierre activos. [Lista los pipelines](https://docs.bridge.new/es/api-reference/pipelines-api/listar-los-pipelines-de-un-workspace.md) para encontrar su id.
+- [Obtén el pipeline](https://docs.bridge.new/es/api-reference/pipelines-api/obtener-un-pipeline-con-sus-etapas-y-atributos.md) en el que escribes. Lista los valores de `stageId`, los ids de atributo que usas como claves de `values` y, en cada etapa final, los motivos de cierre que acepta un movimiento a ella. [Lista los pipelines](https://docs.bridge.new/es/api-reference/pipelines-api/listar-los-pipelines-de-un-workspace.md) para encontrar su id.
 
 ```json 403 BRIDGE_CORE_0301
 {
@@ -7961,7 +8029,7 @@ Un registro de pipeline sigue un trabajo con un contacto, como una oportunidad d
 
 Indica el contacto con exactamente uno de `contact.id`, `contact.phone` o `contact.email`. Bridge encuentra el contacto igual que la [búsqueda de contactos](https://docs.bridge.new/es/api-reference/contacts-api/obtener-contacto-por-un-identificador.md); un contacto fusionado con otro se resuelve al contacto que lo reemplazó. El contacto nunca se crea: si no existe, la solicitud falla con `404` `BRIDGE_EXTERNAL_0001`, así que [crea el contacto](https://docs.bridge.new/es/api-reference/contacts-api/crear-contacto.md) primero y reintenta.
 
-Sin `pipelineId`, el registro va al pipeline predeterminado del workspace, y sin `stageId`, a la etapa inicial del pipeline. Al crear no se acepta una etapa final. Un pipeline configurado para no aceptar registros de la API rechaza la creación con `403` `BRIDGE_PIPELINE_0317`.
+Sin `pipelineId`, el registro va al pipeline predeterminado: el pipeline que recibe las conversaciones nuevas que inician los contactos, que [la lista de pipelines](https://docs.bridge.new/es/api-reference/pipelines-api/listar-los-pipelines-de-un-workspace.md) marca con `isDefault: true`. Cuando ningún pipeline las recibe, la solicitud falla con `422` `BRIDGE_PIPELINE_0320`: envía `pipelineId`. Sin `stageId`, el registro va a la etapa inicial del pipeline. Al crear no se acepta una etapa final. Un pipeline configurado para no aceptar registros de la API rechaza la creación con `403` `BRIDGE_PIPELINE_0317`.
 
 ```bash
 curl --fail-with-body --request POST \
@@ -8019,7 +8087,9 @@ Un registro creado responde `201` con un header `Location` y el registro. Guarda
 
 ### Vincula el registro con tu propio id
 
-Envía `externalId` con el id que tiene el registro en tu sistema. Un pipeline tiene **un registro por `externalId`**: una segunda creación con el mismo `externalId` en el mismo pipeline falla con `409` `BRIDGE_PIPELINE_0003`, y `extra.recordId` es el registro que ya lo tiene. Lee ese registro en vez de crear otro. Para encontrarlo después, [lista los registros](https://docs.bridge.new/es/api-reference/pipeline-records-api/listar-registros-de-pipeline.md) con `externalId` (y `pipelineId` cuando no es el pipeline predeterminado).
+Envía `externalId` con el id que tiene el registro en tu sistema. Un pipeline tiene **un registro por `externalId`**: una segunda creación con el mismo `externalId` en el mismo pipeline falla con `409` `BRIDGE_PIPELINE_0003`, y `extra.recordId` es el registro que ya lo tiene. Lee ese registro en vez de crear otro. Para encontrarlo después, [lista los registros](https://docs.bridge.new/es/api-reference/pipeline-records-api/listar-registros-de-pipeline.md) con `externalId` (y `pipelineId` cuando no es el pipeline predeterminado). Sin `pipelineId`, esa lista también falla con `422` `BRIDGE_PIPELINE_0320` cuando el workspace no tiene pipeline predeterminado.
+
+Cuando se elimina un pipeline en Bridge, sus registros abiertos se cierran y continúan como registros nuevos en otro pipeline. Los registros nuevos no tienen `externalId`. Consulta [Etapas y pipelines eliminados](https://docs.bridge.new/es/webhooks/pipeline-records.md#deleted-stages-and-pipelines).
 
 Bridge elige el id del registro; el cuerpo de la solicitud no tiene un campo para fijarlo.
 
@@ -8109,7 +8179,7 @@ Cada registro tiene un `revision` que sube en uno cada vez que el registro cambi
 
 ## Mueve, cierra y reabre
 
-[Mueve el registro](https://docs.bridge.new/es/api-reference/pipeline-records-api/mover-un-registro-de-pipeline-a-otra-etapa.md) con el `stageId` de una etapa de la versión del pipeline que sigue. Moverlo a una **etapa final lo cierra**. Un movimiento a una etapa final puede llevar `reasonId`, uno de los motivos de cierre activos del pipeline, y un `reasonNote` de hasta 500 caracteres, que necesita `reasonId`. El motivo de cierre es opcional: sin él, el registro se cierra con `closeReason: null`.
+[Mueve el registro](https://docs.bridge.new/es/api-reference/pipeline-records-api/mover-un-registro-de-pipeline-a-otra-etapa.md) con el `stageId` de una etapa de la versión del pipeline que sigue. Moverlo a una **etapa final lo cierra**. Cada etapa final tiene sus propios motivos de cierre, listados en esa etapa cuando [obtienes el pipeline](https://docs.bridge.new/es/api-reference/pipelines-api/obtener-un-pipeline-con-sus-etapas-y-atributos.md). Un movimiento a una etapa final puede llevar `reasonId`, uno de los motivos de cierre de esa etapa, y un `reasonNote` de hasta 500 caracteres, que necesita `reasonId`. Una etapa final que pide un motivo de cierre también ofrece `OTHER`, listado al final, que necesita un `reasonNote` que lo explique. Una etapa final que no pide motivo no acepta `reasonId`. El motivo de cierre es opcional: sin él, el registro se cierra con `closeReason: null`.
 
 ```bash
 curl --fail-with-body --request POST \
@@ -8123,7 +8193,7 @@ curl --fail-with-body --request POST \
   }'
 ```
 
-La respuesta es `200` con el registro. Un registro cerrado tiene `state: "FINAL"`, `closedAt` y, cuando el movimiento llevó uno, `closeReason` con el `id`, `label` y `note` del motivo.
+La respuesta es `200` con el registro. Un registro cerrado tiene `state: "FINAL"`, `closedAt` y, cuando el movimiento llevó uno, `closeReason` con el `id`, `label` y `note` del motivo. Un registro cerrado con `OTHER` tiene `closeReason` `{ "id": "OTHER", "label": "Other", "note": ... }`, con la nota que enviaste.
 
 | Problema | Respuesta |
 | --- | --- |
@@ -8131,7 +8201,9 @@ La respuesta es `200` con el registro. Un registro cerrado tiene `state: "FINAL"
 | El registro está cerrado | `409` `BRIDGE_PIPELINE_0306`: reábrelo primero |
 | La etapa no está en la versión del pipeline del registro | `422` `BRIDGE_PIPELINE_0311`, con `errRecordStage` en `extra.errors` |
 | Un motivo o nota de cierre en un movimiento a una etapa abierta | `422` `BRIDGE_PIPELINE_0311`, con `errReasonOnlyFinal` en `extra.errors` |
-| El motivo de cierre no existe, o está retirado | `422` `BRIDGE_PIPELINE_0315`, o `422` `BRIDGE_PIPELINE_0314` |
+| La etapa final no ofrece ese motivo de cierre, o no pide motivo | `422` `BRIDGE_PIPELINE_0315` |
+| El motivo de cierre de la etapa final está retirado | `422` `BRIDGE_PIPELINE_0314` |
+| `OTHER` sin `reasonNote` | `422` `BRIDGE_PIPELINE_0311`, con `errReasonNote` en `extra.errors` |
 | La etapa exige un contacto completo | `422` `BRIDGE_PIPELINE_0305`; `extra.missing` dice qué le falta al contacto |
 
 [Reabre un registro cerrado](https://docs.bridge.new/es/api-reference/pipeline-records-api/reabrir-un-registro-de-pipeline-cerrado.md) para devolverlo a la etapa abierta en la que estaba antes de cerrarse; su motivo de cierre se borra. Cuando su historial no nombra ninguna etapa abierta de su versión, el registro va a la etapa inicial del pipeline. El cuerpo es opcional y solo acepta `expectedRevision`. Reabrir un registro abierto falla con `409` `BRIDGE_PIPELINE_0307`.
@@ -8142,7 +8214,7 @@ La respuesta es `200` con el registro. Un registro cerrado tiene `state: "FINAL"
 
   Una etapa puede tener acciones, como crear una tarea o crear un registro en otro pipeline. Corren **cada vez que un registro entra a la etapa**: cuando se crea en ella, cuando se mueve a ella y cuando se reabre en ella. Eso incluye cada registro que creas con la API, así que una importación masiva a una etapa con acciones las corre una vez por registro. Revisa las acciones de la etapa antes de una importación.
 
-Las acciones corren después de que la API responde; la respuesta no las espera. Sus resultados llegan como [eventos de webhook `pipeline_action.*`](https://docs.bridge.new/es/webhooks/pipeline-records.md#stage-action-events).
+Las acciones corren después de que la API responde; la respuesta no las espera. Sus resultados llegan como [eventos de webhook `pipeline_action.*`](https://docs.bridge.new/es/webhooks/pipeline-records.md#stage-action-events). Un registro que Bridge mueve porque se eliminó una etapa o un pipeline no corre acciones.
 
 ## Errores y límites
 
@@ -8959,10 +9031,11 @@ Errores de las operaciones de pipelines y registros de pipeline. Consulta [Crea 
 | `BRIDGE_PIPELINE_0306` | 409 | Pipeline Record Not Open | El registro está cerrado. Reábrelo antes de moverlo |
 | `BRIDGE_PIPELINE_0307` | 409 | Pipeline Record Not Final | Solo se puede reabrir un registro cerrado |
 | `BRIDGE_PIPELINE_0311` | 422 | Pipeline Record Validation Failed | El registro no es válido. `extra.errors` lista cada problema, cada uno con `path`, `code` y `message` |
-| `BRIDGE_PIPELINE_0314` | 422 | Close Reason Retired | El motivo de cierre está retirado. Usa uno activo del pipeline |
-| `BRIDGE_PIPELINE_0315` | 422 | Close Reason Not Found | El motivo de cierre no existe en el pipeline |
+| `BRIDGE_PIPELINE_0314` | 422 | Close Reason Retired | El motivo de cierre de la etapa final está retirado. Usa uno de los motivos de cierre que lista esa etapa |
+| `BRIDGE_PIPELINE_0315` | 422 | Close Reason Not Found | La etapa final no ofrece este motivo de cierre, o no pide motivo. Usa uno de los motivos de cierre que lista esa etapa, o no envíes ninguno |
 | `BRIDGE_PIPELINE_0317` | 403 | Pipeline Entry Disabled | El pipeline no acepta registros creados con la API |
 | `BRIDGE_PIPELINE_0318` | 409 | Contact Has Open Record | El pipeline permite un registro abierto por contacto y el contacto ya tiene uno. `extra.openRecordId` es ese registro: trabaja sobre él |
+| `BRIDGE_PIPELINE_0320` | 422 | Default Pipeline Not Set | La solicitud no indica un pipeline y ningún pipeline del workspace recibe las conversaciones nuevas que inician los contactos. Envía `pipelineId` |
 | `BRIDGE_PIPELINE_0401` | 409 | Idempotency Request In Progress | Una solicitud con esta `Idempotency-Key` sigue en curso. Reintenta después de una pausa; si sigue fallando, reintenta con una key nueva |
 | `BRIDGE_PIPELINE_0402` | 422 | Idempotency Key Reused | La `Idempotency-Key` ya se usó con otra solicitud. Usa una key nueva para un cambio nuevo |
 
@@ -8975,7 +9048,7 @@ Códigos de `BRIDGE_PIPELINE_0311` en `extra.errors[].code`:
 | `errRecordValue` | Un valor no coincide con el tipo de su atributo |
 | `errRecordValueKey` | Una clave de `values` no es un atributo del registro en la versión del pipeline |
 | `errRecordNoChange` | La actualización no cambia nada |
-| `errReasonNote` | `reasonNote` es demasiado largo o se envió sin `reasonId` |
+| `errReasonNote` | `reasonNote` es demasiado largo o se envió sin `reasonId`, o `reasonId` es `OTHER` y `reasonNote` falta o está en blanco |
 | `errReasonOnlyFinal` | Se envió un motivo o nota de cierre en un movimiento a una etapa abierta |
 
 Las operaciones de pipelines también responden `403` `BRIDGE_CORE_0301` cuando el `workspaceId` de la ruta no es el workspace de la API Key, `404` `BRIDGE_EXTERNAL_0001` cuando el contacto no existe, `404` `BRIDGE_WORKSPACE_0001`, `400` `BRIDGE_CORE_0104` para un cursor inválido y `429` `BRIDGE_RATE_LIMIT_0001`.
@@ -9102,6 +9175,21 @@ Cambios de la API de Bridge que afectan tu integración, del más reciente al m�
 ## Descripción general
 
 Aquí se muestran los cambios que afectan las llamadas que ya haces, del más reciente al más antiguo. Los cambios aditivos —un endpoint nuevo o un campo opcional nuevo— no se incluyen salvo que reemplacen algo que se retirará; aparecen en la [referencia de la API REST](https://docs.bridge.new/es/api-reference/health/comprobar-estado.md) cuando se publican.
+
+## Motivos de cierre por etapa y registros de pipeline reubicados
+
+En la API de registros de pipeline y en los webhooks `pipeline_records` (`v1`), los motivos de cierre pertenecen a cada etapa final, el pipeline predeterminado es el que recibe las conversaciones nuevas, y Bridge mueve los registros abiertos de una etapa o un pipeline eliminado.
+
+- **Cambió:** un movimiento a una etapa final acepta un `reasonId` que la etapa ofrece; un motivo de otra etapa se rechaza con `422` `BRIDGE_PIPELINE_0315`. Una etapa final que pide un motivo también ofrece `OTHER`, que necesita un `reasonNote`; sin él, el movimiento se rechaza con `422` `BRIDGE_PIPELINE_0311` y `errReasonNote`. Un registro cerrado con `OTHER` trae `{ "id": "OTHER", "label": "Other", "note": ... }` en `closeReason` y en el `reason` del webhook.
+- **Obsoleto:** el `closeReasons` de primer nivel de un pipeline. Lista los motivos activos de cada etapa final que pide uno, sin `OTHER`. Lee en su lugar los motivos de cierre de cada etapa final.
+- **Cambió:** sin `pipelineId`, crear un registro y listar registros por `externalId` usan el pipeline que recibe las conversaciones nuevas que inician los contactos, marcado con `isDefault: true`. Cuando ningún pipeline las recibe, los dos fallan con `422` `BRIDGE_PIPELINE_0320`. Envía `pipelineId` para elegir el pipeline.
+- **Nuevo:** el trigger `RELOCATION`. Un registro de una etapa eliminada llega como `pipeline_record.stage_changed` en la etapa que la reemplaza. Un registro de un pipeline eliminado se cierra con `pipeline_record.updated`, sin `pipeline_record.closed`, y continúa como un registro nuevo en otro pipeline con `pipeline_record.created`. Si detectas los registros cerrados solo con `pipeline_record.closed`, revisa también `record.stage.state` en `pipeline_record.updated`.
+- **Nuevo:** `record.successorRecordId` y `record.fromRecordId` en los webhooks `pipeline_record.*`. El registro cerrado porque se eliminó su pipeline indica el registro que lo continúa, y ese registro indica el registro del que vino. `fromRecordId` también aparece en un registro creado por una acción de etapa `CREATE_IN_PIPELINE`, con el registro cuya acción lo creó.
+- **Corregido:** el `order` de las etapas de un pipeline empieza en 0, no en 1.
+
+Consulta [Etapas y pipelines eliminados](https://docs.bridge.new/es/webhooks/pipeline-records.md#deleted-stages-and-pipelines) y [Mueve, cierra y reabre](https://docs.bridge.new/es/guides/pipeline-records.md#move-close-and-reopen).
+
+---
 
 ## Reglas de tiempo en los webhooks de registros de pipeline
 
@@ -10483,7 +10571,7 @@ Se envían cuando cambia un registro de pipeline y cuando corre una acción de e
     | `pipeline_record.created` | Se creó un registro |
     | `pipeline_record.stage_changed` | Un registro pasó a otra etapa |
     | `pipeline_record.closed` | Un registro pasó a una etapa final; se envía justo después de su `pipeline_record.stage_changed` |
-    | `pipeline_record.updated` | Cambiaron los valores del registro |
+    | `pipeline_record.updated` | Cambiaron los valores del registro, o el registro se cerró porque se eliminó su pipeline |
     | `pipeline_record.reopened` | Un registro cerrado volvió a una etapa abierta |
     | `pipeline_record.linked` | Se vinculó una conversación al registro |
     | `pipeline_record.unlinked` | Se desvinculó una conversación del registro |
@@ -10709,7 +10797,7 @@ Se activan cuando se crea una sesión de LeadScout, cuando cambia su etapa u otr
 
 Source: https://docs.bridge.new/es/webhooks/pipeline-records
 
-Eventos de webhook de registros de pipeline, acciones de etapa y reglas de tiempo: tipos de evento, campos del payload, triggers, motivos de cierre y códigos de resultado de las acciones.
+Eventos de webhook de registros de pipeline, acciones de etapa y reglas de tiempo: tipos de evento, campos del payload, triggers, motivos de cierre, etapas y pipelines eliminados, y códigos de resultado de las acciones.
 
 v1
 
@@ -10726,7 +10814,7 @@ Usa la [guía de registros de pipeline](https://docs.bridge.new/es/guides/pipeli
 | `pipeline_record.created` | `pipeline_record` | Se creó un registro |
 | `pipeline_record.stage_changed` | `pipeline_record` | Un registro pasó a otra etapa |
 | `pipeline_record.closed` | `pipeline_record` | El movimiento terminó en una etapa final. Se envía justo después de su `pipeline_record.stage_changed`, con el mismo payload |
-| `pipeline_record.updated` | `pipeline_record` | Cambiaron los valores del registro |
+| `pipeline_record.updated` | `pipeline_record` | Cambiaron los valores del registro, o el registro se cerró porque se eliminó su pipeline |
 | `pipeline_record.reopened` | `pipeline_record` | Un registro cerrado volvió a una etapa abierta |
 | `pipeline_record.linked` | `pipeline_record` | Se vinculó una conversación al registro |
 | `pipeline_record.unlinked` | `pipeline_record` | Se desvinculó una conversación del registro |
@@ -10734,7 +10822,7 @@ Usa la [guía de registros de pipeline](https://docs.bridge.new/es/guides/pipeli
 | `pipeline_action.failed` | `pipeline_action` | Falló una acción de etapa o una regla de tiempo. `action.failureReason` dice por qué |
 | `pipeline_action.skipped` | `pipeline_action` | Una acción de etapa o una regla de tiempo no aplicaba y no corrió. `action.skipReason` dice por qué |
 
-Cada cambio produce un evento, salvo un movimiento a una etapa final, que produce dos: `pipeline_record.stage_changed` y luego `pipeline_record.closed`. Los dos traen el mismo `payload`; el `eventId` de `pipeline_record.closed` termina en `:closed`.
+Cada cambio produce un evento, salvo un movimiento a una etapa final, que produce dos: `pipeline_record.stage_changed` y luego `pipeline_record.closed`. Los dos traen el mismo `payload`; el `eventId` de `pipeline_record.closed` termina en `:closed`. Un registro que se cerró porque se eliminó su pipeline envía solo `pipeline_record.updated`; consulta [Etapas y pipelines eliminados](https://docs.bridge.new/es/webhooks/pipeline-records.md#deleted-stages-and-pipelines).
 
 ---
 
@@ -10760,10 +10848,12 @@ Los campos sin valor no aparecen en el payload, salvo `record.values`, que siemp
 | `record.id` | Todos | Identificador del registro, el `id` de la [API de registros de pipeline](https://docs.bridge.new/es/api-reference/pipeline-records-api/obtener-un-registro-de-pipeline.md) |
 | `record.name` | Todos | Nombre del registro |
 | `record.pipeline` | Todos | `id`, `version` y `label` del pipeline al que pertenece el registro |
-| `record.stage` | Todos | `id`, `label` y `state` de la etapa en la que queda el registro después del cambio. `state` es `OPEN` o `FINAL` |
+| `record.stage` | Todos | `id`, `label` y `state` de la etapa en la que queda el registro después del cambio. `state` es `FINAL` cuando el registro está cerrado y `OPEN` en otro caso |
 | `record.contactId` | Todos | Contacto al que pertenece el registro |
 | `record.ownerId` | Cuando el registro tiene responsable | Usuario de Bridge responsable del registro |
 | `record.externalId` | Cuando el registro tiene uno | Tu propio identificador del registro |
+| `record.fromRecordId` | Cuando el registro vino de otro registro | `id` del registro del que vino: el registro cuya acción de etapa `CREATE_IN_PIPELINE` lo creó, o el registro cerrado que continúa tras eliminarse un pipeline |
+| `record.successorRecordId` | Cuando el registro se cerró porque se eliminó su pipeline | `id` del registro que lo continúa en otro pipeline |
 | `record.values` | Todos | Los valores de los atributos del registro. Consulta [Valores del registro](https://docs.bridge.new/es/webhooks/pipeline-records.md#record-values) |
 | `action` | `pipeline_action.*` | La acción de etapa o la regla de tiempo y su resultado. Consulta [Eventos de acciones de etapa](https://docs.bridge.new/es/webhooks/pipeline-records.md#stage-action-events) |
 | `previousStage` | Movimientos de etapa y `pipeline_record.reopened` | `id` de la etapa que dejó el registro |
@@ -10797,17 +10887,30 @@ Los valores registrados antes de que Bridge describiera los atributos llegan con
 | `INBOUND_SESSION` | Una conversación iniciada por un contacto, que creó el registro o se vinculó a él |
 | `CONTACT_MERGE` | Una fusión de dos contactos: el registro pasó al contacto que la fusión conservó, y `record.contactId` es ese contacto |
 | `TIME_RULE` | Una regla de tiempo de la etapa, que se ejecuta tras unos días en la etapa o alrededor de una fecha del registro. Sus eventos `pipeline_action.*` y los movimientos que hace tienen este trigger. Consulta [Reglas de tiempo](https://docs.bridge.new/es/webhooks/pipeline-records.md#time-rules) |
+| `RELOCATION` | La eliminación de la etapa o del pipeline en el que el registro estaba abierto: Bridge movió el registro a otra etapa, o lo cerró y lo continuó en otro pipeline. Consulta [Etapas y pipelines eliminados](https://docs.bridge.new/es/webhooks/pipeline-records.md#deleted-stages-and-pipelines) |
 | `UNKNOWN` | Una causa que este payload todavía no nombra. Se pueden agregar triggers nuevos |
 
 ### Motivos de cierre
 
-`reason` aparece cuando el movimiento trajo un motivo de cierre, por ejemplo cuando un registro se cierra como perdido con el motivo "Price". `reason.id` es el motivo de cierre del pipeline, `reason.label` su texto y `reason.note` el texto libre escrito con él. Un movimiento a una etapa final también puede no tener motivo de cierre, por ejemplo un movimiento hecho por una regla de tiempo.
+`reason` aparece cuando el movimiento trajo un motivo de cierre, por ejemplo cuando un registro se cierra como perdido con el motivo "Price". Cada etapa final tiene sus propios motivos de cierre. `reason.id` es uno de los motivos de la etapa final a la que pasó el registro, `reason.label` su texto cuando el registro se cerró y `reason.note` el texto libre escrito con él.
+
+Una etapa final que pide un motivo de cierre también ofrece `OTHER`, que siempre llega con una nota:
+
+```json
+{
+  "id": "OTHER",
+  "label": "Other",
+  "note": "The customer moved abroad"
+}
+```
+
+Un movimiento a una etapa final también puede no tener motivo de cierre, por ejemplo un movimiento hecho por una regla de tiempo, o un movimiento a una etapa final que no pide motivo.
 
 ---
 
 ## Eventos de acciones de etapa
 
-Las acciones de una etapa corren **cada vez que un registro entra a la etapa**: cuando se crea en ella, cuando pasa a ella y cuando se reabre en ella. Eso incluye los registros creados de forma masiva, así que una importación grande a una etapa con acciones produce un evento de acción por cada registro y acción.
+Las acciones de una etapa corren **cada vez que un registro entra a la etapa**: cuando se crea en ella, cuando pasa a ella y cuando se reabre en ella. Eso incluye los registros creados de forma masiva, así que una importación grande a una etapa con acciones produce un evento de acción por cada registro y acción. La única excepción es un registro que Bridge mueve porque se eliminó una etapa o un pipeline; consulta [Etapas y pipelines eliminados](https://docs.bridge.new/es/webhooks/pipeline-records.md#deleted-stages-and-pipelines).
 
 Las acciones corren una tras otra, en el orden en que la etapa las lista. Una acción que falla o se omite no detiene la siguiente.
 
@@ -10905,6 +11008,39 @@ Una acción omitida es un resultado normal: la acción no aplicaba a este regist
 | `UNEXPECTED_ERROR` | Un error inesperado, después de varios reintentos |
 
 Se pueden agregar códigos nuevos a las dos listas. El significado de un código existente nunca cambia, así que trata un código desconocido como "no corrió" y sigue procesando.
+
+---
+
+## Etapas y pipelines eliminados
+
+Una etapa o un pipeline se puede eliminar en Bridge mientras todavía tiene registros abiertos. Entonces Bridge mueve cada registro abierto y envía sus eventos con `trigger` `RELOCATION`. Los registros cerrados no se mueven.
+
+| Qué se eliminó | Eventos de cada registro abierto |
+| --- | --- |
+| Una etapa | `pipeline_record.stage_changed`. `record.stage` es la etapa elegida al eliminar la etapa, nunca una etapa final, así que no le sigue ningún `pipeline_record.closed`. `previousStage.id` es la etapa eliminada, y `record.pipeline.version` es la versión del pipeline que el registro sigue ahora |
+| Un pipeline | `pipeline_record.updated` del registro, cerrado donde estaba: `record.stage` sigue siendo la etapa en la que estaba, `record.stage.state` es `FINAL`, y no hay `reason` ni `pipeline_record.closed`. Y `pipeline_record.created` de un registro nuevo en la primera etapa del pipeline elegido al eliminar el pipeline |
+
+Un registro movido conserva cada valor cuyo atributo tiene el mismo `id` y `type` en la versión que sigue ahora y que sigue siendo válido allí, por ejemplo un valor `LIST` que sigue siendo una de las opciones; los demás valores se descartan. El registro nuevo de un pipeline eliminado tiene el mismo contacto y el mismo nombre que el cerrado, y el mismo responsable, salvo que ese usuario de Bridge haya salido del workspace. Conserva los valores del registro cerrado con la misma regla, y no tiene `externalId`. Los eventos enlazan los dos registros: el `record.successorRecordId` del registro cerrado es el `id` del registro nuevo, y el `record.fromRecordId` del registro nuevo es el `id` del cerrado. Pertenecen a registros distintos, así que pueden llegar en cualquier orden.
+
+```json pipeline_record.updated
+{
+  "record": {
+    "id": "9c4e2a71-3f58-4b0d-a6e2-1d7b8c5f0e93",
+    "successorRecordId": "3d8f6b2e-7c14-5a90-b2e6-4f1c9d7a0e58"
+  }
+}
+```
+
+```json pipeline_record.created
+{
+  "record": {
+    "id": "3d8f6b2e-7c14-5a90-b2e6-4f1c9d7a0e58",
+    "fromRecordId": "9c4e2a71-3f58-4b0d-a6e2-1d7b8c5f0e93"
+  }
+}
+```
+
+Ninguna acción de etapa ni regla de tiempo corre por estos movimientos, así que ningún evento `pipeline_action.*` les sigue.
 
 ---
 
@@ -14412,7 +14548,7 @@ Um registro de pipeline acompanha um trabalho com um contato, como uma oportunid
 
 - Obtenha uma API Key de servidor em [Autenticação](https://docs.bridge.new/pt-br/credentials.md) e envie-a em `x-api-key`, como em qualquer outra operação. O `workspaceId` do caminho deve ser o workspace dessa key. Qualquer outro workspace é recusado com `403` `BRIDGE_CORE_0301`, e nada é lido nem escrito.
 - Os pipelines devem estar habilitados para o workspace. Caso contrário, todas as operações respondem `403` `BRIDGE_PIPELINE_0301`.
-- [Obtenha o pipeline](https://docs.bridge.new/pt-br/api-reference/pipelines-api/obter-um-pipeline-com-suas-etapas-e-atributos.md) em que você escreve. Ele lista os valores de `stageId`, os ids de atributo que você usa como chaves de `values` e os motivos de fechamento ativos. [Liste os pipelines](https://docs.bridge.new/pt-br/api-reference/pipelines-api/listar-os-pipelines-de-um-workspace.md) para encontrar o id dele.
+- [Obtenha o pipeline](https://docs.bridge.new/pt-br/api-reference/pipelines-api/obter-um-pipeline-com-suas-etapas-e-atributos.md) em que você escreve. Ele lista os valores de `stageId`, os ids de atributo que você usa como chaves de `values` e, em cada etapa final, os motivos de fechamento que uma movimentação para ela aceita. [Liste os pipelines](https://docs.bridge.new/pt-br/api-reference/pipelines-api/listar-os-pipelines-de-um-workspace.md) para encontrar o id dele.
 
 ```json 403 BRIDGE_CORE_0301
 {
@@ -14441,7 +14577,7 @@ Um registro de pipeline acompanha um trabalho com um contato, como uma oportunid
 
 Indique o contato com exatamente um de `contact.id`, `contact.phone` ou `contact.email`. O Bridge encontra o contato do mesmo jeito que a [busca de contatos](https://docs.bridge.new/pt-br/api-reference/contacts-api/obter-contato-por-um-identificador.md); um contato mesclado com outro é resolvido para o contato que o substituiu. O contato nunca é criado: se ele não existe, a requisição falha com `404` `BRIDGE_EXTERNAL_0001`, então [crie o contato](https://docs.bridge.new/pt-br/api-reference/contacts-api/criar-contato.md) primeiro e tente de novo.
 
-Sem `pipelineId`, o registro vai para o pipeline padrão do workspace e, sem `stageId`, para a etapa inicial do pipeline. Uma etapa final é recusada na criação. Um pipeline configurado para não aceitar registros da API recusa a criação com `403` `BRIDGE_PIPELINE_0317`.
+Sem `pipelineId`, o registro vai para o pipeline padrão: o pipeline que recebe as conversas novas iniciadas pelos contatos, que [a lista de pipelines](https://docs.bridge.new/pt-br/api-reference/pipelines-api/listar-os-pipelines-de-um-workspace.md) marca com `isDefault: true`. Quando nenhum pipeline as recebe, a requisição falha com `422` `BRIDGE_PIPELINE_0320`: envie `pipelineId`. Sem `stageId`, o registro vai para a etapa inicial do pipeline. Uma etapa final é recusada na criação. Um pipeline configurado para não aceitar registros da API recusa a criação com `403` `BRIDGE_PIPELINE_0317`.
 
 ```bash
 curl --fail-with-body --request POST \
@@ -14499,7 +14635,9 @@ Um registro criado responde `201` com um header `Location` e o registro. Guarde 
 
 ### Vincule o registro ao seu próprio id
 
-Envie `externalId` com o id que o registro tem no seu sistema. Um pipeline tem **um registro por `externalId`**: uma segunda criação com o mesmo `externalId` no mesmo pipeline falha com `409` `BRIDGE_PIPELINE_0003`, e `extra.recordId` é o registro que já o tem. Leia esse registro em vez de criar outro. Para encontrá-lo depois, [liste os registros](https://docs.bridge.new/pt-br/api-reference/pipeline-records-api/listar-registros-de-pipeline.md) com `externalId` (e `pipelineId` quando não for o pipeline padrão).
+Envie `externalId` com o id que o registro tem no seu sistema. Um pipeline tem **um registro por `externalId`**: uma segunda criação com o mesmo `externalId` no mesmo pipeline falha com `409` `BRIDGE_PIPELINE_0003`, e `extra.recordId` é o registro que já o tem. Leia esse registro em vez de criar outro. Para encontrá-lo depois, [liste os registros](https://docs.bridge.new/pt-br/api-reference/pipeline-records-api/listar-registros-de-pipeline.md) com `externalId` (e `pipelineId` quando não for o pipeline padrão). Sem `pipelineId`, essa lista também falha com `422` `BRIDGE_PIPELINE_0320` quando o workspace não tem pipeline padrão.
+
+Quando um pipeline é excluído no Bridge, seus registros abertos são fechados e continuam como registros novos em outro pipeline. Os registros novos não têm `externalId`. Consulte [Etapas e pipelines excluídos](https://docs.bridge.new/pt-br/webhooks/pipeline-records.md#deleted-stages-and-pipelines).
 
 O Bridge escolhe o id do registro; o corpo da requisição não tem um campo para defini-lo.
 
@@ -14589,7 +14727,7 @@ Cada registro tem um `revision` que sobe em um a cada mudança do registro. Envi
 
 ## Mova, feche e reabra
 
-[Mova o registro](https://docs.bridge.new/pt-br/api-reference/pipeline-records-api/mover-um-registro-de-pipeline-para-outra-etapa.md) com o `stageId` de uma etapa da versão do pipeline que ele segue. Movê-lo para uma **etapa final o fecha**. Uma movimentação para uma etapa final pode levar `reasonId`, um dos motivos de fechamento ativos do pipeline, e um `reasonNote` de até 500 caracteres, que precisa de `reasonId`. O motivo de fechamento é opcional: sem ele, o registro é fechado com `closeReason: null`.
+[Mova o registro](https://docs.bridge.new/pt-br/api-reference/pipeline-records-api/mover-um-registro-de-pipeline-para-outra-etapa.md) com o `stageId` de uma etapa da versão do pipeline que ele segue. Movê-lo para uma **etapa final o fecha**. Cada etapa final tem os seus próprios motivos de fechamento, listados nessa etapa quando você [obtém o pipeline](https://docs.bridge.new/pt-br/api-reference/pipelines-api/obter-um-pipeline-com-suas-etapas-e-atributos.md). Uma movimentação para uma etapa final pode levar `reasonId`, um dos motivos de fechamento dessa etapa, e um `reasonNote` de até 500 caracteres, que precisa de `reasonId`. Uma etapa final que pede um motivo de fechamento também oferece `OTHER`, listado por último, que precisa de um `reasonNote` que o explique. Uma etapa final que não pede motivo não aceita `reasonId`. O motivo de fechamento é opcional: sem ele, o registro é fechado com `closeReason: null`.
 
 ```bash
 curl --fail-with-body --request POST \
@@ -14603,7 +14741,7 @@ curl --fail-with-body --request POST \
   }'
 ```
 
-A resposta é `200` com o registro. Um registro fechado tem `state: "FINAL"`, `closedAt` e, quando a movimentação levou um, `closeReason` com o `id`, o `label` e a `note` do motivo.
+A resposta é `200` com o registro. Um registro fechado tem `state: "FINAL"`, `closedAt` e, quando a movimentação levou um, `closeReason` com o `id`, o `label` e a `note` do motivo. Um registro fechado com `OTHER` tem `closeReason` `{ "id": "OTHER", "label": "Other", "note": ... }`, com a nota que você enviou.
 
 | Problema | Resposta |
 | --- | --- |
@@ -14611,7 +14749,9 @@ A resposta é `200` com o registro. Um registro fechado tem `state: "FINAL"`, `c
 | O registro está fechado | `409` `BRIDGE_PIPELINE_0306`: reabra-o primeiro |
 | A etapa não está na versão do pipeline do registro | `422` `BRIDGE_PIPELINE_0311`, com `errRecordStage` em `extra.errors` |
 | Um motivo ou nota de fechamento em uma movimentação para uma etapa aberta | `422` `BRIDGE_PIPELINE_0311`, com `errReasonOnlyFinal` em `extra.errors` |
-| O motivo de fechamento não existe, ou está desativado | `422` `BRIDGE_PIPELINE_0315`, ou `422` `BRIDGE_PIPELINE_0314` |
+| A etapa final não oferece esse motivo de fechamento, ou não pede motivo | `422` `BRIDGE_PIPELINE_0315` |
+| O motivo de fechamento da etapa final está desativado | `422` `BRIDGE_PIPELINE_0314` |
+| `OTHER` sem `reasonNote` | `422` `BRIDGE_PIPELINE_0311`, com `errReasonNote` em `extra.errors` |
 | A etapa exige um contato completo | `422` `BRIDGE_PIPELINE_0305`; `extra.missing` diz o que falta ao contato |
 
 [Reabra um registro fechado](https://docs.bridge.new/pt-br/api-reference/pipeline-records-api/reabrir-um-registro-de-pipeline-fechado.md) para levá-lo de volta à etapa aberta em que estava antes de ser fechado; o motivo de fechamento é apagado. Quando o histórico dele não cita nenhuma etapa aberta da sua versão, o registro vai para a etapa inicial do pipeline. O corpo é opcional e só aceita `expectedRevision`. Reabrir um registro aberto falha com `409` `BRIDGE_PIPELINE_0307`.
@@ -14622,7 +14762,7 @@ A resposta é `200` com o registro. Um registro fechado tem `state: "FINAL"`, `c
 
   Uma etapa pode ter ações, como criar uma tarefa ou criar um registro em outro pipeline. Elas são executadas **cada vez que um registro entra na etapa**: quando é criado nela, quando é movido para ela e quando é reaberto nela. Isso inclui cada registro que você cria pela API, então uma importação em massa para uma etapa com ações as executa uma vez por registro. Confira as ações da etapa antes de uma importação.
 
-As ações são executadas depois que a API responde; a resposta não espera por elas. Os resultados chegam como [eventos de webhook `pipeline_action.*`](https://docs.bridge.new/pt-br/webhooks/pipeline-records.md#stage-action-events).
+As ações são executadas depois que a API responde; a resposta não espera por elas. Os resultados chegam como [eventos de webhook `pipeline_action.*`](https://docs.bridge.new/pt-br/webhooks/pipeline-records.md#stage-action-events). Um registro que o Bridge move porque uma etapa ou um pipeline foi excluído não executa ações.
 
 ## Erros e limites
 
@@ -15439,10 +15579,11 @@ Códigos das operações de pipelines e registros de pipeline. Consulte [Crie e 
 | `BRIDGE_PIPELINE_0306` | 409 | Registro não está aberto | O registro está fechado. Reabra-o antes de movê-lo |
 | `BRIDGE_PIPELINE_0307` | 409 | Registro não está fechado | Só um registro fechado pode ser reaberto |
 | `BRIDGE_PIPELINE_0311` | 422 | Validação do registro falhou | O registro não é válido. `extra.errors` lista cada problema, cada um com `path`, `code` e `message` |
-| `BRIDGE_PIPELINE_0314` | 422 | Motivo de fechamento desativado | O motivo de fechamento está desativado. Use um ativo do pipeline |
-| `BRIDGE_PIPELINE_0315` | 422 | Motivo de fechamento não encontrado | O motivo de fechamento não existe no pipeline |
+| `BRIDGE_PIPELINE_0314` | 422 | Motivo de fechamento desativado | O motivo de fechamento da etapa final está desativado. Use um dos motivos de fechamento que essa etapa lista |
+| `BRIDGE_PIPELINE_0315` | 422 | Motivo de fechamento não encontrado | A etapa final não oferece esse motivo de fechamento, ou não pede motivo. Use um dos motivos de fechamento que essa etapa lista, ou não envie nenhum |
 | `BRIDGE_PIPELINE_0317` | 403 | Entrada no pipeline desativada | O pipeline não aceita registros criados pela API |
 | `BRIDGE_PIPELINE_0318` | 409 | Contato já tem registro aberto | O pipeline permite um registro aberto por contato e o contato já tem um. `extra.openRecordId` é esse registro: trabalhe nele |
+| `BRIDGE_PIPELINE_0320` | 422 | Pipeline padrão não definido | A requisição não indica um pipeline e nenhum pipeline do workspace recebe as conversas novas iniciadas pelos contatos. Envie `pipelineId` |
 | `BRIDGE_PIPELINE_0401` | 409 | Requisição idempotente em andamento | Uma requisição com esta `Idempotency-Key` ainda está em andamento. Tente de novo depois de uma pausa; se continuar falhando, tente com uma key nova |
 | `BRIDGE_PIPELINE_0402` | 422 | Chave de idempotência reutilizada | A `Idempotency-Key` já foi usada com outra requisição. Use uma key nova para uma mudança nova |
 
@@ -15455,7 +15596,7 @@ Códigos de `BRIDGE_PIPELINE_0311` em `extra.errors[].code`:
 | `errRecordValue` | Um valor não corresponde ao tipo do seu atributo |
 | `errRecordValueKey` | Uma chave de `values` não é um atributo do registro na versão do pipeline |
 | `errRecordNoChange` | A atualização não muda nada |
-| `errReasonNote` | `reasonNote` é longo demais ou foi enviado sem `reasonId` |
+| `errReasonNote` | `reasonNote` é longo demais ou foi enviado sem `reasonId`, ou `reasonId` é `OTHER` e `reasonNote` está ausente ou em branco |
 | `errReasonOnlyFinal` | Um motivo ou nota de fechamento foi enviado em uma movimentação para uma etapa aberta |
 
 As operações de pipelines também respondem `403` `BRIDGE_CORE_0301` quando o `workspaceId` do caminho não é o workspace da API Key, `404` `BRIDGE_EXTERNAL_0001` quando o contato não existe, `404` `BRIDGE_WORKSPACE_0001`, `400` `BRIDGE_CORE_0104` para um cursor inválido e `429` `BRIDGE_RATE_LIMIT_0001`.
@@ -15582,6 +15723,21 @@ Mudanças da API Bridge que afetam sua integração, das mais recentes para as m
 ## Visão geral
 
 Mudanças que afetam as chamadas que você já faz, das mais recentes para as mais antigas. Alterações aditivas, como um novo endpoint ou campo opcional, não são listadas aqui, exceto quando substituem algo que será removido; elas aparecem na referência da [API REST](https://docs.bridge.new/pt-br/api-reference/health/verificar-integridade.md) quando são disponibilizadas.
+
+## Motivos de fechamento por etapa e registros de pipeline realocados
+
+Na API de registros de pipeline e nos webhooks `pipeline_records` (`v1`), os motivos de fechamento pertencem a cada etapa final, o pipeline padrão é o que recebe as conversas novas, e o Bridge move os registros abertos de uma etapa ou de um pipeline excluído.
+
+- **Mudou:** uma movimentação para uma etapa final aceita um `reasonId` que a etapa oferece; um motivo de outra etapa é recusado com `422` `BRIDGE_PIPELINE_0315`. Uma etapa final que pede um motivo também oferece `OTHER`, que precisa de um `reasonNote`; sem ele, a movimentação é recusada com `422` `BRIDGE_PIPELINE_0311` e `errReasonNote`. Um registro fechado com `OTHER` traz `{ "id": "OTHER", "label": "Other", "note": ... }` em `closeReason` e no `reason` do webhook.
+- **Obsoleto:** o `closeReasons` de primeiro nível de um pipeline. Ele lista os motivos ativos de cada etapa final que pede um, sem `OTHER`. Em vez dele, leia os motivos de fechamento de cada etapa final.
+- **Mudou:** sem `pipelineId`, criar um registro e listar registros por `externalId` usam o pipeline que recebe as conversas novas iniciadas pelos contatos, marcado com `isDefault: true`. Quando nenhum pipeline as recebe, os dois falham com `422` `BRIDGE_PIPELINE_0320`. Envie `pipelineId` para escolher o pipeline.
+- **Novo:** o trigger `RELOCATION`. Um registro de uma etapa excluída chega como `pipeline_record.stage_changed` na etapa que a substitui. Um registro de um pipeline excluído é fechado com `pipeline_record.updated`, sem `pipeline_record.closed`, e continua como um registro novo em outro pipeline com `pipeline_record.created`. Se você detecta os registros fechados só por `pipeline_record.closed`, verifique também `record.stage.state` em `pipeline_record.updated`.
+- **Novo:** `record.successorRecordId` e `record.fromRecordId` nos webhooks `pipeline_record.*`. O registro fechado porque seu pipeline foi excluído indica o registro que o continua, e esse registro indica o registro de onde veio. `fromRecordId` também aparece em um registro criado por uma ação de etapa `CREATE_IN_PIPELINE`, com o registro cuja ação o criou.
+- **Corrigido:** o `order` das etapas de um pipeline começa em 0, não em 1.
+
+Consulte [Etapas e pipelines excluídos](https://docs.bridge.new/pt-br/webhooks/pipeline-records.md#deleted-stages-and-pipelines) e [Mova, feche e reabra](https://docs.bridge.new/pt-br/guides/pipeline-records.md#move-close-and-reopen).
+
+---
 
 ## Regras de tempo nos webhooks de registros de pipeline
 
@@ -16963,7 +17119,7 @@ Enviadas quando um registro de pipeline muda e quando uma ação de etapa ou uma
     | `pipeline_record.created` | Um registro foi criado |
     | `pipeline_record.stage_changed` | Um registro passou para outra etapa |
     | `pipeline_record.closed` | Um registro passou para uma etapa final; enviado logo depois do seu `pipeline_record.stage_changed` |
-    | `pipeline_record.updated` | Os valores do registro mudaram |
+    | `pipeline_record.updated` | Os valores do registro mudaram, ou o registro foi fechado porque seu pipeline foi excluído |
     | `pipeline_record.reopened` | Um registro fechado voltou para uma etapa aberta |
     | `pipeline_record.linked` | Uma conversa foi vinculada ao registro |
     | `pipeline_record.unlinked` | Uma conversa foi desvinculada do registro |
@@ -17189,7 +17345,7 @@ Enviadas quando uma sessão LeadScout é criada, muda de etapa ou de outros dado
 
 Source: https://docs.bridge.new/pt-br/webhooks/pipeline-records
 
-Eventos de webhook de registros de pipeline, ações de etapa e regras de tempo: tipos de evento, campos do payload, triggers, motivos de fechamento e códigos de resultado das ações.
+Eventos de webhook de registros de pipeline, ações de etapa e regras de tempo: tipos de evento, campos do payload, triggers, motivos de fechamento, etapas e pipelines excluídos, e códigos de resultado das ações.
 
 v1
 
@@ -17206,7 +17362,7 @@ Use o [guia de registros de pipeline](https://docs.bridge.new/pt-br/guides/pipel
 | `pipeline_record.created` | `pipeline_record` | Um registro foi criado |
 | `pipeline_record.stage_changed` | `pipeline_record` | Um registro passou para outra etapa |
 | `pipeline_record.closed` | `pipeline_record` | A movimentação terminou em uma etapa final. Enviado logo depois do seu `pipeline_record.stage_changed`, com o mesmo payload |
-| `pipeline_record.updated` | `pipeline_record` | Os valores do registro mudaram |
+| `pipeline_record.updated` | `pipeline_record` | Os valores do registro mudaram, ou o registro foi fechado porque seu pipeline foi excluído |
 | `pipeline_record.reopened` | `pipeline_record` | Um registro fechado voltou para uma etapa aberta |
 | `pipeline_record.linked` | `pipeline_record` | Uma conversa foi vinculada ao registro |
 | `pipeline_record.unlinked` | `pipeline_record` | Uma conversa foi desvinculada do registro |
@@ -17214,7 +17370,7 @@ Use o [guia de registros de pipeline](https://docs.bridge.new/pt-br/guides/pipel
 | `pipeline_action.failed` | `pipeline_action` | Uma ação de etapa ou uma regra de tempo falhou. `action.failureReason` diz por quê |
 | `pipeline_action.skipped` | `pipeline_action` | Uma ação de etapa ou uma regra de tempo não se aplicava e não foi executada. `action.skipReason` diz por quê |
 
-Cada mudança produz um evento, exceto uma movimentação para uma etapa final, que produz dois: `pipeline_record.stage_changed` e depois `pipeline_record.closed`. Os dois trazem o mesmo `payload`; o `eventId` de `pipeline_record.closed` termina em `:closed`.
+Cada mudança produz um evento, exceto uma movimentação para uma etapa final, que produz dois: `pipeline_record.stage_changed` e depois `pipeline_record.closed`. Os dois trazem o mesmo `payload`; o `eventId` de `pipeline_record.closed` termina em `:closed`. Um registro fechado porque seu pipeline foi excluído envia só `pipeline_record.updated`; consulte [Etapas e pipelines excluídos](https://docs.bridge.new/pt-br/webhooks/pipeline-records.md#deleted-stages-and-pipelines).
 
 ---
 
@@ -17240,10 +17396,12 @@ Os campos sem valor não aparecem no payload, exceto `record.values`, que está 
 | `record.id` | Todos | Identificador do registro, o `id` da [API de registros de pipeline](https://docs.bridge.new/pt-br/api-reference/pipeline-records-api/obter-um-registro-de-pipeline.md) |
 | `record.name` | Todos | Nome do registro |
 | `record.pipeline` | Todos | `id`, `version` e `label` do pipeline ao qual o registro pertence |
-| `record.stage` | Todos | `id`, `label` e `state` da etapa em que o registro fica depois da mudança. `state` é `OPEN` ou `FINAL` |
+| `record.stage` | Todos | `id`, `label` e `state` da etapa em que o registro fica depois da mudança. `state` é `FINAL` quando o registro está fechado e `OPEN` nos outros casos |
 | `record.contactId` | Todos | Contato ao qual o registro pertence |
 | `record.ownerId` | Quando o registro tem responsável | Usuário do Bridge responsável pelo registro |
 | `record.externalId` | Quando o registro tem um | O seu próprio identificador do registro |
+| `record.fromRecordId` | Quando o registro veio de outro registro | `id` do registro de onde veio: o registro cuja ação de etapa `CREATE_IN_PIPELINE` o criou, ou o registro fechado que ele continua depois que um pipeline foi excluído |
+| `record.successorRecordId` | Quando o registro foi fechado porque seu pipeline foi excluído | `id` do registro que o continua em outro pipeline |
 | `record.values` | Todos | Os valores dos atributos do registro. Consulte [Valores do registro](https://docs.bridge.new/pt-br/webhooks/pipeline-records.md#record-values) |
 | `action` | `pipeline_action.*` | A ação de etapa ou a regra de tempo e o seu resultado. Consulte [Eventos de ações de etapa](https://docs.bridge.new/pt-br/webhooks/pipeline-records.md#stage-action-events) |
 | `previousStage` | Movimentações de etapa e `pipeline_record.reopened` | `id` da etapa que o registro deixou |
@@ -17277,17 +17435,30 @@ Os valores registrados antes de o Bridge descrever os atributos chegam com `labe
 | `INBOUND_SESSION` | Uma conversa iniciada por um contato, que criou o registro ou foi vinculada a ele |
 | `CONTACT_MERGE` | Uma fusão de dois contatos: o registro passou para o contato que a fusão manteve, e `record.contactId` é esse contato |
 | `TIME_RULE` | Uma regra de tempo da etapa, que é executada após alguns dias na etapa ou em torno de uma data do registro. Os seus eventos `pipeline_action.*` e as movimentações que ela faz têm este trigger. Consulte [Regras de tempo](https://docs.bridge.new/pt-br/webhooks/pipeline-records.md#time-rules) |
+| `RELOCATION` | A exclusão da etapa ou do pipeline em que o registro estava aberto: o Bridge moveu o registro para outra etapa, ou o fechou e o continuou em outro pipeline. Consulte [Etapas e pipelines excluídos](https://docs.bridge.new/pt-br/webhooks/pipeline-records.md#deleted-stages-and-pipelines) |
 | `UNKNOWN` | Uma causa que este payload ainda não nomeia. Novos triggers podem ser adicionados |
 
 ### Motivos de fechamento
 
-`reason` aparece quando a movimentação trouxe um motivo de fechamento, por exemplo quando um registro é fechado como perdido com o motivo "Price". `reason.id` é o motivo de fechamento do pipeline, `reason.label` o seu texto e `reason.note` o texto livre escrito com ele. Uma movimentação para uma etapa final também pode não ter motivo de fechamento, por exemplo uma movimentação feita por uma regra de tempo.
+`reason` aparece quando a movimentação trouxe um motivo de fechamento, por exemplo quando um registro é fechado como perdido com o motivo "Price". Cada etapa final tem os seus próprios motivos de fechamento. `reason.id` é um dos motivos da etapa final para a qual o registro passou, `reason.label` o seu texto quando o registro foi fechado e `reason.note` o texto livre escrito com ele.
+
+Uma etapa final que pede um motivo de fechamento também oferece `OTHER`, que sempre chega com uma nota:
+
+```json
+{
+  "id": "OTHER",
+  "label": "Other",
+  "note": "The customer moved abroad"
+}
+```
+
+Uma movimentação para uma etapa final também pode não ter motivo de fechamento, por exemplo uma movimentação feita por uma regra de tempo, ou uma movimentação para uma etapa final que não pede motivo.
 
 ---
 
 ## Eventos de ações de etapa
 
-As ações de uma etapa são executadas **cada vez que um registro entra na etapa**: quando é criado nela, quando passa para ela e quando é reaberto nela. Isso inclui os registros criados em massa, então uma importação grande para uma etapa com ações produz um evento de ação para cada registro e ação.
+As ações de uma etapa são executadas **cada vez que um registro entra na etapa**: quando é criado nela, quando passa para ela e quando é reaberto nela. Isso inclui os registros criados em massa, então uma importação grande para uma etapa com ações produz um evento de ação para cada registro e ação. A única exceção é um registro que o Bridge move porque uma etapa ou um pipeline foi excluído; consulte [Etapas e pipelines excluídos](https://docs.bridge.new/pt-br/webhooks/pipeline-records.md#deleted-stages-and-pipelines).
 
 As ações são executadas uma após a outra, na ordem em que a etapa as lista. Uma ação que falha ou é ignorada não interrompe a seguinte.
 
@@ -17385,6 +17556,39 @@ Uma ação ignorada é um resultado normal: a ação não se aplicava a este reg
 | `UNEXPECTED_ERROR` | Um erro inesperado, depois de várias tentativas |
 
 Novos códigos podem ser adicionados às duas listas. O significado de um código existente nunca muda, então trate um código desconhecido como "não foi executada" e continue processando.
+
+---
+
+## Etapas e pipelines excluídos
+
+Uma etapa ou um pipeline pode ser excluído no Bridge enquanto ainda tem registros abertos. Então o Bridge move cada registro aberto e envia os seus eventos com `trigger` `RELOCATION`. Os registros fechados não são movidos.
+
+| O que foi excluído | Eventos de cada registro aberto |
+| --- | --- |
+| Uma etapa | `pipeline_record.stage_changed`. `record.stage` é a etapa escolhida ao excluir a etapa, nunca uma etapa final, então nenhum `pipeline_record.closed` vem depois. `previousStage.id` é a etapa excluída, e `record.pipeline.version` é a versão do pipeline que o registro segue agora |
+| Um pipeline | `pipeline_record.updated` do registro, fechado onde estava: `record.stage` continua sendo a etapa em que estava, `record.stage.state` é `FINAL`, e não há `reason` nem `pipeline_record.closed`. E `pipeline_record.created` de um registro novo na primeira etapa do pipeline escolhido ao excluir o pipeline |
+
+Um registro movido mantém cada valor cujo atributo tem o mesmo `id` e o mesmo `type` na versão que segue agora e que continua válido ali, por exemplo um valor `LIST` que continua sendo uma das opções; os outros valores são descartados. O registro novo de um pipeline excluído tem o mesmo contato e o mesmo nome do registro fechado, e o mesmo responsável, a menos que esse usuário do Bridge tenha saído do workspace. Ele mantém os valores do registro fechado com a mesma regra e não tem `externalId`. Os eventos ligam os dois registros: o `record.successorRecordId` do registro fechado é o `id` do registro novo, e o `record.fromRecordId` do registro novo é o `id` do fechado. Eles pertencem a registros diferentes, então podem chegar em qualquer ordem.
+
+```json pipeline_record.updated
+{
+  "record": {
+    "id": "9c4e2a71-3f58-4b0d-a6e2-1d7b8c5f0e93",
+    "successorRecordId": "3d8f6b2e-7c14-5a90-b2e6-4f1c9d7a0e58"
+  }
+}
+```
+
+```json pipeline_record.created
+{
+  "record": {
+    "id": "3d8f6b2e-7c14-5a90-b2e6-4f1c9d7a0e58",
+    "fromRecordId": "9c4e2a71-3f58-4b0d-a6e2-1d7b8c5f0e93"
+  }
+}
+```
+
+Nenhuma ação de etapa nem regra de tempo é executada por essas movimentações, então nenhum evento `pipeline_action.*` vem depois delas.
 
 ---
 

@@ -174,7 +174,7 @@
       "title": "Pipeline record events",
       "source": "https://docs.bridge.new/webhooks/pipeline-records",
       "markdownUrl": "https://docs.bridge.new/webhooks/pipeline-records.md",
-      "description": "Webhook events for pipeline records, stage actions and time rules: event types, payload fields, triggers, close reasons and action result codes.",
+      "description": "Webhook events for pipeline records, stage actions and time rules: event types, payload fields, triggers, close reasons, deleted stages and pipelines, and action result codes.",
       "kind": "page"
     },
     {
