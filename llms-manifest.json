@@ -30,14 +30,14 @@
   "inputs": {
     "api-reference/campaign-leads.openapi.yaml": "35cc6e7b7bf5d21e3302de5004264f86a123bbd99056a5e019a37082bb1fbb23",
     "api-reference/openapi.yaml": "29b0febb4b1ca9af3853c94ce76a735950f543e359ca9722c4fa9fe9e594b7e2",
-    "changelog.mdx": "95ecffe57c30ee0ccf26cb699edd07909aa0e113677f3f704a9980aeefbb6fc4",
+    "changelog.mdx": "7443f71143d61ee35d48ecc3fd6436dba02878c6a75a573c5664ac0d6b2ecd2d",
     "connect-your-agent.mdx": "b6890e6a3dba6e3b7a392c5ba36de172b55fbeb885bf64f89afcff46b587563e",
     "credentials.mdx": "93fb281661ac3ade418fd0282107ac3164ebf608ff8ed1fa72a671450b23d24c",
     "docs.json": "7905fd0f8861221905ec9b8e84b29cfdebef3e4fe84415697082b2409c31802a",
     "error-codes.mdx": "72f3068930fadd1bea81182db48b729165b01e8219aa7503c3eae2a6e1b50c1c",
     "es/api-reference/campaign-leads.openapi.yaml": "c61aff8fb930f63919dfbfcd6a790dcee3e6071e88369ef367f0ddd5c79b1831",
     "es/api-reference/openapi.yaml": "3ea35a7d948454015da210ba383033ec6440ccf97d181b83e14d3b55de2873e1",
-    "es/changelog.mdx": "e8e7f6bda578b91d437239ebddecb6139f219070fa1caf6ea84d3675a7250b5b",
+    "es/changelog.mdx": "b1105b32cdb3624fa5e114329a0da29492d2cfbca01d771c2b09be42db579de2",
     "es/connect-your-agent.mdx": "5567cd04e04cab74fa9ba896b5a9d0230c724ea5f7537e5e3ad0beb32bedb3cf",
     "es/credentials.mdx": "0ba9a38cf594d3d5c4a6f5a5e4651abed6c607ae6c92504b86bdb515400ed686",
     "es/error-codes.mdx": "b9a0aabe8849233ff37fb26aa4060c276a1744576a234a718e41bdf19baf1e8b",
@@ -59,11 +59,11 @@
     "es/rate-limits.mdx": "b7cceb649a38f60f5c4c657f3b6e3f0d4157ba91de8b0f7e867bb92b7f05a2aa",
     "es/templates-and-parameters.mdx": "b84d3a81604d3a21781225e3b79c72ee65044d43eb42641eb334356a43f7da3b",
     "es/webhooks.mdx": "1c793a756a4e3b57244c441718d9e02346c5938a6e6bd0ac2b4a5e1bfe6d7000",
-    "es/webhooks/configuration.mdx": "12aa5b7e325f176e70f945c15a3775aff4137b6ea5820d5a0cb9ae4122dbb747",
+    "es/webhooks/configuration.mdx": "dd432a60cc6dd4bb45c71bd16d1fd0c8d4f7d89ee46dc1e525871ea84b36e59c",
     "es/webhooks/conversations.mdx": "9edacb3c421bc1f16d775792383448276c9e9004379faf61599ec4e9e524fc59",
-    "es/webhooks/events.mdx": "5f9810856c25420f1317d13424229ee1e77c6af4d9a81675307969304e123da8",
+    "es/webhooks/events.mdx": "43a597fa65b5c3a0ebba5ebf76a962cb2ba82bff8b97f7c84ad698605d871f91",
     "es/webhooks/leadscout-sessions.mdx": "9e81fe3a15d2f4876d8b938776c56e077708699e5438d029bc1b91922aa226d4",
-    "es/webhooks/pipeline-records.mdx": "20d840869c9b1d12da6edaa13e64db152b674157f0ad2accc3785dd84cbdd003",
+    "es/webhooks/pipeline-records.mdx": "f029a21b5ca9e99c80b19f0044675ee3cb112c50c4142d1de82f535faabdc4f3",
     "es/webhooks/receive-events.mdx": "6426f01837079dc070dfa4f78f168e51a91ca38b175cf029b47488621afe02df",
     "es/webhooks/verifying-signatures.mdx": "d25a001254bb25140355c8b742ff6f154a1ba1b6b0e23359f23327bf043600e8",
     "guides/agent-outbound.mdx": "fa8948520fb972cb5f8ecc9f1c99fa4faaabf856c200be41b4bcbb7e0b72d148",
@@ -83,7 +83,7 @@
     "lead-capture/templates.mdx": "506d2ef49287c95004fcd43150af114e6ced5f39cc32caaa9e2566fcc101f66f",
     "pt-br/api-reference/campaign-leads.openapi.yaml": "e14bf143e575442f46977e908619a75d1904ba6b4defa7481e281d916edca52f",
     "pt-br/api-reference/openapi.yaml": "7a97c5e1931fd783a581cb78fd91fb63562761b852254429e40176e20b86e3c4",
-    "pt-br/changelog.mdx": "513adf473e302169a36df48b3603285ca9ecc2145640ccc7e2eb4e43f48f8949",
+    "pt-br/changelog.mdx": "2f17d380ab3f64a91ab4053ab008a194f10acca76192e9f355451b7bd8f236c8",
     "pt-br/connect-your-agent.mdx": "9ae15d36219589d7aa2de202fe6874fda36aa20242ef9bdebbfa941703b68de6",
     "pt-br/credentials.mdx": "35dc44985ab97f0dde71a64b180d18a764f3557f6366401862c0fcf4c8993f5b",
     "pt-br/error-codes.mdx": "a3ed736cb931e37979f97b87422d65df75fc301a8834521224354ac080f3893f",
@@ -105,22 +105,22 @@
     "pt-br/rate-limits.mdx": "c7d62081a9aa7030d6f9b340cca06048fae61b630485464f48d0d758b0191fe5",
     "pt-br/templates-and-parameters.mdx": "27b76d089945a1b5312bd925d5a5dd85631d8e55aacaca3cd7018f5f12d9faff",
     "pt-br/webhooks.mdx": "30c6bdff5c113b29818fb8afd531ee5455969f9b00d08298ddd327d9e12423f9",
-    "pt-br/webhooks/configuration.mdx": "a3fbda865d008fabb04d7daef7f6a4251f5708ddc01dc66ec5e62aa8df90e782",
+    "pt-br/webhooks/configuration.mdx": "fbb33de2bbddd8d97138c81601146d441024bea96b4c02c196e806f90d49d862",
     "pt-br/webhooks/conversations.mdx": "a7714d7840a3183d99ae6e510a073e68567c40862577c7184f94dc0d725eab54",
-    "pt-br/webhooks/events.mdx": "83e0a983262fa54843b5e596ee20195b19bc2d1d2de258c30027fad98783ae73",
+    "pt-br/webhooks/events.mdx": "9edd04439cb4f38bec233110e7cb1de5f3f18c4774389f2c694565c248fcd1ce",
     "pt-br/webhooks/leadscout-sessions.mdx": "86a14bd113c2177cd9a7f23c34144ebbc59b47c550fe615f1d187bf797c7c362",
-    "pt-br/webhooks/pipeline-records.mdx": "2b48335868804ba271f003e96e3b0c9cd47023296657bfc4fce14c164e77dfb2",
+    "pt-br/webhooks/pipeline-records.mdx": "cd39ed9f65fd5cd4e41af2198e25c7044eb6485e7f140e0703978aeebc8c1829",
     "pt-br/webhooks/receive-events.mdx": "186a1f3f71b4201e071bd66989867c64665a379f3c06e1b4cf18e60918932e75",
     "pt-br/webhooks/verifying-signatures.mdx": "27e126d6edbe017da7116c4001bafe6e555e3bd7d762eebae303177fedfa0dc0",
     "rate-limits.mdx": "2086bce51e2186c53bf59abd724cbb063efe81b7714c4e31317c3c3ab78c63d1",
     "skill.md": "795f34cc9bb5db600966a1a3c21f3e784fd41c5273e2c603b7fb7bdf8410e810",
     "templates-and-parameters.mdx": "aefdd33cb1660afc4b21aaa98570397534235989695177ed4bfe7808f46d1565",
     "webhooks.mdx": "8203de4edaaf8f317455300f712403850c7bab280d84d34b31fe3cd8ecdb88ab",
-    "webhooks/configuration.mdx": "0f9e574ea1196ed54b8a0655446bc58f0ae70835a6205a728e7a66a901653b74",
+    "webhooks/configuration.mdx": "3e92d3b6b85057d1a5be5d4f09838f7c1a6815a986122d1e97573037e530d21e",
     "webhooks/conversations.mdx": "275e8a5f6d86a184b968dca1e7492bda69f3d447fa604f5c4409ced4dc839cda",
-    "webhooks/events.mdx": "67a8f094425c3fbe3d1fc87ee1e5d110389cde4e917ef66a1a372f0b9fbdb864",
+    "webhooks/events.mdx": "54b5dc3086db1441be9daffeee977bd7d4a77c0430fd243bf9c15e7ae3bbfa07",
     "webhooks/leadscout-sessions.mdx": "1f265f7d05eb3531c7c8571866e1b589a6d16f01154aa11ddc9a71f794352914",
-    "webhooks/pipeline-records.mdx": "6ed19b1519a179e9ed4f5f9901500df74b43f7c791ece765738cd3dfe2d31817",
+    "webhooks/pipeline-records.mdx": "cd35ce21bbee2a4194a1981b56bddf200e4fb5dbce49054fcc674d4f4d993648",
     "webhooks/receive-events.mdx": "336ad11bc338a39e8a560f34b7fb4b3db22ce77eb9a7ae36fca4ad3f3ad4e9ec",
     "webhooks/verifying-signatures.mdx": "d4dae049067563b56268f8c231b65136d75c8098b612c5b1184ea97f616392d3"
   },
@@ -1740,36 +1740,36 @@
   ],
   "outputs": {
     "llms-en.json": {
-      "bytes": 42358,
-      "sha256": "b5c22d9e6eb9acfab839ab729b652c52a618cf5ffe3a681d440054d797d8507a"
+      "bytes": 42370,
+      "sha256": "d510ce2ad3f9cf5993490cc2ad573b12623921b1cf98fc149ba12651cbdeed9e"
     },
     "llms-full-en.json": {
-      "bytes": 378504,
-      "sha256": "cc97aa16c4510116415be69beea3112df1dd5e8de84073e4056e359edccdfb25"
+      "bytes": 386339,
+      "sha256": "8be24c0864e011f112c04dfcd09b249d173322c0571a325186a645ae72c37976"
     },
     "llms-es.json": {
-      "bytes": 45590,
-      "sha256": "5e077361527d5501eec6386b407c08a21eca988aeb270372be363a9e5ccefcd6"
+      "bytes": 45608,
+      "sha256": "b2b21346b999514224af87561b9421630704e833226d1cbe9dc60dcec35555ff"
     },
     "llms-full-es.json": {
-      "bytes": 405082,
-      "sha256": "a51c9de299efd20d71330add2198d33fa559155f70e45515a7e1f4af6c1efcfa"
+      "bytes": 413740,
+      "sha256": "7aee5b24f0197a83de8ed7c1175791916516587b851d5540ffb586aa645019cb"
     },
     "llms-pt-br.json": {
-      "bytes": 45494,
-      "sha256": "03c923d20affc35caacd6e59ea9e0c7c699191a7ba47e85d73143c04117e1b8e"
+      "bytes": 45511,
+      "sha256": "50f5466d24e5fb4fff469f857e5e2b7883b4414ff33777bdac8e4b8bcb986aca"
     },
     "llms-full-pt-br.json": {
-      "bytes": 402990,
-      "sha256": "129851ad8761c39a3bbae3d87b00dfd59e137ae00854091ecc33a50e5a840802"
+      "bytes": 411530,
+      "sha256": "c234f6f0f6c7efc04fac4b8af4221d56f8e4ceeb143e8b8ddcfff1cb3c2743e6"
     },
     "llms.txt": {
-      "bytes": 51382,
-      "sha256": "7c2a0cf47abf48c92cc6b193e34bbb6fdc4a25a06de01468f0ad2d7715def090"
+      "bytes": 51429,
+      "sha256": "adff40236944c014ba682bc6b8798f2f62330ff59d8775eeab9c07f60ec686c5"
     },
     "llms-full.txt": {
-      "bytes": 1056067,
-      "sha256": "a9515ebd7248d468bcbe6f6c4a389fbaa92848a4c2a8095fe5514a822135ecf2"
+      "bytes": 1080410,
+      "sha256": "9cc9f9b1a9e95f313fafcd986db07ce868c4405dbdf50a448c376d37f1c603cc"
     },
     "sitemap.xml": {
       "bytes": 119596,
