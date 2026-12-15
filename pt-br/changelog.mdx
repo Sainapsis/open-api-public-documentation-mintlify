@@ -11,6 +11,21 @@ keywords: ["histórico de alterações", "mudança incompatível", "descontinua�
 
 Mudanças que afetam as chamadas que você já faz, das mais recentes para as mais antigas. Alterações aditivas, como um novo endpoint ou campo opcional, não são listadas aqui, exceto quando substituem algo que será removido; elas aparecem na referência da [API REST](/pt-br/api-reference/health/verificar-integridade) quando são disponibilizadas.
 
+<a id="time-rules-in-pipeline-record-webhooks"></a>
+
+## Regras de tempo nos webhooks de registros de pipeline
+
+Nos webhooks `pipeline_records` (`v1`), uma etapa agora pode ter regras de tempo: depois de alguns dias na etapa, ou em torno de uma data do registro, uma regra avisa um Bridge User, envia um template de WhatsApp ao contato ou move o registro para outra etapa.
+
+- **Mudou:** os eventos `pipeline_action.*` não vêm mais só de ações de etapa. Os eventos de uma regra de tempo trazem `trigger: "TIME_RULE"`, e o seu `action.id` é o id da regra. Se você lê cada evento `pipeline_action.*` como uma ação de etapa, verifique `trigger`.
+- **Mudou:** quando um registro entra em uma etapa pela API, por uma ação de etapa ou por uma regra de tempo, `SEND_WHATSAPP_TEMPLATE` e `SEND_MESSAGE` esperam o horário de contato do workspace, então os seus eventos `pipeline_action.*` podem chegar depois da movimentação.
+- **Novo:** uma movimentação feita por uma regra de tempo chega como `pipeline_record.stage_changed` com `trigger: "TIME_RULE"` e, em uma etapa final, como `pipeline_record.closed` sem `reason`. O seu resultado chega com `action.type: "MOVE_TO_STAGE"`.
+- **Novo:** os motivos para ignorar `CONTACT_REPLIED`, `NO_RECIPIENT`, `REQUIRED_DATA_MISSING` e `NO_SENDING_WINDOW`. Um `REQUIRED_DATA_MISSING` não é definitivo: a regra continua esperando e depois pode enviar `pipeline_action.executed` com o mesmo `action.id`.
+
+Consulte [Regras de tempo](/pt-br/webhooks/pipeline-records#time-rules).
+
+---
+
 <a id="the-release-stage-action-is-renamed-in-pipeline-record-webhooks"></a>
 
 ## A ação de etapa que libera a conversa muda de nome nos webhooks de registros de pipeline

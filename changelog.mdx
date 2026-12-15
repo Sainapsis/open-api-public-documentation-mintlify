@@ -9,6 +9,19 @@ keywords: ["changelog", "breaking change", "deprecation", "migration", "lookup",
 
 Changes that affect the calls you already make, newest first. Additive changes — a new endpoint, a new optional field — are not listed here unless they replace something being removed; they appear in the [REST API](/api-reference/health/health-check) reference when they ship.
 
+## Time rules in pipeline record webhooks
+
+In `pipeline_records` webhooks (`v1`), a stage can now have time rules: after some days in the stage, or around a date of the record, a rule notifies a Bridge User, sends a WhatsApp template to the contact or moves the record to another stage.
+
+- **Changed:** `pipeline_action.*` events no longer come only from stage actions. The events of a time rule carry `trigger: "TIME_RULE"`, and their `action.id` is the id of the rule. If you read every `pipeline_action.*` event as a stage action, check `trigger`.
+- **Changed:** when a record enters a stage through the API, a stage action or a time rule, `SEND_WHATSAPP_TEMPLATE` and `SEND_MESSAGE` wait for the workspace's contact hours, so their `pipeline_action.*` events can arrive later than the move.
+- **Added:** a move by a time rule arrives as `pipeline_record.stage_changed` with `trigger: "TIME_RULE"` and, in a final stage, `pipeline_record.closed` with no `reason`. Its result arrives with `action.type: "MOVE_TO_STAGE"`.
+- **Added:** the skip reasons `CONTACT_REPLIED`, `NO_RECIPIENT`, `REQUIRED_DATA_MISSING` and `NO_SENDING_WINDOW`. A `REQUIRED_DATA_MISSING` is not final: the rule keeps waiting and can later send `pipeline_action.executed` with the same `action.id`.
+
+See [Time rules](/webhooks/pipeline-records#time-rules).
+
+---
+
 ## The release stage action is renamed in pipeline record webhooks
 
 In `pipeline_records` webhooks (`v1`), the stage action that releases the conversation now arrives as `action.type: "RELEASE_CONVERSATION"`. It used to be `CLOSE_SESSION`.

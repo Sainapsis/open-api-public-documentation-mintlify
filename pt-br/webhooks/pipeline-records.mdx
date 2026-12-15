@@ -1,8 +1,8 @@
 ---
 title: "Eventos de registros de pipeline"
 sidebarTitle: "Registros de pipeline"
-description: "Eventos de webhook de registros de pipeline e ações de etapa: tipos de evento, campos do payload, triggers, motivos de fechamento e códigos de resultado das ações."
-keywords: ["webhook", "pipeline", "registro de pipeline", "etapa", "ação de etapa", "skipReason", "failureReason", "CRM"]
+description: "Eventos de webhook de registros de pipeline, ações de etapa e regras de tempo: tipos de evento, campos do payload, triggers, motivos de fechamento e códigos de resultado das ações."
+keywords: ["webhook", "pipeline", "registro de pipeline", "etapa", "ação de etapa", "regra de tempo", "skipReason", "failureReason", "CRM"]
 ---
 
 <span className="bridge-version-badge">v1</span>
@@ -26,9 +26,9 @@ Use o [guia de registros de pipeline](/pt-br/guides/pipeline-records) quando o s
 | `pipeline_record.reopened` | `pipeline_record` | Um registro fechado voltou para uma etapa aberta |
 | `pipeline_record.linked` | `pipeline_record` | Uma conversa foi vinculada ao registro |
 | `pipeline_record.unlinked` | `pipeline_record` | Uma conversa foi desvinculada do registro |
-| `pipeline_action.executed` | `pipeline_action` | Uma ação de etapa foi executada |
-| `pipeline_action.failed` | `pipeline_action` | Uma ação de etapa falhou. `action.failureReason` diz por quê |
-| `pipeline_action.skipped` | `pipeline_action` | Uma ação de etapa não se aplicava e não foi executada. `action.skipReason` diz por quê |
+| `pipeline_action.executed` | `pipeline_action` | Uma ação de etapa ou uma regra de tempo foi executada |
+| `pipeline_action.failed` | `pipeline_action` | Uma ação de etapa ou uma regra de tempo falhou. `action.failureReason` diz por quê |
+| `pipeline_action.skipped` | `pipeline_action` | Uma ação de etapa ou uma regra de tempo não se aplicava e não foi executada. `action.skipReason` diz por quê |
 
 Cada mudança produz um evento, exceto uma movimentação para uma etapa final, que produz dois: `pipeline_record.stage_changed` e depois `pipeline_record.closed`. Os dois trazem o mesmo `payload`; o `eventId` de `pipeline_record.closed` termina em `:closed`.
 
@@ -65,12 +65,12 @@ Os campos sem valor não aparecem no payload, exceto `record.values`, que está 
 | `record.ownerId` | Quando o registro tem responsável | Usuário do Bridge responsável pelo registro |
 | `record.externalId` | Quando o registro tem um | O seu próprio identificador do registro |
 | `record.values` | Todos | Os valores dos atributos do registro. Consulte [Valores do registro](#record-values) |
-| `action` | `pipeline_action.*` | A ação de etapa e o seu resultado. Consulte [Eventos de ações de etapa](#stage-action-events) |
+| `action` | `pipeline_action.*` | A ação de etapa ou a regra de tempo e o seu resultado. Consulte [Eventos de ações de etapa](#stage-action-events) |
 | `previousStage` | Movimentações de etapa e `pipeline_record.reopened` | `id` da etapa que o registro deixou |
 | `reason` | Movimentações com motivo de fechamento | `id`, `label` e, quando houver, `note` do motivo de fechamento |
 | `trigger` | Todos | O que causou a mudança. Consulte [Triggers](#triggers) |
 | `conversationId`, `sessionId` | Quando a mudança aconteceu em uma conversa | A conversa e a sua sessão |
-| `author` | Todos | `id` e `type` de quem fez a mudança. As ações de etapa são feitas pelo sistema |
+| `author` | Todos | `id` e `type` de quem fez a mudança. As ações de etapa e as regras de tempo são feitas pelo sistema |
 
 <a id="record-values"></a>
 
@@ -97,16 +97,17 @@ Os valores registrados antes de o Bridge descrever os atributos chegam com `labe
 | `ADVISOR` | Um usuário do Bridge trabalhando no app do Bridge |
 | `CONVERSATION_RELEASE` | Um usuário do Bridge que liberou uma conversa e fechou o seu registro ao mesmo tempo |
 | `API` | A [API REST](/pt-br/guides/pipeline-records) |
-| `ACTION` | Uma ação de etapa. Todos os eventos `pipeline_action.*` têm este trigger |
+| `ACTION` | Uma ação de etapa. Todos os eventos `pipeline_action.*` de uma ação de etapa têm este trigger |
 | `INBOUND_SESSION` | Uma conversa iniciada por um contato, que criou o registro ou foi vinculada a ele |
 | `CONTACT_MERGE` | Uma fusão de dois contatos: o registro passou para o contato que a fusão manteve, e `record.contactId` é esse contato |
+| `TIME_RULE` | Uma regra de tempo da etapa, que é executada após alguns dias na etapa ou em torno de uma data do registro. Os seus eventos `pipeline_action.*` e as movimentações que ela faz têm este trigger. Consulte [Regras de tempo](#time-rules) |
 | `UNKNOWN` | Uma causa que este payload ainda não nomeia. Novos triggers podem ser adicionados |
 
 <a id="close-reasons"></a>
 
 ### Motivos de fechamento
 
-`reason` aparece quando a movimentação trouxe um motivo de fechamento, por exemplo quando um registro é fechado como perdido com o motivo "Price". `reason.id` é o motivo de fechamento do pipeline, `reason.label` o seu texto e `reason.note` o texto livre escrito com ele. Uma movimentação para uma etapa final também pode não ter motivo de fechamento.
+`reason` aparece quando a movimentação trouxe um motivo de fechamento, por exemplo quando um registro é fechado como perdido com o motivo "Price". `reason.id` é o motivo de fechamento do pipeline, `reason.label` o seu texto e `reason.note` o texto livre escrito com ele. Uma movimentação para uma etapa final também pode não ter motivo de fechamento, por exemplo uma movimentação feita por uma regra de tempo.
 
 ---
 
@@ -124,8 +125,8 @@ O objeto `action` de um evento `pipeline_action.*`:
 
 | Campo | Significado |
 | --- | --- |
-| `action.id` | A ação da etapa que foi executada |
-| `action.type` | `RELEASE_CONVERSATION`, `HAND_OFF_TO_USER`, `TRANSFER_TO_TEAM`, `SET_SESSION_PRIORITY`, `CREATE_TASK`, `CREATE_IN_PIPELINE`, `NOTIFY`, `SEND_WHATSAPP_TEMPLATE`, `SEND_MESSAGE`, ou `UNKNOWN` para um tipo que este payload ainda não nomeia. Novos tipos podem ser adicionados |
+| `action.id` | A ação da etapa que foi executada ou, quando `trigger` é `TIME_RULE`, a regra de tempo |
+| `action.type` | `RELEASE_CONVERSATION`, `HAND_OFF_TO_USER`, `TRANSFER_TO_TEAM`, `SET_SESSION_PRIORITY`, `CREATE_TASK`, `CREATE_IN_PIPELINE`, `NOTIFY`, `SEND_WHATSAPP_TEMPLATE`, `SEND_MESSAGE`, `MOVE_TO_STAGE` quando uma regra de tempo move o registro, ou `UNKNOWN` para um tipo que este payload ainda não nomeia. Novos tipos podem ser adicionados |
 | `action.refId` | Para o que a ação aponta: a tarefa ou o registro que ela criou, a mensagem que ela enviou ou, quando foi ignorada com `TASK_STILL_OPEN` ou `CONTACT_HAS_OPEN_RECORD`, a tarefa ou o registro que continua aberto |
 | `action.skipReason` | Só em `pipeline_action.skipped`: por que a ação não se aplicava |
 | `action.failureReason` | Só em `pipeline_action.failed`: por que a ação falhou |
@@ -137,6 +138,34 @@ O objeto `action` de um evento `pipeline_action.*`:
 `HAND_OFF_TO_USER` e `TRANSFER_TO_TEAM` movem a conversa do contato: os Bridge Users que estão nela saem e entra o Bridge User escolhido ou um membro da equipe. Quando todos os membros da equipe que podem assumi-la estão ocupados, a conversa espera a equipe e passa para o próximo que tiver espaço; a ação conta como executada.
 
 `NOTIFY` escreve um aviso no chat de Notificações do app do Bridge para quem atende a conversa, um Bridge User ou cada membro ativo de uma equipe. `SEND_WHATSAPP_TEMPLATE` envia ao contato um template de WhatsApp aprovado, no idioma do contato e pela linha dele, e `SEND_MESSAGE` envia a mensagem composta na etapa: texto, botões ou um link, e uma imagem, um vídeo ou um documento. Quando a janela de 24 horas do contato está fechada, a mensagem é entregue depois que o contato responde; a ação conta como executada assim que a mensagem é criada.
+
+<a id="time-rules"></a>
+
+### Regras de tempo
+
+Uma etapa também pode ter regras de tempo, que agem enquanto um registro espera na etapa: depois de um número de dias na etapa, ou um número de dias antes ou depois de uma data do registro, às 07:00 no fuso horário do workspace. Uma regra é executada no máximo uma vez cada vez que um registro entra na etapa, e só para os registros que entraram na etapa depois que a regra foi adicionada. Se o registro sair da etapa antes, a regra não é executada e nenhum evento é enviado.
+
+O resultado de uma regra chega como `pipeline_action.executed`, `pipeline_action.failed` ou `pipeline_action.skipped` com `trigger` `TIME_RULE`. `action.id` é o id da regra, e `action.type` diz o que a regra faz:
+
+| `action.type` | O que a regra de tempo faz |
+| --- | --- |
+| `NOTIFY` | Escreve um aviso no chat de Notificações do app do Bridge para o Bridge User que atende a conversa do contato ou, quando ninguém a atende, para o responsável pelo registro |
+| `SEND_WHATSAPP_TEMPLATE` | Envia ao contato um template de WhatsApp aprovado, como a ação de etapa e com os mesmos resultados, por exemplo `CONVERSATION_CONTROLLED_BY_AGENT` ou `TEMPLATE_NOT_AVAILABLE`. Quando a conversa do contato foi liberada, ou o contato não tem nenhuma, o Bridge a retoma ou inicia uma pela linha do contato para enviá-lo |
+| `MOVE_TO_STAGE` | Move o registro para outra etapa do seu pipeline. As regras de uma etapa final não podem mover o registro |
+
+Uma regra que avisa ou move é executada entre as 07:00 e o horário de fechamento do workspace, em um dia em que o workspace abre. Uma regra que envia um template é executada dentro do [horário de contato](#contact-hours). Uma regra que vence fora desses horários é executada na próxima abertura.
+
+Uma regra pode ser limitada aos contatos que não responderam. Quando o contato escreveu depois que o registro entrou na etapa, a regra é ignorada com `CONTACT_REPLIED`.
+
+Uma movimentação feita por uma regra de tempo chega como `pipeline_record.stage_changed` com `trigger` `TIME_RULE` e, quando a nova etapa é final, como `pipeline_record.closed` sem `reason`. Depois, as ações da nova etapa são executadas como em qualquer outra entrada, com `trigger` `ACTION`.
+
+Quando a nova etapa precisa de dados que faltam no registro ou no seu contato, a movimentação espera. Na primeira vez, a regra é ignorada com `REQUIRED_DATA_MISSING` e o Bridge User que atende a conversa, ou o responsável pelo registro, recebe um aviso do que falta. Depois, a regra tenta de novo todos os dias e sempre que o registro muda, sem enviar mais eventos, até que o registro seja movido ou saia da etapa. Por isso, um `REQUIRED_DATA_MISSING` pode ser seguido de um `pipeline_action.executed` com o mesmo `action.id`.
+
+<a id="contact-hours"></a>
+
+### Horário de contato
+
+Quando um registro entra em uma etapa pela API, por uma ação de etapa ou por uma regra de tempo, `SEND_WHATSAPP_TEMPLATE` e `SEND_MESSAGE` só enviam dentro do horário de contato do workspace: o seu horário de atendimento e, para um workspace na Colômbia, só as horas em que a lei permite contatar os clientes. Fora desse horário, a mensagem espera a próxima abertura sem segurar as ações seguintes, e o seu evento `pipeline_action.*` chega quando ela é enviada. Se o registro sair da etapa antes, nada é enviado e nenhum evento chega. Quando o horário de contato não tem nenhuma abertura nos próximos 14 dias, a ação é ignorada com `NO_SENDING_WINDOW`. Os registros que um Bridge User cria ou move, ou que uma conversa iniciada pelo contato cria, enviam as suas mensagens imediatamente.
 
 <a id="skip-reasons"></a>
 
@@ -158,6 +187,10 @@ Uma ação ignorada é um resultado normal: a ação não se aplicava a este reg
 | `ASSIGNEE_NOT_RESOLVED` | `CREATE_TASK` ou `NOTIFY` para quem atende a conversa do registro: ninguém atendeu, depois de várias tentativas enquanto a conversa estava aberta, ou imediatamente se estava fechada |
 | `TEAM_HAS_NO_MEMBERS` | `CREATE_TASK` ou `NOTIFY` para uma equipe: a equipe não tem membros ativos |
 | `CONTACT_HAS_OPEN_RECORD` | `CREATE_IN_PIPELINE` para um pipeline que permite um só registro aberto por contato: o contato já tem um lá. `action.refId` é esse registro |
+| `CONTACT_REPLIED` | Uma regra de tempo limitada aos contatos que não responderam: o contato escreveu depois que o registro entrou na etapa |
+| `NO_RECIPIENT` | `NOTIFY` de uma regra de tempo: ninguém atende a conversa do contato e o registro não tem responsável, então ninguém foi avisado |
+| `REQUIRED_DATA_MISSING` | `MOVE_TO_STAGE`: a nova etapa precisa de dados que faltam no registro ou no seu contato. A regra continua esperando e move o registro quando os dados estiverem completos; este evento é enviado só na primeira vez |
+| `NO_SENDING_WINDOW` | `SEND_WHATSAPP_TEMPLATE` ou `SEND_MESSAGE` que espera o [horário de contato](#contact-hours): não há nenhuma abertura nos próximos 14 dias, então nada foi enviado |
 
 <a id="failure-reasons"></a>
 
@@ -200,6 +233,7 @@ Novos códigos podem ser adicionados às duas listas. O significado de um códig
 - Os eventos de registros diferentes não têm ordem. Para um registro, ordene os seus eventos por `timestamp`.
 - Os eventos `pipeline_action.*` chegam depois do `pipeline_record.created`, `pipeline_record.stage_changed` ou `pipeline_record.reopened` que executou as ações.
 - Os eventos `pipeline_action.*` de uma mesma movimentação são enviados na ordem em que as ações foram executadas. Uma entrega repetida pode chegar depois de eventos posteriores, então ordene-os por `timestamp`.
+- Os eventos `pipeline_action.*` de uma regra de tempo, e os de uma mensagem que espera o horário de contato, chegam quando são executados, o que pode acontecer dias depois de o registro entrar na etapa.
 - Os registros que existiam antes da assinatura aparecem com a sua próxima mudança.
 
 ---
@@ -801,6 +835,59 @@ Novos códigos podem ser adicionados às duas listas. O significado de um códig
     "trigger": "ACTION",
     "conversationId": "c8e1a4f7-5d2b-4c96-a0e3-9b7f2d6c1a58",
     "sessionId": "e3f9b6d2-7a1c-4e85-b4f0-8d2a5c9e3b16",
+    "author": {
+      "id": "pipelines-action-engine",
+      "type": "CORE_SYSTEM"
+    }
+  }
+}
+```
+
+```json Time rule skipped
+{
+  "eventId": "b1d5e8a2c7f4",
+  "eventType": "pipeline_action.skipped",
+  "entity": "pipeline_action",
+  "workspaceId": "3b1f6c2e-9a4d-4e7b-8c21-5d0f7a9e1b42",
+  "timestamp": "2026-11-12T12:00:00.345Z",
+  "payload": {
+    "record": {
+      "id": "9c4e2a71-3f58-4b0d-a6e2-1d7b8c5f0e93",
+      "name": "ACME - Licenses 2027",
+      "pipeline": {
+        "id": "f2a8d1c4-6b3e-4f9a-b7d0-2c5e8a1f4d36",
+        "version": 3,
+        "label": "B2B Sales"
+      },
+      "stage": {
+        "id": "1a6d9f3b-4c8e-4b27-9f05-3e7c1a8d6b40",
+        "label": "Negotiation",
+        "state": "OPEN"
+      },
+      "contactId": "a71c5e3d-2b9f-4d08-8e46-0f3a9b7c1d52",
+      "ownerId": "d4b2f8a6-1e7c-4a39-b5d0-6c8e2f1a9b74",
+      "externalId": "CRM-88412",
+      "values": [
+        {
+          "id": "8d3f1a6c-2e7b-4c95-a1d4-6f0b9e3c7a28",
+          "label": "Amount",
+          "type": "CURRENCY",
+          "value": 12500000
+        },
+        {
+          "id": "b5e9c2a7-4d1f-4b83-9e60-1c7a3f8d5b42",
+          "label": "Probability",
+          "type": "PERCENT",
+          "value": 62.5
+        }
+      ]
+    },
+    "action": {
+      "id": "5f2c8a1e-7b4d-4e93-a6c0-3d9b1f7e2a58",
+      "type": "MOVE_TO_STAGE",
+      "skipReason": "REQUIRED_DATA_MISSING"
+    },
+    "trigger": "TIME_RULE",
     "author": {
       "id": "pipelines-action-engine",
       "type": "CORE_SYSTEM"
