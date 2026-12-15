@@ -138,11 +138,11 @@ The `action` object of a `pipeline_action.*` event:
 
 `HAND_OFF_TO_USER` and `TRANSFER_TO_TEAM` move the contact's conversation: the Bridge Users in it leave and the chosen Bridge User, or a member of the team, joins it. When every member of the team who can take it is busy, the conversation waits for the team and goes to the next one with room; the action counts as executed.
 
-`NOTIFY` writes a notice in the Notifications chat of the Bridge app for whoever attends the conversation, a Bridge User or every active member of a team. `SEND_WHATSAPP_TEMPLATE` sends an approved WhatsApp template to the contact, in the contact's language and on the contact's line, and `SEND_MESSAGE` sends the message composed in the stage: text, buttons or a link, and an image, a video or a document. When the contact's 24-hour window is closed, the message is delivered after the contact replies; the action counts as executed once the message is created.
+`NOTIFY` writes a notice in the Notifications chat of the Bridge app for whoever attends the conversation, a Bridge User or every active member of a team. `SEND_WHATSAPP_TEMPLATE` sends an approved WhatsApp template to the contact, in the contact's language and on the contact's line, and `SEND_MESSAGE` sends the message composed in the stage: text, buttons or a link, and an image, a video or a document. When the contact's 24-hour window is closed, the message is delivered after the contact replies; the action counts as executed once the message is created. When the contact's conversation was released, or the contact has none, `SEND_WHATSAPP_TEMPLATE` resumes it or starts one on the contact's line to send the template, unless a `RELEASE_CONVERSATION` of the same entry into the stage released it.
 
 ### Time rules
 
-A stage can also have time rules, which act while a record waits in the stage: after a number of days in the stage, or a number of days before or after a date of the record, at 07:00 in the workspace's time zone. A rule runs at most once each time a record enters the stage, and only for records that entered the stage after the rule was added. If the record leaves the stage first, the rule does not run and no event is sent.
+A stage can also have time rules, which act while a record waits in the stage: after a number of days in the stage, or, at 07:00 in the workspace's time zone, a number of days before or after a date of the record. A rule runs at most once each time a record enters the stage, and only for records that entered the stage after the rule was added. If the record leaves the stage first, the rule does not run and no event is sent.
 
 The result of a rule arrives as `pipeline_action.executed`, `pipeline_action.failed` or `pipeline_action.skipped` with `trigger` `TIME_RULE`. `action.id` is the id of the rule, and `action.type` says what the rule does:
 
@@ -170,11 +170,11 @@ A skipped action is a normal outcome: the action did not apply to this record, s
 
 | `skipReason` | Meaning |
 | --- | --- |
-| `NO_ACTIVE_CONVERSATION` | The action needs a conversation of the contact and the contact has no active one |
+| `NO_ACTIVE_CONVERSATION` | The action needs a conversation of the contact and the contact has no active one. A `SEND_WHATSAPP_TEMPLATE` is skipped this way only when Bridge finds no line of the contact to start one on |
 | `NO_OPEN_SESSION` | The action needs the record's open conversation and the record has none. A `CREATE_TASK` or `NOTIFY` for whoever attends the conversation is skipped this way only when the record never had a conversation |
 | `SESSION_CLOSED` | `SET_SESSION_PRIORITY`: the conversation closed before the priority could be set |
 | `ALREADY_RELEASED` | `RELEASE_CONVERSATION`: the conversation had already been released |
-| `CONVERSATION_NOT_ACTIVE` | `HAND_OFF_TO_USER`, `TRANSFER_TO_TEAM`, `SEND_WHATSAPP_TEMPLATE` or `SEND_MESSAGE`: the contact's conversation had already been released, so nobody was moved and nothing was sent |
+| `CONVERSATION_NOT_ACTIVE` | `HAND_OFF_TO_USER`, `TRANSFER_TO_TEAM` or `SEND_MESSAGE`: the contact's conversation had already been released, so nobody was moved and nothing was sent. `SEND_WHATSAPP_TEMPLATE`: a `RELEASE_CONVERSATION` of the same entry into the stage released the conversation, or Bridge found no line of the contact to resume it on, so nothing was sent |
 | `CONVERSATION_CONTROLLED_BY_AGENT` | `SEND_WHATSAPP_TEMPLATE` or `SEND_MESSAGE`: an AI agent is attending the conversation, so nothing was sent |
 | `OTHER_OPEN_RECORDS` | `RELEASE_CONVERSATION`: the conversation stays open because the contact has another open record. The records the same move creates with `CREATE_IN_PIPELINE`, and the ones those records create in turn, do not count |
 | `RELEASE_BY_ADVISOR` | `RELEASE_CONVERSATION`: a Bridge User released the conversation from the Bridge app, so the action had nothing left to do |

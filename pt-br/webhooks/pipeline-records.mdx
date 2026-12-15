@@ -152,13 +152,13 @@ O objeto `action` de um evento `pipeline_action.*`:
 
 `HAND_OFF_TO_USER` e `TRANSFER_TO_TEAM` movem a conversa do contato: os Bridge Users que estão nela saem e entra o Bridge User escolhido ou um membro da equipe. Quando todos os membros da equipe que podem assumi-la estão ocupados, a conversa espera a equipe e passa para o próximo que tiver espaço; a ação conta como executada.
 
-`NOTIFY` escreve um aviso no chat de Notificações do app do Bridge para quem atende a conversa, um Bridge User ou cada membro ativo de uma equipe. `SEND_WHATSAPP_TEMPLATE` envia ao contato um template de WhatsApp aprovado, no idioma do contato e pela linha dele, e `SEND_MESSAGE` envia a mensagem composta na etapa: texto, botões ou um link, e uma imagem, um vídeo ou um documento. Quando a janela de 24 horas do contato está fechada, a mensagem é entregue depois que o contato responde; a ação conta como executada assim que a mensagem é criada.
+`NOTIFY` escreve um aviso no chat de Notificações do app do Bridge para quem atende a conversa, um Bridge User ou cada membro ativo de uma equipe. `SEND_WHATSAPP_TEMPLATE` envia ao contato um template de WhatsApp aprovado, no idioma do contato e pela linha dele, e `SEND_MESSAGE` envia a mensagem composta na etapa: texto, botões ou um link, e uma imagem, um vídeo ou um documento. Quando a janela de 24 horas do contato está fechada, a mensagem é entregue depois que o contato responde; a ação conta como executada assim que a mensagem é criada. Quando a conversa do contato foi liberada, ou o contato não tem nenhuma, `SEND_WHATSAPP_TEMPLATE` a retoma ou inicia uma pela linha do contato para enviar o template, a menos que um `RELEASE_CONVERSATION` da mesma entrada na etapa a tenha liberado.
 
 <a id="time-rules"></a>
 
 ### Regras de tempo
 
-Uma etapa também pode ter regras de tempo, que agem enquanto um registro espera na etapa: depois de um número de dias na etapa, ou um número de dias antes ou depois de uma data do registro, às 07:00 no fuso horário do workspace. Uma regra é executada no máximo uma vez cada vez que um registro entra na etapa, e só para os registros que entraram na etapa depois que a regra foi adicionada. Se o registro sair da etapa antes, a regra não é executada e nenhum evento é enviado.
+Uma etapa também pode ter regras de tempo, que agem enquanto um registro espera na etapa: depois de um número de dias na etapa, ou, às 07:00 no fuso horário do workspace, um número de dias antes ou depois de uma data do registro. Uma regra é executada no máximo uma vez cada vez que um registro entra na etapa, e só para os registros que entraram na etapa depois que a regra foi adicionada. Se o registro sair da etapa antes, a regra não é executada e nenhum evento é enviado.
 
 O resultado de uma regra chega como `pipeline_action.executed`, `pipeline_action.failed` ou `pipeline_action.skipped` com `trigger` `TIME_RULE`. `action.id` é o id da regra, e `action.type` diz o que a regra faz:
 
@@ -190,11 +190,11 @@ Uma ação ignorada é um resultado normal: a ação não se aplicava a este reg
 
 | `skipReason` | Significado |
 | --- | --- |
-| `NO_ACTIVE_CONVERSATION` | A ação precisa de uma conversa do contato e o contato não tem nenhuma ativa |
+| `NO_ACTIVE_CONVERSATION` | A ação precisa de uma conversa do contato e o contato não tem nenhuma ativa. Um `SEND_WHATSAPP_TEMPLATE` é ignorado assim só quando o Bridge não encontra uma linha do contato pela qual iniciar uma |
 | `NO_OPEN_SESSION` | A ação precisa da conversa aberta do registro e o registro não tem nenhuma. Um `CREATE_TASK` ou `NOTIFY` para quem atende a conversa é ignorado assim só quando o registro nunca teve conversa |
 | `SESSION_CLOSED` | `SET_SESSION_PRIORITY`: a conversa foi fechada antes de a prioridade ser definida |
 | `ALREADY_RELEASED` | `RELEASE_CONVERSATION`: a conversa já estava liberada |
-| `CONVERSATION_NOT_ACTIVE` | `HAND_OFF_TO_USER`, `TRANSFER_TO_TEAM`, `SEND_WHATSAPP_TEMPLATE` ou `SEND_MESSAGE`: a conversa do contato já estava liberada, então ninguém foi movido e nada foi enviado |
+| `CONVERSATION_NOT_ACTIVE` | `HAND_OFF_TO_USER`, `TRANSFER_TO_TEAM` ou `SEND_MESSAGE`: a conversa do contato já estava liberada, então ninguém foi movido e nada foi enviado. `SEND_WHATSAPP_TEMPLATE`: um `RELEASE_CONVERSATION` da mesma entrada na etapa liberou a conversa, ou o Bridge não encontrou uma linha do contato pela qual retomá-la, então nada foi enviado |
 | `CONVERSATION_CONTROLLED_BY_AGENT` | `SEND_WHATSAPP_TEMPLATE` ou `SEND_MESSAGE`: um agente de IA está atendendo a conversa, então nada foi enviado |
 | `OTHER_OPEN_RECORDS` | `RELEASE_CONVERSATION`: a conversa continua aberta porque o contato tem outro registro aberto. Não contam os registros que o mesmo movimento cria com `CREATE_IN_PIPELINE`, nem os que esses registros criam por sua vez |
 | `RELEASE_BY_ADVISOR` | `RELEASE_CONVERSATION`: um Bridge User liberou a conversa pelo app do Bridge, então a ação não tinha mais nada a fazer |
