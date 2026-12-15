@@ -201,6 +201,7 @@ Error codes for conversation operations.
 | `BRIDGE_CONVERSATION_0211` | Max Participants Exceeded | The conversation must have a maximum number of participants |
 | `BRIDGE_CONVERSATION_0212` | Max Initial Messages Exceeded | The maximum number of initial messages has been exceeded |
 | `BRIDGE_CONVERSATION_0213` | Messages Not In Conversation | The messages must belong to the same conversation |
+| `BRIDGE_CONVERSATION_0219` | Template Not Supported On Channel | Provider templates are only sent on WhatsApp and this conversation has no WhatsApp Contact |
 | `BRIDGE_CONVERSATION_0406` | Template Cooldown Active | A Contact of this Conversation was already sent a marketing or utility template inside the workspace's promotional cooldown; retry after the indicated time |
 | `BRIDGE_CONVERSATION_0601` | Onboarding Template Not Found | A template named in the onboarding override does not exist |
 | `BRIDGE_CONVERSATION_0602` | Onboarding Template Not In Workspace | A template named in the onboarding override belongs to another workspace |
@@ -224,9 +225,10 @@ When creating a conversation, `BRIDGE_CONVERSATION_0105` returns `409` with `ext
 - `0004`: the Conversation is blocked or is a ghost Conversation (`status` `BLOCKED` or `GHOST` in `GET .../conversations/{conversationId}`), such as one created with `status` `GHOST` or by a campaign. Do not send templates into it; to write to the Contact, start a conversation with `POST .../conversations`.
 - `0609`: the Conversation has no opening template yet and this template is not a marketing or utility template. Send a marketing or utility template: it becomes the opening template.
 - `0613`: another request is opening the Conversation with its opening template, or that template is still being sent. Retry in a few seconds: the block lasts at most 120 seconds after the opening template was created. Two requests that open the same pending Conversation at once cannot both send: one gets this error, or `0406`. The first request has opened the Conversation: send again only if you still need a second template.
+- `0219`: the Conversation has Contacts, but none on WhatsApp, such as a Conversation with only Instagram or Messenger Contacts. Provider templates are only sent on WhatsApp. Do not retry: send templates into a Conversation that has a WhatsApp Contact. In a Conversation with Contacts on several channels, the template goes to its WhatsApp Contacts only.
 - `0406`: a Contact of this Conversation was already sent a marketing or utility template inside the workspace's promotional cooldown: another send already holds it. Bridge counts the sends it recorded or is recording, not whether WhatsApp delivered them. `extra.contactIds` lists those Contacts and `extra.retryAfterSeconds` is the longest wait left, also in the `Retry-After` header. Retry after that many seconds. Two marketing or utility sends that compete for the same Contact in the same Conversation cannot both go out: one of them gets this error.
 
-It also returns `BRIDGE_CONVERSATION_0001` as `404` when the Conversation does not exist in your workspace (send the `conversationId` of one of your Conversations), and `BRIDGE_CONVERSATION_0201` as `422` when it has no WhatsApp Contact (send into a Conversation that has one: `GET .../conversations/{conversationId}` lists its participants).
+It also returns `BRIDGE_CONVERSATION_0001` as `404` when the Conversation does not exist in your workspace (send the `conversationId` of one of your Conversations), and `BRIDGE_CONVERSATION_0201` as `422` when it has no Contact at all (send into a Conversation that has a WhatsApp Contact: `GET .../conversations/{conversationId}` lists its participants).
 
 ## External User Error Codes
 

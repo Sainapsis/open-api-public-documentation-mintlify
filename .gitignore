@@ -8,3 +8,4 @@ package-lock.json
 # Reproducible tooling for the public LLM exports
 !scripts/llm-tools/package.json
 !scripts/llm-tools/package-lock.json
+__pycache__/
