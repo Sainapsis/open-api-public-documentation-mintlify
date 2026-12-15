@@ -143,7 +143,7 @@ El objeto `action` de un evento `pipeline_action.*`:
 
 ### Reglas de tiempo
 
-Una etapa también puede tener reglas de tiempo, que actúan mientras un registro espera en la etapa: tras un número de días en la etapa, o un número de días antes o después de una fecha del registro, a las 07:00 en la zona horaria del workspace. Una regla corre como máximo una vez cada vez que un registro entra a la etapa, y solo para los registros que entraron a la etapa después de que se agregó la regla. Si el registro sale de la etapa antes, la regla no corre y no se envía ningún evento.
+Una etapa también puede tener reglas de tiempo, que actúan mientras un registro espera en la etapa: tras un número de días en la etapa, o, a las 07:00 en la zona horaria del workspace, un número de días antes o después de una fecha del registro. Una regla corre como máximo una vez cada vez que un registro entra a la etapa, y solo para los registros que entraron a la etapa después de que se agregó la regla. Si el registro sale de la etapa antes, la regla no corre y no se envía ningún evento.
 
 El resultado de una regla llega como `pipeline_action.executed`, `pipeline_action.failed` o `pipeline_action.skipped` con `trigger` `TIME_RULE`. `action.id` es el id de la regla, y `action.type` dice qué hace la regla:
 

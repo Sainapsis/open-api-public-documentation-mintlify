@@ -127,7 +127,7 @@ The `action` object of a `pipeline_action.*` event:
 
 ### Time rules
 
-A stage can also have time rules, which act while a record waits in the stage: after a number of days in the stage, or a number of days before or after a date of the record, at 07:00 in the workspace's time zone. A rule runs at most once each time a record enters the stage, and only for records that entered the stage after the rule was added. If the record leaves the stage first, the rule does not run and no event is sent.
+A stage can also have time rules, which act while a record waits in the stage: after a number of days in the stage, or, at 07:00 in the workspace's time zone, a number of days before or after a date of the record. A rule runs at most once each time a record enters the stage, and only for records that entered the stage after the rule was added. If the record leaves the stage first, the rule does not run and no event is sent.
 
 The result of a rule arrives as `pipeline_action.executed`, `pipeline_action.failed` or `pipeline_action.skipped` with `trigger` `TIME_RULE`. `action.id` is the id of the rule, and `action.type` says what the rule does:
 
