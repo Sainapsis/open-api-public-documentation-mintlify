@@ -1,8 +1,8 @@
 ---
 title: "Pipeline record events"
 sidebarTitle: "Pipeline records"
-description: "Webhook events for pipeline records, stage actions and time rules: event types, payload fields, triggers, close reasons and action result codes."
-keywords: ["webhook", "pipeline", "pipeline record", "stage", "stage action", "time rule", "skipReason", "failureReason", "CRM"]
+description: "Webhook events for pipeline records, stage actions and time rules: event types, payload fields, triggers, close reasons, deleted stages and pipelines, and action result codes."
+keywords: ["webhook", "pipeline", "pipeline record", "stage", "stage action", "time rule", "close reason", "RELOCATION", "skipReason", "failureReason", "CRM"]
 ---
 
 <span className="bridge-version-badge">v1</span>
@@ -20,7 +20,7 @@ Use the [pipeline records guide](/guides/pipeline-records) when your system also
 | `pipeline_record.created` | `pipeline_record` | A record was created |
 | `pipeline_record.stage_changed` | `pipeline_record` | A record moved to another stage |
 | `pipeline_record.closed` | `pipeline_record` | The move landed in a final stage. Sent right after its `pipeline_record.stage_changed`, with the same payload |
-| `pipeline_record.updated` | `pipeline_record` | The record's values changed |
+| `pipeline_record.updated` | `pipeline_record` | The record's values changed, or the record was closed because its pipeline was deleted |
 | `pipeline_record.reopened` | `pipeline_record` | A closed record went back to an open stage |
 | `pipeline_record.linked` | `pipeline_record` | A conversation was linked to the record |
 | `pipeline_record.unlinked` | `pipeline_record` | A conversation was unlinked from the record |
@@ -28,7 +28,7 @@ Use the [pipeline records guide](/guides/pipeline-records) when your system also
 | `pipeline_action.failed` | `pipeline_action` | A stage action or a time rule failed. `action.failureReason` says why |
 | `pipeline_action.skipped` | `pipeline_action` | A stage action or a time rule did not apply and did not run. `action.skipReason` says why |
 
-Each change produces one event, except a move into a final stage, which produces two: `pipeline_record.stage_changed`, then `pipeline_record.closed`. Both carry the same `payload`; the `eventId` of `pipeline_record.closed` ends in `:closed`.
+Each change produces one event, except a move into a final stage, which produces two: `pipeline_record.stage_changed`, then `pipeline_record.closed`. Both carry the same `payload`; the `eventId` of `pipeline_record.closed` ends in `:closed`. A record closed because its pipeline was deleted sends only `pipeline_record.updated`; see [Deleted stages and pipelines](#deleted-stages-and-pipelines).
 
 ---
 
@@ -54,10 +54,12 @@ Fields without a value are left out of the payload, except `record.values`, whic
 | `record.id` | All | Record identifier, the `id` of the [pipeline records API](/api-reference/pipeline-records-api/retrieve-a-pipeline-record) |
 | `record.name` | All | Record name |
 | `record.pipeline` | All | `id`, `version` and `label` of the pipeline the record belongs to |
-| `record.stage` | All | `id`, `label` and `state` of the stage the record is in after the change. `state` is `OPEN` or `FINAL` |
+| `record.stage` | All | `id`, `label` and `state` of the stage the record is in after the change. `state` is `FINAL` when the record is closed and `OPEN` otherwise |
 | `record.contactId` | All | Contact the record belongs to |
 | `record.ownerId` | When the record has an owner | Bridge User who owns the record |
 | `record.externalId` | When the record has one | Your own identifier for the record |
+| `record.fromRecordId` | When the record came from another record | `id` of the record it came from: the record whose `CREATE_IN_PIPELINE` stage action created it, or the closed record it continues after a pipeline was deleted |
+| `record.successorRecordId` | When the record was closed because its pipeline was deleted | `id` of the record that continues it in another pipeline |
 | `record.values` | All | The record's attribute values. See [Record values](#record-values) |
 | `action` | `pipeline_action.*` | The stage action or time rule and its result. See [Stage action events](#stage-action-events) |
 | `previousStage` | Stage moves and `pipeline_record.reopened` | `id` of the stage the record left |
@@ -91,17 +93,30 @@ Values recorded before Bridge described the attributes arrive with `label` and `
 | `INBOUND_SESSION` | A conversation started by a contact, which created the record or was linked to it |
 | `CONTACT_MERGE` | A merge of two contacts: the record moved to the contact the merge kept, and `record.contactId` is that contact |
 | `TIME_RULE` | A time rule of the stage, which runs after some days in the stage or around a date of the record. Its `pipeline_action.*` events and the moves it makes have this trigger. See [Time rules](#time-rules) |
+| `RELOCATION` | The deletion of the stage or the pipeline the record was open in: Bridge moved the record to another stage, or closed it and continued it in another pipeline. See [Deleted stages and pipelines](#deleted-stages-and-pipelines) |
 | `UNKNOWN` | A cause this payload does not name yet. New triggers can be added |
 
 ### Close reasons
 
-`reason` is present when the move carried a close reason, for example when a record is closed as lost with the reason "Price". `reason.id` is the close reason of the pipeline, `reason.label` its text and `reason.note` the free text written with it. A move into a final stage can also have no close reason, for example a move made by a time rule.
+`reason` is present when the move carried a close reason, for example when a record is closed as lost with the reason "Price". Each final stage has its own close reasons. `reason.id` is one of the reasons of the final stage the record moved to, `reason.label` its text when the record was closed and `reason.note` the free text written with it.
+
+A final stage that asks for a close reason also offers `OTHER`, which always comes with a note:
+
+```json
+{
+  "id": "OTHER",
+  "label": "Other",
+  "note": "The customer moved abroad"
+}
+```
+
+A move into a final stage can also have no close reason, for example a move made by a time rule, or a move into a final stage that does not ask for one.
 
 ---
 
 ## Stage action events
 
-The actions of a stage run **every time a record enters the stage**: when it is created in it, when it moves to it and when it is reopened into it. That includes records created in bulk, so a large import into a stage with actions produces one action event per record and action.
+The actions of a stage run **every time a record enters the stage**: when it is created in it, when it moves to it and when it is reopened into it. That includes records created in bulk, so a large import into a stage with actions produces one action event per record and action. The one exception is a record that Bridge moves because a stage or a pipeline was deleted; see [Deleted stages and pipelines](#deleted-stages-and-pipelines).
 
 The actions run one after another, in the order the stage lists them. An action that fails or is skipped does not stop the next one.
 
@@ -199,6 +214,39 @@ A skipped action is a normal outcome: the action did not apply to this record, s
 | `UNEXPECTED_ERROR` | An unexpected error, after several retries |
 
 New codes can be added to both lists. The meaning of an existing code never changes, so treat an unknown code as "did not run" and keep processing.
+
+---
+
+## Deleted stages and pipelines
+
+A stage or a pipeline can be deleted in Bridge while it still has open records. Bridge then moves each open record and sends its events with `trigger` `RELOCATION`. Closed records are not moved.
+
+| What was deleted | Events for each open record |
+| --- | --- |
+| A stage | `pipeline_record.stage_changed`. `record.stage` is the stage chosen when the stage was deleted, never a final stage, so no `pipeline_record.closed` follows. `previousStage.id` is the deleted stage, and `record.pipeline.version` is the version of the pipeline the record follows now |
+| A pipeline | `pipeline_record.updated` for the record, closed where it is: `record.stage` is still the stage it was in, `record.stage.state` is `FINAL`, and there is no `reason` and no `pipeline_record.closed`. And `pipeline_record.created` for a new record in the first stage of the pipeline chosen when the pipeline was deleted |
+
+A moved record keeps each value whose attribute has the same `id` and `type` in the version it follows now and that is still valid there, for example a `LIST` value that is still one of the options; the other values are dropped. The new record of a deleted pipeline has the same Contact and name as the closed one, and the same owner unless that Bridge User was removed from the workspace. It keeps the values of the closed record by the same rule, and it has no `externalId`. The events link the two records: `record.successorRecordId` of the closed record is the `id` of the new record, and `record.fromRecordId` of the new record is the `id` of the closed one. They belong to different records, so they can arrive in any order.
+
+```json pipeline_record.updated
+{
+  "record": {
+    "id": "9c4e2a71-3f58-4b0d-a6e2-1d7b8c5f0e93",
+    "successorRecordId": "3d8f6b2e-7c14-5a90-b2e6-4f1c9d7a0e58"
+  }
+}
+```
+
+```json pipeline_record.created
+{
+  "record": {
+    "id": "3d8f6b2e-7c14-5a90-b2e6-4f1c9d7a0e58",
+    "fromRecordId": "9c4e2a71-3f58-4b0d-a6e2-1d7b8c5f0e93"
+  }
+}
+```
+
+No stage action or time rule runs for these moves, so no `pipeline_action.*` event follows them.
 
 ---
 

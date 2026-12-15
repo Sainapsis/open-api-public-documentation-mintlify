@@ -704,7 +704,7 @@ Enviadas quando um registro de pipeline muda e quando uma ação de etapa ou uma
     | `pipeline_record.created` | Um registro foi criado |
     | `pipeline_record.stage_changed` | Um registro passou para outra etapa |
     | `pipeline_record.closed` | Um registro passou para uma etapa final; enviado logo depois do seu `pipeline_record.stage_changed` |
-    | `pipeline_record.updated` | Os valores do registro mudaram |
+    | `pipeline_record.updated` | Os valores do registro mudaram, ou o registro foi fechado porque seu pipeline foi excluído |
     | `pipeline_record.reopened` | Um registro fechado voltou para uma etapa aberta |
     | `pipeline_record.linked` | Uma conversa foi vinculada ao registro |
     | `pipeline_record.unlinked` | Uma conversa foi desvinculada do registro |

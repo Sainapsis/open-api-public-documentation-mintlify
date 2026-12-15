@@ -1,8 +1,8 @@
 ---
 title: "Eventos de registros de pipeline"
 sidebarTitle: "Registros de pipeline"
-description: "Eventos de webhook de registros de pipeline, ações de etapa e regras de tempo: tipos de evento, campos do payload, triggers, motivos de fechamento e códigos de resultado das ações."
-keywords: ["webhook", "pipeline", "registro de pipeline", "etapa", "ação de etapa", "regra de tempo", "skipReason", "failureReason", "CRM"]
+description: "Eventos de webhook de registros de pipeline, ações de etapa e regras de tempo: tipos de evento, campos do payload, triggers, motivos de fechamento, etapas e pipelines excluídos, e códigos de resultado das ações."
+keywords: ["webhook", "pipeline", "registro de pipeline", "etapa", "ação de etapa", "regra de tempo", "motivo de fechamento", "RELOCATION", "skipReason", "failureReason", "CRM"]
 ---
 
 <span className="bridge-version-badge">v1</span>
@@ -22,7 +22,7 @@ Use o [guia de registros de pipeline](/pt-br/guides/pipeline-records) quando o s
 | `pipeline_record.created` | `pipeline_record` | Um registro foi criado |
 | `pipeline_record.stage_changed` | `pipeline_record` | Um registro passou para outra etapa |
 | `pipeline_record.closed` | `pipeline_record` | A movimentação terminou em uma etapa final. Enviado logo depois do seu `pipeline_record.stage_changed`, com o mesmo payload |
-| `pipeline_record.updated` | `pipeline_record` | Os valores do registro mudaram |
+| `pipeline_record.updated` | `pipeline_record` | Os valores do registro mudaram, ou o registro foi fechado porque seu pipeline foi excluído |
 | `pipeline_record.reopened` | `pipeline_record` | Um registro fechado voltou para uma etapa aberta |
 | `pipeline_record.linked` | `pipeline_record` | Uma conversa foi vinculada ao registro |
 | `pipeline_record.unlinked` | `pipeline_record` | Uma conversa foi desvinculada do registro |
@@ -30,7 +30,7 @@ Use o [guia de registros de pipeline](/pt-br/guides/pipeline-records) quando o s
 | `pipeline_action.failed` | `pipeline_action` | Uma ação de etapa ou uma regra de tempo falhou. `action.failureReason` diz por quê |
 | `pipeline_action.skipped` | `pipeline_action` | Uma ação de etapa ou uma regra de tempo não se aplicava e não foi executada. `action.skipReason` diz por quê |
 
-Cada mudança produz um evento, exceto uma movimentação para uma etapa final, que produz dois: `pipeline_record.stage_changed` e depois `pipeline_record.closed`. Os dois trazem o mesmo `payload`; o `eventId` de `pipeline_record.closed` termina em `:closed`.
+Cada mudança produz um evento, exceto uma movimentação para uma etapa final, que produz dois: `pipeline_record.stage_changed` e depois `pipeline_record.closed`. Os dois trazem o mesmo `payload`; o `eventId` de `pipeline_record.closed` termina em `:closed`. Um registro fechado porque seu pipeline foi excluído envia só `pipeline_record.updated`; consulte [Etapas e pipelines excluídos](#deleted-stages-and-pipelines).
 
 ---
 
@@ -60,10 +60,12 @@ Os campos sem valor não aparecem no payload, exceto `record.values`, que está 
 | `record.id` | Todos | Identificador do registro, o `id` da [API de registros de pipeline](/pt-br/api-reference/pipeline-records-api/obter-um-registro-de-pipeline) |
 | `record.name` | Todos | Nome do registro |
 | `record.pipeline` | Todos | `id`, `version` e `label` do pipeline ao qual o registro pertence |
-| `record.stage` | Todos | `id`, `label` e `state` da etapa em que o registro fica depois da mudança. `state` é `OPEN` ou `FINAL` |
+| `record.stage` | Todos | `id`, `label` e `state` da etapa em que o registro fica depois da mudança. `state` é `FINAL` quando o registro está fechado e `OPEN` nos outros casos |
 | `record.contactId` | Todos | Contato ao qual o registro pertence |
 | `record.ownerId` | Quando o registro tem responsável | Usuário do Bridge responsável pelo registro |
 | `record.externalId` | Quando o registro tem um | O seu próprio identificador do registro |
+| `record.fromRecordId` | Quando o registro veio de outro registro | `id` do registro de onde veio: o registro cuja ação de etapa `CREATE_IN_PIPELINE` o criou, ou o registro fechado que ele continua depois que um pipeline foi excluído |
+| `record.successorRecordId` | Quando o registro foi fechado porque seu pipeline foi excluído | `id` do registro que o continua em outro pipeline |
 | `record.values` | Todos | Os valores dos atributos do registro. Consulte [Valores do registro](#record-values) |
 | `action` | `pipeline_action.*` | A ação de etapa ou a regra de tempo e o seu resultado. Consulte [Eventos de ações de etapa](#stage-action-events) |
 | `previousStage` | Movimentações de etapa e `pipeline_record.reopened` | `id` da etapa que o registro deixou |
@@ -101,13 +103,26 @@ Os valores registrados antes de o Bridge descrever os atributos chegam com `labe
 | `INBOUND_SESSION` | Uma conversa iniciada por um contato, que criou o registro ou foi vinculada a ele |
 | `CONTACT_MERGE` | Uma fusão de dois contatos: o registro passou para o contato que a fusão manteve, e `record.contactId` é esse contato |
 | `TIME_RULE` | Uma regra de tempo da etapa, que é executada após alguns dias na etapa ou em torno de uma data do registro. Os seus eventos `pipeline_action.*` e as movimentações que ela faz têm este trigger. Consulte [Regras de tempo](#time-rules) |
+| `RELOCATION` | A exclusão da etapa ou do pipeline em que o registro estava aberto: o Bridge moveu o registro para outra etapa, ou o fechou e o continuou em outro pipeline. Consulte [Etapas e pipelines excluídos](#deleted-stages-and-pipelines) |
 | `UNKNOWN` | Uma causa que este payload ainda não nomeia. Novos triggers podem ser adicionados |
 
 <a id="close-reasons"></a>
 
 ### Motivos de fechamento
 
-`reason` aparece quando a movimentação trouxe um motivo de fechamento, por exemplo quando um registro é fechado como perdido com o motivo "Price". `reason.id` é o motivo de fechamento do pipeline, `reason.label` o seu texto e `reason.note` o texto livre escrito com ele. Uma movimentação para uma etapa final também pode não ter motivo de fechamento, por exemplo uma movimentação feita por uma regra de tempo.
+`reason` aparece quando a movimentação trouxe um motivo de fechamento, por exemplo quando um registro é fechado como perdido com o motivo "Price". Cada etapa final tem os seus próprios motivos de fechamento. `reason.id` é um dos motivos da etapa final para a qual o registro passou, `reason.label` o seu texto quando o registro foi fechado e `reason.note` o texto livre escrito com ele.
+
+Uma etapa final que pede um motivo de fechamento também oferece `OTHER`, que sempre chega com uma nota:
+
+```json
+{
+  "id": "OTHER",
+  "label": "Other",
+  "note": "The customer moved abroad"
+}
+```
+
+Uma movimentação para uma etapa final também pode não ter motivo de fechamento, por exemplo uma movimentação feita por uma regra de tempo, ou uma movimentação para uma etapa final que não pede motivo.
 
 ---
 
@@ -115,7 +130,7 @@ Os valores registrados antes de o Bridge descrever os atributos chegam com `labe
 
 ## Eventos de ações de etapa
 
-As ações de uma etapa são executadas **cada vez que um registro entra na etapa**: quando é criado nela, quando passa para ela e quando é reaberto nela. Isso inclui os registros criados em massa, então uma importação grande para uma etapa com ações produz um evento de ação para cada registro e ação.
+As ações de uma etapa são executadas **cada vez que um registro entra na etapa**: quando é criado nela, quando passa para ela e quando é reaberto nela. Isso inclui os registros criados em massa, então uma importação grande para uma etapa com ações produz um evento de ação para cada registro e ação. A única exceção é um registro que o Bridge move porque uma etapa ou um pipeline foi excluído; consulte [Etapas e pipelines excluídos](#deleted-stages-and-pipelines).
 
 As ações são executadas uma após a outra, na ordem em que a etapa as lista. Uma ação que falha ou é ignorada não interrompe a seguinte.
 
@@ -221,6 +236,41 @@ Uma ação ignorada é um resultado normal: a ação não se aplicava a este reg
 | `UNEXPECTED_ERROR` | Um erro inesperado, depois de várias tentativas |
 
 Novos códigos podem ser adicionados às duas listas. O significado de um código existente nunca muda, então trate um código desconhecido como "não foi executada" e continue processando.
+
+---
+
+<a id="deleted-stages-and-pipelines"></a>
+
+## Etapas e pipelines excluídos
+
+Uma etapa ou um pipeline pode ser excluído no Bridge enquanto ainda tem registros abertos. Então o Bridge move cada registro aberto e envia os seus eventos com `trigger` `RELOCATION`. Os registros fechados não são movidos.
+
+| O que foi excluído | Eventos de cada registro aberto |
+| --- | --- |
+| Uma etapa | `pipeline_record.stage_changed`. `record.stage` é a etapa escolhida ao excluir a etapa, nunca uma etapa final, então nenhum `pipeline_record.closed` vem depois. `previousStage.id` é a etapa excluída, e `record.pipeline.version` é a versão do pipeline que o registro segue agora |
+| Um pipeline | `pipeline_record.updated` do registro, fechado onde estava: `record.stage` continua sendo a etapa em que estava, `record.stage.state` é `FINAL`, e não há `reason` nem `pipeline_record.closed`. E `pipeline_record.created` de um registro novo na primeira etapa do pipeline escolhido ao excluir o pipeline |
+
+Um registro movido mantém cada valor cujo atributo tem o mesmo `id` e o mesmo `type` na versão que segue agora e que continua válido ali, por exemplo um valor `LIST` que continua sendo uma das opções; os outros valores são descartados. O registro novo de um pipeline excluído tem o mesmo contato e o mesmo nome do registro fechado, e o mesmo responsável, a menos que esse usuário do Bridge tenha saído do workspace. Ele mantém os valores do registro fechado com a mesma regra e não tem `externalId`. Os eventos ligam os dois registros: o `record.successorRecordId` do registro fechado é o `id` do registro novo, e o `record.fromRecordId` do registro novo é o `id` do fechado. Eles pertencem a registros diferentes, então podem chegar em qualquer ordem.
+
+```json pipeline_record.updated
+{
+  "record": {
+    "id": "9c4e2a71-3f58-4b0d-a6e2-1d7b8c5f0e93",
+    "successorRecordId": "3d8f6b2e-7c14-5a90-b2e6-4f1c9d7a0e58"
+  }
+}
+```
+
+```json pipeline_record.created
+{
+  "record": {
+    "id": "3d8f6b2e-7c14-5a90-b2e6-4f1c9d7a0e58",
+    "fromRecordId": "9c4e2a71-3f58-4b0d-a6e2-1d7b8c5f0e93"
+  }
+}
+```
+
+Nenhuma ação de etapa nem regra de tempo é executada por essas movimentações, então nenhum evento `pipeline_action.*` vem depois delas.
 
 ---
 

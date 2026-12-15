@@ -313,10 +313,11 @@ Errores de las operaciones de pipelines y registros de pipeline. Consulta [Crea 
 | `BRIDGE_PIPELINE_0306` | 409 | Pipeline Record Not Open | El registro está cerrado. Reábrelo antes de moverlo |
 | `BRIDGE_PIPELINE_0307` | 409 | Pipeline Record Not Final | Solo se puede reabrir un registro cerrado |
 | `BRIDGE_PIPELINE_0311` | 422 | Pipeline Record Validation Failed | El registro no es válido. `extra.errors` lista cada problema, cada uno con `path`, `code` y `message` |
-| `BRIDGE_PIPELINE_0314` | 422 | Close Reason Retired | El motivo de cierre está retirado. Usa uno activo del pipeline |
-| `BRIDGE_PIPELINE_0315` | 422 | Close Reason Not Found | El motivo de cierre no existe en el pipeline |
+| `BRIDGE_PIPELINE_0314` | 422 | Close Reason Retired | El motivo de cierre de la etapa final está retirado. Usa uno de los motivos de cierre que lista esa etapa |
+| `BRIDGE_PIPELINE_0315` | 422 | Close Reason Not Found | La etapa final no ofrece este motivo de cierre, o no pide motivo. Usa uno de los motivos de cierre que lista esa etapa, o no envíes ninguno |
 | `BRIDGE_PIPELINE_0317` | 403 | Pipeline Entry Disabled | El pipeline no acepta registros creados con la API |
 | `BRIDGE_PIPELINE_0318` | 409 | Contact Has Open Record | El pipeline permite un registro abierto por contacto y el contacto ya tiene uno. `extra.openRecordId` es ese registro: trabaja sobre él |
+| `BRIDGE_PIPELINE_0320` | 422 | Default Pipeline Not Set | La solicitud no indica un pipeline y ningún pipeline del workspace recibe las conversaciones nuevas que inician los contactos. Envía `pipelineId` |
 | `BRIDGE_PIPELINE_0401` | 409 | Idempotency Request In Progress | Una solicitud con esta `Idempotency-Key` sigue en curso. Reintenta después de una pausa; si sigue fallando, reintenta con una key nueva |
 | `BRIDGE_PIPELINE_0402` | 422 | Idempotency Key Reused | La `Idempotency-Key` ya se usó con otra solicitud. Usa una key nueva para un cambio nuevo |
 
@@ -329,7 +330,7 @@ Códigos de `BRIDGE_PIPELINE_0311` en `extra.errors[].code`:
 | `errRecordValue` | Un valor no coincide con el tipo de su atributo |
 | `errRecordValueKey` | Una clave de `values` no es un atributo del registro en la versión del pipeline |
 | `errRecordNoChange` | La actualización no cambia nada |
-| `errReasonNote` | `reasonNote` es demasiado largo o se envió sin `reasonId` |
+| `errReasonNote` | `reasonNote` es demasiado largo o se envió sin `reasonId`, o `reasonId` es `OTHER` y `reasonNote` falta o está en blanco |
 | `errReasonOnlyFinal` | Se envió un motivo o nota de cierre en un movimiento a una etapa abierta |
 
 Las operaciones de pipelines también responden `403` `BRIDGE_CORE_0301` cuando el `workspaceId` de la ruta no es el workspace de la API Key, `404` `BRIDGE_EXTERNAL_0001` cuando el contacto no existe, `404` `BRIDGE_WORKSPACE_0001`, `400` `BRIDGE_CORE_0104` para un cursor inválido y `429` `BRIDGE_RATE_LIMIT_0001`.

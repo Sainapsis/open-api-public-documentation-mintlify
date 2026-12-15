@@ -13,7 +13,7 @@ Um registro de pipeline acompanha um trabalho com um contato, como uma oportunid
 
 - Obtenha uma API Key de servidor em [Autenticação](/pt-br/credentials) e envie-a em `x-api-key`, como em qualquer outra operação. O `workspaceId` do caminho deve ser o workspace dessa key. Qualquer outro workspace é recusado com `403` `BRIDGE_CORE_0301`, e nada é lido nem escrito.
 - Os pipelines devem estar habilitados para o workspace. Caso contrário, todas as operações respondem `403` `BRIDGE_PIPELINE_0301`.
-- [Obtenha o pipeline](/pt-br/api-reference/pipelines-api/obter-um-pipeline-com-suas-etapas-e-atributos) em que você escreve. Ele lista os valores de `stageId`, os ids de atributo que você usa como chaves de `values` e os motivos de fechamento ativos. [Liste os pipelines](/pt-br/api-reference/pipelines-api/listar-os-pipelines-de-um-workspace) para encontrar o id dele.
+- [Obtenha o pipeline](/pt-br/api-reference/pipelines-api/obter-um-pipeline-com-suas-etapas-e-atributos) em que você escreve. Ele lista os valores de `stageId`, os ids de atributo que você usa como chaves de `values` e, em cada etapa final, os motivos de fechamento que uma movimentação para ela aceita. [Liste os pipelines](/pt-br/api-reference/pipelines-api/listar-os-pipelines-de-um-workspace) para encontrar o id dele.
 
 ```json 403 BRIDGE_CORE_0301
 {
@@ -45,7 +45,7 @@ Um registro de pipeline acompanha um trabalho com um contato, como uma oportunid
 
 Indique o contato com exatamente um de `contact.id`, `contact.phone` ou `contact.email`. O Bridge encontra o contato do mesmo jeito que a [busca de contatos](/pt-br/api-reference/contacts-api/obter-contato-por-um-identificador); um contato mesclado com outro é resolvido para o contato que o substituiu. O contato nunca é criado: se ele não existe, a requisição falha com `404` `BRIDGE_EXTERNAL_0001`, então [crie o contato](/pt-br/api-reference/contacts-api/criar-contato) primeiro e tente de novo.
 
-Sem `pipelineId`, o registro vai para o pipeline padrão do workspace e, sem `stageId`, para a etapa inicial do pipeline. Uma etapa final é recusada na criação. Um pipeline configurado para não aceitar registros da API recusa a criação com `403` `BRIDGE_PIPELINE_0317`.
+Sem `pipelineId`, o registro vai para o pipeline padrão: o pipeline que recebe as conversas novas iniciadas pelos contatos, que [a lista de pipelines](/pt-br/api-reference/pipelines-api/listar-os-pipelines-de-um-workspace) marca com `isDefault: true`. Quando nenhum pipeline as recebe, a requisição falha com `422` `BRIDGE_PIPELINE_0320`: envie `pipelineId`. Sem `stageId`, o registro vai para a etapa inicial do pipeline. Uma etapa final é recusada na criação. Um pipeline configurado para não aceitar registros da API recusa a criação com `403` `BRIDGE_PIPELINE_0317`.
 
 ```bash
 curl --fail-with-body --request POST \
@@ -104,7 +104,9 @@ Um registro criado responde `201` com um header `Location` e o registro. Guarde 
 
 ### Vincule o registro ao seu próprio id
 
-Envie `externalId` com o id que o registro tem no seu sistema. Um pipeline tem **um registro por `externalId`**: uma segunda criação com o mesmo `externalId` no mesmo pipeline falha com `409` `BRIDGE_PIPELINE_0003`, e `extra.recordId` é o registro que já o tem. Leia esse registro em vez de criar outro. Para encontrá-lo depois, [liste os registros](/pt-br/api-reference/pipeline-records-api/listar-registros-de-pipeline) com `externalId` (e `pipelineId` quando não for o pipeline padrão).
+Envie `externalId` com o id que o registro tem no seu sistema. Um pipeline tem **um registro por `externalId`**: uma segunda criação com o mesmo `externalId` no mesmo pipeline falha com `409` `BRIDGE_PIPELINE_0003`, e `extra.recordId` é o registro que já o tem. Leia esse registro em vez de criar outro. Para encontrá-lo depois, [liste os registros](/pt-br/api-reference/pipeline-records-api/listar-registros-de-pipeline) com `externalId` (e `pipelineId` quando não for o pipeline padrão). Sem `pipelineId`, essa lista também falha com `422` `BRIDGE_PIPELINE_0320` quando o workspace não tem pipeline padrão.
+
+Quando um pipeline é excluído no Bridge, seus registros abertos são fechados e continuam como registros novos em outro pipeline. Os registros novos não têm `externalId`. Consulte [Etapas e pipelines excluídos](/pt-br/webhooks/pipeline-records#deleted-stages-and-pipelines).
 
 O Bridge escolhe o id do registro; o corpo da requisição não tem um campo para defini-lo.
 
@@ -200,7 +202,7 @@ Cada registro tem um `revision` que sobe em um a cada mudança do registro. Envi
 
 ## Mova, feche e reabra
 
-[Mova o registro](/pt-br/api-reference/pipeline-records-api/mover-um-registro-de-pipeline-para-outra-etapa) com o `stageId` de uma etapa da versão do pipeline que ele segue. Movê-lo para uma **etapa final o fecha**. Uma movimentação para uma etapa final pode levar `reasonId`, um dos motivos de fechamento ativos do pipeline, e um `reasonNote` de até 500 caracteres, que precisa de `reasonId`. O motivo de fechamento é opcional: sem ele, o registro é fechado com `closeReason: null`.
+[Mova o registro](/pt-br/api-reference/pipeline-records-api/mover-um-registro-de-pipeline-para-outra-etapa) com o `stageId` de uma etapa da versão do pipeline que ele segue. Movê-lo para uma **etapa final o fecha**. Cada etapa final tem os seus próprios motivos de fechamento, listados nessa etapa quando você [obtém o pipeline](/pt-br/api-reference/pipelines-api/obter-um-pipeline-com-suas-etapas-e-atributos). Uma movimentação para uma etapa final pode levar `reasonId`, um dos motivos de fechamento dessa etapa, e um `reasonNote` de até 500 caracteres, que precisa de `reasonId`. Uma etapa final que pede um motivo de fechamento também oferece `OTHER`, listado por último, que precisa de um `reasonNote` que o explique. Uma etapa final que não pede motivo não aceita `reasonId`. O motivo de fechamento é opcional: sem ele, o registro é fechado com `closeReason: null`.
 
 ```bash
 curl --fail-with-body --request POST \
@@ -214,7 +216,7 @@ curl --fail-with-body --request POST \
   }'
 ```
 
-A resposta é `200` com o registro. Um registro fechado tem `state: "FINAL"`, `closedAt` e, quando a movimentação levou um, `closeReason` com o `id`, o `label` e a `note` do motivo.
+A resposta é `200` com o registro. Um registro fechado tem `state: "FINAL"`, `closedAt` e, quando a movimentação levou um, `closeReason` com o `id`, o `label` e a `note` do motivo. Um registro fechado com `OTHER` tem `closeReason` `{ "id": "OTHER", "label": "Other", "note": ... }`, com a nota que você enviou.
 
 | Problema | Resposta |
 | --- | --- |
@@ -222,7 +224,9 @@ A resposta é `200` com o registro. Um registro fechado tem `state: "FINAL"`, `c
 | O registro está fechado | `409` `BRIDGE_PIPELINE_0306`: reabra-o primeiro |
 | A etapa não está na versão do pipeline do registro | `422` `BRIDGE_PIPELINE_0311`, com `errRecordStage` em `extra.errors` |
 | Um motivo ou nota de fechamento em uma movimentação para uma etapa aberta | `422` `BRIDGE_PIPELINE_0311`, com `errReasonOnlyFinal` em `extra.errors` |
-| O motivo de fechamento não existe, ou está desativado | `422` `BRIDGE_PIPELINE_0315`, ou `422` `BRIDGE_PIPELINE_0314` |
+| A etapa final não oferece esse motivo de fechamento, ou não pede motivo | `422` `BRIDGE_PIPELINE_0315` |
+| O motivo de fechamento da etapa final está desativado | `422` `BRIDGE_PIPELINE_0314` |
+| `OTHER` sem `reasonNote` | `422` `BRIDGE_PIPELINE_0311`, com `errReasonNote` em `extra.errors` |
 | A etapa exige um contato completo | `422` `BRIDGE_PIPELINE_0305`; `extra.missing` diz o que falta ao contato |
 
 [Reabra um registro fechado](/pt-br/api-reference/pipeline-records-api/reabrir-um-registro-de-pipeline-fechado) para levá-lo de volta à etapa aberta em que estava antes de ser fechado; o motivo de fechamento é apagado. Quando o histórico dele não cita nenhuma etapa aberta da sua versão, o registro vai para a etapa inicial do pipeline. O corpo é opcional e só aceita `expectedRevision`. Reabrir um registro aberto falha com `409` `BRIDGE_PIPELINE_0307`.
@@ -235,7 +239,7 @@ A resposta é `200` com o registro. Um registro fechado tem `state: "FINAL"`, `c
   Uma etapa pode ter ações, como criar uma tarefa ou criar um registro em outro pipeline. Elas são executadas **cada vez que um registro entra na etapa**: quando é criado nela, quando é movido para ela e quando é reaberto nela. Isso inclui cada registro que você cria pela API, então uma importação em massa para uma etapa com ações as executa uma vez por registro. Confira as ações da etapa antes de uma importação.
 </Warning>
 
-As ações são executadas depois que a API responde; a resposta não espera por elas. Os resultados chegam como [eventos de webhook `pipeline_action.*`](/pt-br/webhooks/pipeline-records#stage-action-events).
+As ações são executadas depois que a API responde; a resposta não espera por elas. Os resultados chegam como [eventos de webhook `pipeline_action.*`](/pt-br/webhooks/pipeline-records#stage-action-events). Um registro que o Bridge move porque uma etapa ou um pipeline foi excluído não executa ações.
 
 <a id="errors-and-limits"></a>
 
