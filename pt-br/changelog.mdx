@@ -11,6 +11,23 @@ keywords: ["histórico de alterações", "mudança incompatível", "descontinua�
 
 Mudanças que afetam as chamadas que você já faz, das mais recentes para as mais antigas. Alterações aditivas, como um novo endpoint ou campo opcional, não são listadas aqui, exceto quando substituem algo que será removido; elas aparecem na referência da [API REST](/pt-br/api-reference/health/verificar-integridade) quando são disponibilizadas.
 
+<a id="close-reasons-per-stage-and-relocated-pipeline-records"></a>
+
+## Motivos de fechamento por etapa e registros de pipeline realocados
+
+Na API de registros de pipeline e nos webhooks `pipeline_records` (`v1`), os motivos de fechamento pertencem a cada etapa final, o pipeline padrão é o que recebe as conversas novas, e o Bridge move os registros abertos de uma etapa ou de um pipeline excluído.
+
+- **Mudou:** uma movimentação para uma etapa final aceita um `reasonId` que a etapa oferece; um motivo de outra etapa é recusado com `422` `BRIDGE_PIPELINE_0315`. Uma etapa final que pede um motivo também oferece `OTHER`, que precisa de um `reasonNote`; sem ele, a movimentação é recusada com `422` `BRIDGE_PIPELINE_0311` e `errReasonNote`. Um registro fechado com `OTHER` traz `{ "id": "OTHER", "label": "Other", "note": ... }` em `closeReason` e no `reason` do webhook.
+- **Obsoleto:** o `closeReasons` de primeiro nível de um pipeline. Ele lista os motivos ativos de cada etapa final que pede um, sem `OTHER`. Em vez dele, leia os motivos de fechamento de cada etapa final.
+- **Mudou:** sem `pipelineId`, criar um registro e listar registros por `externalId` usam o pipeline que recebe as conversas novas iniciadas pelos contatos, marcado com `isDefault: true`. Quando nenhum pipeline as recebe, os dois falham com `422` `BRIDGE_PIPELINE_0320`. Envie `pipelineId` para escolher o pipeline.
+- **Novo:** o trigger `RELOCATION`. Um registro de uma etapa excluída chega como `pipeline_record.stage_changed` na etapa que a substitui. Um registro de um pipeline excluído é fechado com `pipeline_record.updated`, sem `pipeline_record.closed`, e continua como um registro novo em outro pipeline com `pipeline_record.created`. Se você detecta os registros fechados só por `pipeline_record.closed`, verifique também `record.stage.state` em `pipeline_record.updated`.
+- **Novo:** `record.successorRecordId` e `record.fromRecordId` nos webhooks `pipeline_record.*`. O registro fechado porque seu pipeline foi excluído indica o registro que o continua, e esse registro indica o registro de onde veio. `fromRecordId` também aparece em um registro criado por uma ação de etapa `CREATE_IN_PIPELINE`, com o registro cuja ação o criou.
+- **Corrigido:** o `order` das etapas de um pipeline começa em 0, não em 1.
+
+Consulte [Etapas e pipelines excluídos](/pt-br/webhooks/pipeline-records#deleted-stages-and-pipelines) e [Mova, feche e reabra](/pt-br/guides/pipeline-records#move-close-and-reopen).
+
+---
+
 <a id="time-rules-in-pipeline-record-webhooks"></a>
 
 ## Regras de tempo nos webhooks de registros de pipeline

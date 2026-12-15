@@ -9,6 +9,21 @@ keywords: ["changelog", "breaking change", "deprecation", "migration", "lookup",
 
 Changes that affect the calls you already make, newest first. Additive changes — a new endpoint, a new optional field — are not listed here unless they replace something being removed; they appear in the [REST API](/api-reference/health/health-check) reference when they ship.
 
+## Close reasons per stage and relocated pipeline records
+
+In the pipeline records API and in `pipeline_records` webhooks (`v1`), close reasons belong to each final stage, the default pipeline is the one that receives new conversations, and Bridge moves the open records of a deleted stage or pipeline.
+
+- **Changed:** a move to a final stage takes a `reasonId` that the stage offers; a reason of another stage is refused with `422` `BRIDGE_PIPELINE_0315`. A final stage that asks for a reason also offers `OTHER`, which needs a `reasonNote`; without one the move is refused with `422` `BRIDGE_PIPELINE_0311` and `errReasonNote`. A record closed with `OTHER` carries `{ "id": "OTHER", "label": "Other", "note": ... }` in `closeReason` and in the webhook `reason`.
+- **Deprecated:** the top-level `closeReasons` of a pipeline. It lists the active reasons of every final stage that asks for one, without `OTHER`. Read the close reasons of each final stage instead.
+- **Changed:** without `pipelineId`, creating a record and listing records by `externalId` use the pipeline that receives new conversations started by Contacts, marked `isDefault: true`. When no pipeline receives them, both fail with `422` `BRIDGE_PIPELINE_0320`. Send `pipelineId` to choose the pipeline.
+- **Added:** the trigger `RELOCATION`. A record of a deleted stage arrives as `pipeline_record.stage_changed` in the stage that replaces it. A record of a deleted pipeline is closed with `pipeline_record.updated`, without `pipeline_record.closed`, and continues as a new record in another pipeline with `pipeline_record.created`. If you detect closed records only through `pipeline_record.closed`, also check `record.stage.state` in `pipeline_record.updated`.
+- **Added:** `record.successorRecordId` and `record.fromRecordId` in `pipeline_record.*` webhooks. The record closed because its pipeline was deleted names the record that continues it, and that record names the one it came from. `fromRecordId` is also set on a record created by a `CREATE_IN_PIPELINE` stage action, with the record whose action created it.
+- **Fixed:** the `order` of a pipeline's stages starts at 0, not 1.
+
+See [Deleted stages and pipelines](/webhooks/pipeline-records#deleted-stages-and-pipelines) and [Move, close and reopen](/guides/pipeline-records#move-close-and-reopen).
+
+---
+
 ## Time rules in pipeline record webhooks
 
 In `pipeline_records` webhooks (`v1`), a stage can now have time rules: after some days in the stage, or around a date of the record, a rule notifies a Bridge User, sends a WhatsApp template to the contact or moves the record to another stage.

@@ -11,7 +11,7 @@ A pipeline record follows one piece of work for a Contact, such as a sales oppor
 
 - Get a server-side API Key from [Authentication](/credentials) and send it in `x-api-key`, as with every other operation. The `workspaceId` in the path must be the workspace of that key. Any other workspace is refused with `403` `BRIDGE_CORE_0301`, and nothing is read or written.
 - Pipelines must be enabled for the workspace. Otherwise every operation answers `403` `BRIDGE_PIPELINE_0301`.
-- [Retrieve the pipeline](/api-reference/pipelines-api/retrieve-a-pipeline-with-its-stages-and-attributes) you write to. It lists the `stageId` values, the attribute ids you use as `values` keys and the active close reasons. [List the pipelines](/api-reference/pipelines-api/list-the-pipelines-of-a-workspace) to find its id.
+- [Retrieve the pipeline](/api-reference/pipelines-api/retrieve-a-pipeline-with-its-stages-and-attributes) you write to. It lists the `stageId` values, the attribute ids you use as `values` keys and, on each final stage, the close reasons a move there accepts. [List the pipelines](/api-reference/pipelines-api/list-the-pipelines-of-a-workspace) to find its id.
 
 ```json 403 BRIDGE_CORE_0301
 {
@@ -39,7 +39,7 @@ A pipeline record follows one piece of work for a Contact, such as a sales oppor
 
 Name the Contact with exactly one of `contact.id`, `contact.phone` or `contact.email`. Bridge finds the Contact the same way as [contact lookup](/api-reference/contacts-api/retrieve-a-contact-by-an-identifier); a Contact merged into another one resolves to the Contact that replaced it. The Contact is never created: when it does not exist the request fails with `404` `BRIDGE_EXTERNAL_0001`, so [create the Contact](/api-reference/contacts-api/create-a-new-contact) first and retry.
 
-Without `pipelineId` the record goes to the workspace's default pipeline, and without `stageId` to the pipeline's initial stage. A final stage is refused at creation. A pipeline set not to accept records from the API refuses the creation with `403` `BRIDGE_PIPELINE_0317`.
+Without `pipelineId` the record goes to the default pipeline: the pipeline that receives new conversations started by Contacts, which [the list of pipelines](/api-reference/pipelines-api/list-the-pipelines-of-a-workspace) marks with `isDefault: true`. When no pipeline receives them, the request fails with `422` `BRIDGE_PIPELINE_0320`: send `pipelineId`. Without `stageId` the record goes to the pipeline's initial stage. A final stage is refused at creation. A pipeline set not to accept records from the API refuses the creation with `403` `BRIDGE_PIPELINE_0317`.
 
 ```bash
 curl --fail-with-body --request POST \
@@ -96,7 +96,9 @@ A created record answers `201` with a `Location` header and the record. Keep its
 
 ### Link the record to your own id
 
-Send `externalId` with the id the record has in your system. A pipeline holds **one record per `externalId`**: a second creation with the same `externalId` in the same pipeline fails with `409` `BRIDGE_PIPELINE_0003`, and `extra.recordId` is the record that already has it. Read that record instead of creating another one. To find it later, [list records](/api-reference/pipeline-records-api/list-pipeline-records) with `externalId` (and `pipelineId` when it is not the default pipeline).
+Send `externalId` with the id the record has in your system. A pipeline holds **one record per `externalId`**: a second creation with the same `externalId` in the same pipeline fails with `409` `BRIDGE_PIPELINE_0003`, and `extra.recordId` is the record that already has it. Read that record instead of creating another one. To find it later, [list records](/api-reference/pipeline-records-api/list-pipeline-records) with `externalId` (and `pipelineId` when it is not the default pipeline). Without `pipelineId`, that list also fails with `422` `BRIDGE_PIPELINE_0320` when the workspace has no default pipeline.
+
+When a pipeline is deleted in Bridge, its open records are closed and continue as new records in another pipeline. The new records have no `externalId`. See [Deleted stages and pipelines](/webhooks/pipeline-records#deleted-stages-and-pipelines).
 
 The record id is chosen by Bridge; the request body has no field to set it.
 
@@ -184,7 +186,7 @@ Every record has a `revision` that goes up by one each time the record changes. 
 
 ## Move, close and reopen
 
-[Move the record](/api-reference/pipeline-records-api/move-a-pipeline-record-to-another-stage) with the `stageId` of a stage of the pipeline version it follows. Moving it to a **final stage closes it**. A move to a final stage can carry `reasonId`, one of the active close reasons of the pipeline, and a `reasonNote` of up to 500 characters, which needs `reasonId`. The close reason is optional: without one, the record closes with `closeReason: null`.
+[Move the record](/api-reference/pipeline-records-api/move-a-pipeline-record-to-another-stage) with the `stageId` of a stage of the pipeline version it follows. Moving it to a **final stage closes it**. Each final stage has its own close reasons, listed on that stage when you [retrieve the pipeline](/api-reference/pipelines-api/retrieve-a-pipeline-with-its-stages-and-attributes). A move to a final stage can carry `reasonId`, one of the close reasons of that stage, and a `reasonNote` of up to 500 characters, which needs `reasonId`. A final stage that asks for a close reason also offers `OTHER`, listed last, which needs a `reasonNote` that explains it. A final stage that does not ask for one accepts no `reasonId`. The close reason is optional: without one, the record closes with `closeReason: null`.
 
 ```bash
 curl --fail-with-body --request POST \
@@ -198,7 +200,7 @@ curl --fail-with-body --request POST \
   }'
 ```
 
-The answer is `200` with the record. A closed record has `state: "FINAL"`, `closedAt` and, when the move carried one, `closeReason` with the `id`, `label` and `note` of the reason.
+The answer is `200` with the record. A closed record has `state: "FINAL"`, `closedAt` and, when the move carried one, `closeReason` with the `id`, `label` and `note` of the reason. A record closed with `OTHER` has `closeReason` `{ "id": "OTHER", "label": "Other", "note": ... }`, with the note you sent.
 
 | Problem | Answer |
 | --- | --- |
@@ -206,7 +208,9 @@ The answer is `200` with the record. A closed record has `state: "FINAL"`, `clos
 | The record is closed | `409` `BRIDGE_PIPELINE_0306`: reopen it first |
 | The stage is not in the record's pipeline version | `422` `BRIDGE_PIPELINE_0311`, with `errRecordStage` in `extra.errors` |
 | A close reason or note on a move to an open stage | `422` `BRIDGE_PIPELINE_0311`, with `errReasonOnlyFinal` in `extra.errors` |
-| The close reason does not exist, or is retired | `422` `BRIDGE_PIPELINE_0315`, or `422` `BRIDGE_PIPELINE_0314` |
+| The final stage does not offer that close reason, or does not ask for one | `422` `BRIDGE_PIPELINE_0315` |
+| The close reason of the final stage is retired | `422` `BRIDGE_PIPELINE_0314` |
+| `OTHER` without a `reasonNote` | `422` `BRIDGE_PIPELINE_0311`, with `errReasonNote` in `extra.errors` |
 | The stage requires a complete Contact | `422` `BRIDGE_PIPELINE_0305`; `extra.missing` names what the Contact lacks |
 
 [Reopen a closed record](/api-reference/pipeline-records-api/reopen-a-closed-pipeline-record) to take it back to the open stage it was in before it was closed; its close reason is cleared. When its history names no open stage of its version, the record goes to the pipeline's initial stage. The body is optional and only takes `expectedRevision`. Reopening an open record fails with `409` `BRIDGE_PIPELINE_0307`.
@@ -217,7 +221,7 @@ The answer is `200` with the record. A closed record has `state: "FINAL"`, `clos
   A stage can have actions, such as creating a task or creating a record in another pipeline. They run **every time a record enters the stage**: when it is created in the stage, when it is moved to it and when it is reopened into it. That includes every record you create through the API, so a bulk import into a stage with actions runs them once per record. Check the actions of the stage before an import.
 </Warning>
 
-The actions run after the API answers; the response does not wait for them. Their results arrive as [`pipeline_action.*` webhook events](/webhooks/pipeline-records#stage-action-events).
+The actions run after the API answers; the response does not wait for them. Their results arrive as [`pipeline_action.*` webhook events](/webhooks/pipeline-records#stage-action-events). A record that Bridge moves because a stage or a pipeline was deleted runs no actions.
 
 ## Errors and limits
 
