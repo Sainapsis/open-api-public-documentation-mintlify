@@ -137,7 +137,7 @@ El objeto `action` de un evento `pipeline_action.*`:
 
 `HAND_OFF_TO_USER` y `TRANSFER_TO_TEAM` mueven la conversación del contacto: los Bridge Users que están en ella salen y entra el Bridge User elegido o un miembro del equipo. Cuando todos los miembros del equipo que pueden tomarla están ocupados, la conversación espera al equipo y pasa al siguiente que tenga cupo; la acción cuenta como ejecutada.
 
-`NOTIFY` escribe un aviso en el chat de Notificaciones de la app de Bridge para quien atiende la conversación, un Bridge User o cada miembro activo de un equipo. `SEND_WHATSAPP_TEMPLATE` envía al contacto una plantilla de WhatsApp aprobada, en el idioma del contacto y por su línea, y `SEND_MESSAGE` envía el mensaje compuesto en la etapa: texto, botones o un enlace, y una imagen, un video o un documento. Cuando la ventana de 24 horas del contacto está cerrada, el mensaje se entrega después de que el contacto responde; la acción cuenta como ejecutada en cuanto se crea el mensaje.
+`NOTIFY` escribe un aviso en el chat de Notificaciones de la app de Bridge para quien atiende la conversación, un Bridge User o cada miembro activo de un equipo. `SEND_WHATSAPP_TEMPLATE` envía al contacto una plantilla de WhatsApp aprobada, en el idioma del contacto y por su línea, y `SEND_MESSAGE` envía el mensaje compuesto en la etapa: texto, botones o un enlace, y una imagen, un video o un documento. Cuando la ventana de 24 horas del contacto está cerrada, el mensaje se entrega después de que el contacto responde; la acción cuenta como ejecutada en cuanto se crea el mensaje. Si la conversación del contacto se liberó, o el contacto no tiene ninguna, `SEND_WHATSAPP_TEMPLATE` la retoma o inicia una por la línea del contacto para enviar la plantilla, salvo que la haya liberado un `RELEASE_CONVERSATION` de la misma entrada a la etapa.
 
 <a id="time-rules"></a>
 
@@ -175,11 +175,11 @@ Una acción omitida es un resultado normal: la acción no aplicaba a este regist
 
 | `skipReason` | Significado |
 | --- | --- |
-| `NO_ACTIVE_CONVERSATION` | La acción necesita una conversación del contacto y el contacto no tiene ninguna activa |
+| `NO_ACTIVE_CONVERSATION` | La acción necesita una conversación del contacto y el contacto no tiene ninguna activa. Un `SEND_WHATSAPP_TEMPLATE` se omite así solo cuando Bridge no encuentra una línea del contacto por la que iniciar una |
 | `NO_OPEN_SESSION` | La acción necesita la conversación abierta del registro y el registro no tiene ninguna. Un `CREATE_TASK` o `NOTIFY` para quien atiende la conversación se omite así solo cuando el registro nunca tuvo conversación |
 | `SESSION_CLOSED` | `SET_SESSION_PRIORITY`: la conversación se cerró antes de poder fijar la prioridad |
 | `ALREADY_RELEASED` | `RELEASE_CONVERSATION`: la conversación ya estaba liberada |
-| `CONVERSATION_NOT_ACTIVE` | `HAND_OFF_TO_USER`, `TRANSFER_TO_TEAM`, `SEND_WHATSAPP_TEMPLATE` o `SEND_MESSAGE`: la conversación del contacto ya estaba liberada, así que no se movió a nadie ni se envió nada |
+| `CONVERSATION_NOT_ACTIVE` | `HAND_OFF_TO_USER`, `TRANSFER_TO_TEAM` o `SEND_MESSAGE`: la conversación del contacto ya estaba liberada, así que no se movió a nadie ni se envió nada. `SEND_WHATSAPP_TEMPLATE`: un `RELEASE_CONVERSATION` de la misma entrada a la etapa liberó la conversación, o Bridge no encontró una línea del contacto por la que retomarla, así que no se envió nada |
 | `CONVERSATION_CONTROLLED_BY_AGENT` | `SEND_WHATSAPP_TEMPLATE` o `SEND_MESSAGE`: un agente de IA está atendiendo la conversación, así que no se envió nada |
 | `OTHER_OPEN_RECORDS` | `RELEASE_CONVERSATION`: la conversación sigue abierta porque el contacto tiene otro registro abierto. No cuentan los registros que el mismo movimiento crea con `CREATE_IN_PIPELINE`, ni los que esos registros crean a su vez |
 | `RELEASE_BY_ADVISOR` | `RELEASE_CONVERSATION`: un Bridge User liberó la conversación desde la app de Bridge, así que la acción no tenía nada que hacer |

@@ -15,6 +15,7 @@ In `pipeline_records` webhooks (`v1`), a stage can now have time rules: after so
 
 - **Changed:** `pipeline_action.*` events no longer come only from stage actions. The events of a time rule carry `trigger: "TIME_RULE"`, and their `action.id` is the id of the rule. If you read every `pipeline_action.*` event as a stage action, check `trigger`.
 - **Changed:** when a record enters a stage through the API, a stage action or a time rule, `SEND_WHATSAPP_TEMPLATE` and `SEND_MESSAGE` wait for the workspace's contact hours, so their `pipeline_action.*` events can arrive later than the move.
+- **Changed:** a `SEND_WHATSAPP_TEMPLATE` stage action no longer skips a contact whose conversation was released, or who has none: it resumes the conversation, or starts one on the contact's line, and sends the template. It is skipped with `CONVERSATION_NOT_ACTIVE` or `NO_ACTIVE_CONVERSATION` only when a `RELEASE_CONVERSATION` of the same entry into the stage released the conversation, or Bridge finds no line of the contact. If you count those skips, expect `pipeline_action.executed` instead.
 - **Added:** a move by a time rule arrives as `pipeline_record.stage_changed` with `trigger: "TIME_RULE"` and, in a final stage, `pipeline_record.closed` with no `reason`. Its result arrives with `action.type: "MOVE_TO_STAGE"`.
 - **Added:** the skip reasons `CONTACT_REPLIED`, `NO_RECIPIENT`, `REQUIRED_DATA_MISSING` and `NO_SENDING_WINDOW`. A `REQUIRED_DATA_MISSING` is not final: the rule keeps waiting and can later send `pipeline_action.executed` with the same `action.id`.
 
