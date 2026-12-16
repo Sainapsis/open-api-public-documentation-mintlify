@@ -2531,6 +2531,18 @@ Changes to the Bridge API that affect your integration, newest first.
 
 Changes that affect the calls you already make, newest first. Additive changes — a new endpoint, a new optional field — are not listed here unless they replace something being removed; they appear in the [REST API](https://docs.bridge.new/api-reference/health/health-check.md) reference when they ship.
 
+## AI agent as the source of pipeline records
+
+In the pipeline records API and in `pipeline_records` webhooks (`v1`), a record can now come from an AI agent of Bridge, such as LeadScout.
+
+- **Added:** the values `AI_AGENT` and `UNKNOWN` in `source`, the `PipelineRecordSource` of the pipeline records API. `AI_AGENT` is a record created by an AI agent of Bridge. `UNKNOWN` is what Bridge returns for a source it does not recognize; Bridge never writes it.
+- **Added:** the trigger `AI_AGENT` in `pipeline_record.*` webhooks, sent when an AI agent of Bridge such as LeadScout creates a record or closes it when its session ends.
+- New values can be added to `source` and to `trigger`, so handle the ones you do not recognize.
+
+See [Triggers](https://docs.bridge.new/webhooks/pipeline-records.md#triggers).
+
+---
+
 ## Close reasons per stage and relocated pipeline records
 
 In the pipeline records API and in `pipeline_records` webhooks (`v1`), close reasons belong to each final stage, the default pipeline is the one that receives new conversations, and Bridge moves the open records of a deleted stage or pipeline.
@@ -4245,6 +4257,7 @@ Values recorded before Bridge described the attributes arrive with `label` and `
 | `CONTACT_MERGE` | A merge of two contacts: the record moved to the contact the merge kept, and `record.contactId` is that contact |
 | `TIME_RULE` | A time rule of the stage, which runs after some days in the stage or around a date of the record. Its `pipeline_action.*` events and the moves it makes have this trigger. See [Time rules](https://docs.bridge.new/webhooks/pipeline-records.md#time-rules) |
 | `RELOCATION` | The deletion of the stage or the pipeline the record was open in: Bridge moved the record to another stage, or closed it and continued it in another pipeline. See [Deleted stages and pipelines](https://docs.bridge.new/webhooks/pipeline-records.md#deleted-stages-and-pipelines) |
+| `AI_AGENT` | An AI agent of Bridge, such as LeadScout, which created the record or closed it when its session ended |
 | `UNKNOWN` | A cause this payload does not name yet. New triggers can be added |
 
 ### Close reasons
@@ -9177,6 +9190,18 @@ Cambios de la API de Bridge que afectan tu integración, del más reciente al m�
 
 Aquí se muestran los cambios que afectan las llamadas que ya haces, del más reciente al más antiguo. Los cambios aditivos —un endpoint nuevo o un campo opcional nuevo— no se incluyen salvo que reemplacen algo que se retirará; aparecen en la [referencia de la API REST](https://docs.bridge.new/es/api-reference/health/comprobar-estado.md) cuando se publican.
 
+## Agente de IA como origen de los registros de pipeline
+
+En la API de registros de pipeline y en los webhooks `pipeline_records` (`v1`), un registro ahora puede venir de un agente de IA de Bridge, como LeadScout.
+
+- **Nuevo:** los valores `AI_AGENT` y `UNKNOWN` en `source`, el `PipelineRecordSource` de la API de registros de pipeline. `AI_AGENT` es un registro creado por un agente de IA de Bridge. `UNKNOWN` es lo que Bridge devuelve para un origen que no reconoce; Bridge nunca lo escribe.
+- **Nuevo:** el trigger `AI_AGENT` en los webhooks `pipeline_record.*`, que se envía cuando un agente de IA de Bridge, como LeadScout, crea un registro o lo cierra cuando termina su sesión.
+- Se pueden agregar valores nuevos a `source` y a `trigger`, así que maneja los que no reconozcas.
+
+Consulta [Triggers](https://docs.bridge.new/es/webhooks/pipeline-records.md#triggers).
+
+---
+
 ## Motivos de cierre por etapa y registros de pipeline reubicados
 
 En la API de registros de pipeline y en los webhooks `pipeline_records` (`v1`), los motivos de cierre pertenecen a cada etapa final, el pipeline predeterminado es el que recibe las conversaciones nuevas, y Bridge mueve los registros abiertos de una etapa o un pipeline eliminado.
@@ -10890,6 +10915,7 @@ Los valores registrados antes de que Bridge describiera los atributos llegan con
 | `CONTACT_MERGE` | Una fusión de dos contactos: el registro pasó al contacto que la fusión conservó, y `record.contactId` es ese contacto |
 | `TIME_RULE` | Una regla de tiempo de la etapa, que se ejecuta tras unos días en la etapa o alrededor de una fecha del registro. Sus eventos `pipeline_action.*` y los movimientos que hace tienen este trigger. Consulta [Reglas de tiempo](https://docs.bridge.new/es/webhooks/pipeline-records.md#time-rules) |
 | `RELOCATION` | La eliminación de la etapa o del pipeline en el que el registro estaba abierto: Bridge movió el registro a otra etapa, o lo cerró y lo continuó en otro pipeline. Consulta [Etapas y pipelines eliminados](https://docs.bridge.new/es/webhooks/pipeline-records.md#deleted-stages-and-pipelines) |
+| `AI_AGENT` | Un agente de IA de Bridge, como LeadScout, que creó el registro o lo cerró cuando terminó su sesión |
 | `UNKNOWN` | Una causa que este payload todavía no nombra. Se pueden agregar triggers nuevos |
 
 ### Motivos de cierre
@@ -15726,6 +15752,18 @@ Mudanças da API Bridge que afetam sua integração, das mais recentes para as m
 
 Mudanças que afetam as chamadas que você já faz, das mais recentes para as mais antigas. Alterações aditivas, como um novo endpoint ou campo opcional, não são listadas aqui, exceto quando substituem algo que será removido; elas aparecem na referência da [API REST](https://docs.bridge.new/pt-br/api-reference/health/verificar-integridade.md) quando são disponibilizadas.
 
+## Agente de IA como origem dos registros de pipeline
+
+Na API de registros de pipeline e nos webhooks `pipeline_records` (`v1`), um registro agora pode vir de um agente de IA do Bridge, como o LeadScout.
+
+- **Novo:** os valores `AI_AGENT` e `UNKNOWN` em `source`, o `PipelineRecordSource` da API de registros de pipeline. `AI_AGENT` é um registro criado por um agente de IA do Bridge. `UNKNOWN` é o que o Bridge retorna para uma origem que não reconhece; o Bridge nunca o grava.
+- **Novo:** o trigger `AI_AGENT` nos webhooks `pipeline_record.*`, enviado quando um agente de IA do Bridge, como o LeadScout, cria um registro ou o fecha quando a sessão dele termina.
+- Novos valores podem ser adicionados a `source` e a `trigger`, então trate os que você não reconhecer.
+
+Consulte [Triggers](https://docs.bridge.new/pt-br/webhooks/pipeline-records.md#triggers).
+
+---
+
 ## Motivos de fechamento por etapa e registros de pipeline realocados
 
 Na API de registros de pipeline e nos webhooks `pipeline_records` (`v1`), os motivos de fechamento pertencem a cada etapa final, o pipeline padrão é o que recebe as conversas novas, e o Bridge move os registros abertos de uma etapa ou de um pipeline excluído.
@@ -17439,6 +17477,7 @@ Os valores registrados antes de o Bridge descrever os atributos chegam com `labe
 | `CONTACT_MERGE` | Uma fusão de dois contatos: o registro passou para o contato que a fusão manteve, e `record.contactId` é esse contato |
 | `TIME_RULE` | Uma regra de tempo da etapa, que é executada após alguns dias na etapa ou em torno de uma data do registro. Os seus eventos `pipeline_action.*` e as movimentações que ela faz têm este trigger. Consulte [Regras de tempo](https://docs.bridge.new/pt-br/webhooks/pipeline-records.md#time-rules) |
 | `RELOCATION` | A exclusão da etapa ou do pipeline em que o registro estava aberto: o Bridge moveu o registro para outra etapa, ou o fechou e o continuou em outro pipeline. Consulte [Etapas e pipelines excluídos](https://docs.bridge.new/pt-br/webhooks/pipeline-records.md#deleted-stages-and-pipelines) |
+| `AI_AGENT` | Um agente de IA do Bridge, como o LeadScout, que criou o registro ou o fechou quando a sessão dele terminou |
 | `UNKNOWN` | Uma causa que este payload ainda não nomeia. Novos triggers podem ser adicionados |
 
 ### Motivos de fechamento

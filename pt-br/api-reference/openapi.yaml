@@ -6983,7 +6983,11 @@ components:
       - API
       - INBOUND_SESSION
       - FROM_PIPELINE
+      - AI_AGENT
+      - UNKNOWN
       title: PipelineRecordSource
+      description: Como um registro foi criado. `UNKNOWN` representa uma origem que
+        esta versão não reconhece; o Bridge nunca a grava.
     PipelineRecordResponse:
       properties:
         id:
@@ -7047,8 +7051,9 @@ components:
         source:
           $ref: '#/components/schemas/PipelineRecordSource'
           title: Source
-          description: 'Como o registro foi criado: `API`, `ADVISOR`, `INBOUND_SESSION`
-            ou `FROM_PIPELINE`.'
+          description: 'Como o registro foi criado: `API`, `ADVISOR`, `INBOUND_SESSION`,
+            `FROM_PIPELINE` ou `AI_AGENT`. Novos valores podem ser adicionados. O
+            Bridge retorna `UNKNOWN` para uma origem que não reconhece.'
           examples:
           - API
         externalId:

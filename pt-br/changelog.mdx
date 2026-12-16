@@ -11,6 +11,20 @@ keywords: ["histórico de alterações", "mudança incompatível", "descontinua�
 
 Mudanças que afetam as chamadas que você já faz, das mais recentes para as mais antigas. Alterações aditivas, como um novo endpoint ou campo opcional, não são listadas aqui, exceto quando substituem algo que será removido; elas aparecem na referência da [API REST](/pt-br/api-reference/health/verificar-integridade) quando são disponibilizadas.
 
+<a id="ai-agent-as-the-source-of-pipeline-records"></a>
+
+## Agente de IA como origem dos registros de pipeline
+
+Na API de registros de pipeline e nos webhooks `pipeline_records` (`v1`), um registro agora pode vir de um agente de IA do Bridge, como o LeadScout.
+
+- **Novo:** os valores `AI_AGENT` e `UNKNOWN` em `source`, o `PipelineRecordSource` da API de registros de pipeline. `AI_AGENT` é um registro criado por um agente de IA do Bridge. `UNKNOWN` é o que o Bridge retorna para uma origem que não reconhece; o Bridge nunca o grava.
+- **Novo:** o trigger `AI_AGENT` nos webhooks `pipeline_record.*`, enviado quando um agente de IA do Bridge, como o LeadScout, cria um registro ou o fecha quando a sessão dele termina.
+- Novos valores podem ser adicionados a `source` e a `trigger`, então trate os que você não reconhecer.
+
+Consulte [Triggers](/pt-br/webhooks/pipeline-records#triggers).
+
+---
+
 <a id="close-reasons-per-stage-and-relocated-pipeline-records"></a>
 
 ## Motivos de fechamento por etapa e registros de pipeline realocados

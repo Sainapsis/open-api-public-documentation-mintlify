@@ -9,6 +9,18 @@ keywords: ["changelog", "breaking change", "deprecation", "migration", "lookup",
 
 Changes that affect the calls you already make, newest first. Additive changes — a new endpoint, a new optional field — are not listed here unless they replace something being removed; they appear in the [REST API](/api-reference/health/health-check) reference when they ship.
 
+## AI agent as the source of pipeline records
+
+In the pipeline records API and in `pipeline_records` webhooks (`v1`), a record can now come from an AI agent of Bridge, such as LeadScout.
+
+- **Added:** the values `AI_AGENT` and `UNKNOWN` in `source`, the `PipelineRecordSource` of the pipeline records API. `AI_AGENT` is a record created by an AI agent of Bridge. `UNKNOWN` is what Bridge returns for a source it does not recognize; Bridge never writes it.
+- **Added:** the trigger `AI_AGENT` in `pipeline_record.*` webhooks, sent when an AI agent of Bridge such as LeadScout creates a record or closes it when its session ends.
+- New values can be added to `source` and to `trigger`, so handle the ones you do not recognize.
+
+See [Triggers](/webhooks/pipeline-records#triggers).
+
+---
+
 ## Close reasons per stage and relocated pipeline records
 
 In the pipeline records API and in `pipeline_records` webhooks (`v1`), close reasons belong to each final stage, the default pipeline is the one that receives new conversations, and Bridge moves the open records of a deleted stage or pipeline.

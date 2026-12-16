@@ -29,15 +29,15 @@
   },
   "inputs": {
     "api-reference/campaign-leads.openapi.yaml": "35cc6e7b7bf5d21e3302de5004264f86a123bbd99056a5e019a37082bb1fbb23",
-    "api-reference/openapi.yaml": "2d26096ab2514b347c07b479d196b83e2105df3ef76915b0bac8f19670300b4b",
-    "changelog.mdx": "a09a6d006dce0c98862c6fbce10671e565c816a02e1f6545c02213e66ba7ec04",
+    "api-reference/openapi.yaml": "66293524dac3d27756800697acae5657d19b72200a5ccfc3de98756c82f9157c",
+    "changelog.mdx": "e31ebbe3eba8fd5c1dda14609618149e480b73fdca3f492092800ae93097b8a5",
     "connect-your-agent.mdx": "b6890e6a3dba6e3b7a392c5ba36de172b55fbeb885bf64f89afcff46b587563e",
     "credentials.mdx": "93fb281661ac3ade418fd0282107ac3164ebf608ff8ed1fa72a671450b23d24c",
     "docs.json": "7905fd0f8861221905ec9b8e84b29cfdebef3e4fe84415697082b2409c31802a",
     "error-codes.mdx": "072150f69104f45399801dc7f3e54846827040b4890356e37ff08f87c113a809",
     "es/api-reference/campaign-leads.openapi.yaml": "c61aff8fb930f63919dfbfcd6a790dcee3e6071e88369ef367f0ddd5c79b1831",
-    "es/api-reference/openapi.yaml": "4e2541b1690cec021de81863c183c59777d1ce57cdae3a04b00f91576f052550",
-    "es/changelog.mdx": "55fde3aedc643aca4fbf344222a790ecc9e25a2d0a7d65cfc7498cced0e939a8",
+    "es/api-reference/openapi.yaml": "9b1eaab67a7e3c153cb2b00ea7b85e4c5bc8c9e0144cf71d384d99fd80ebcd9c",
+    "es/changelog.mdx": "ffffaf7c651e3889a79bde7245abfe204c4d30117618ec2c5aadb3aba9b77cc9",
     "es/connect-your-agent.mdx": "5567cd04e04cab74fa9ba896b5a9d0230c724ea5f7537e5e3ad0beb32bedb3cf",
     "es/credentials.mdx": "0ba9a38cf594d3d5c4a6f5a5e4651abed6c607ae6c92504b86bdb515400ed686",
     "es/error-codes.mdx": "b2919d6822fc2e79aea487f23fe076a3baf2657055436d1a95fc00e7c51f31bc",
@@ -63,7 +63,7 @@
     "es/webhooks/conversations.mdx": "9edacb3c421bc1f16d775792383448276c9e9004379faf61599ec4e9e524fc59",
     "es/webhooks/events.mdx": "608364fda56903de28e5a7522d6f371d52965780121e8eefdbc46a04b7c90dec",
     "es/webhooks/leadscout-sessions.mdx": "9e81fe3a15d2f4876d8b938776c56e077708699e5438d029bc1b91922aa226d4",
-    "es/webhooks/pipeline-records.mdx": "7b002a121802dc67c25fede409db64faa279d4c6a48cd1a130bbbe8593e10bef",
+    "es/webhooks/pipeline-records.mdx": "0ddc20d71cdb13e66d662af9e29654f40dd1810309724ac2f9364936249a1474",
     "es/webhooks/receive-events.mdx": "6426f01837079dc070dfa4f78f168e51a91ca38b175cf029b47488621afe02df",
     "es/webhooks/verifying-signatures.mdx": "d25a001254bb25140355c8b742ff6f154a1ba1b6b0e23359f23327bf043600e8",
     "guides/agent-outbound.mdx": "fa8948520fb972cb5f8ecc9f1c99fa4faaabf856c200be41b4bcbb7e0b72d148",
@@ -82,8 +82,8 @@
     "lead-capture/integration.mdx": "e41b09302ab3d26dcb1089158f3ef805e6ab5f1d1574bfa877dfbf9630651d03",
     "lead-capture/templates.mdx": "506d2ef49287c95004fcd43150af114e6ced5f39cc32caaa9e2566fcc101f66f",
     "pt-br/api-reference/campaign-leads.openapi.yaml": "e14bf143e575442f46977e908619a75d1904ba6b4defa7481e281d916edca52f",
-    "pt-br/api-reference/openapi.yaml": "eff32f97b023a5ac7b627522b298353ac47eaa33e58c1fa4df51cfe4c9841c8e",
-    "pt-br/changelog.mdx": "2b360b368d11f72ff7bedd26405aed06103044313e848be9256328522d64f991",
+    "pt-br/api-reference/openapi.yaml": "ace98d2f440572719acdc77b95e30e62c52b56551954e111e08a4f2585566262",
+    "pt-br/changelog.mdx": "3d3d869a7fc3a4c89b549aa26cd8657f1462f9741e8bfe0b71a07b8cb380cc99",
     "pt-br/connect-your-agent.mdx": "9ae15d36219589d7aa2de202fe6874fda36aa20242ef9bdebbfa941703b68de6",
     "pt-br/credentials.mdx": "35dc44985ab97f0dde71a64b180d18a764f3557f6366401862c0fcf4c8993f5b",
     "pt-br/error-codes.mdx": "a3e04e4bbda717018ba362558c39438472cd98eca9b54b93c5994f8660341955",
@@ -109,7 +109,7 @@
     "pt-br/webhooks/conversations.mdx": "a7714d7840a3183d99ae6e510a073e68567c40862577c7184f94dc0d725eab54",
     "pt-br/webhooks/events.mdx": "63eca9ff7a616d1c10ad2fb23fc06a0f11f2ebbb7164204bb3ee33050e30ef4f",
     "pt-br/webhooks/leadscout-sessions.mdx": "86a14bd113c2177cd9a7f23c34144ebbc59b47c550fe615f1d187bf797c7c362",
-    "pt-br/webhooks/pipeline-records.mdx": "1436fff00f74d60b6f3c80b6b48c9ab396a79e28ebfb45bad58cda7b975c1b09",
+    "pt-br/webhooks/pipeline-records.mdx": "aa0d43882ccab1ba3ea99b546054a4dee320ded40f9342c4f130da96329a758f",
     "pt-br/webhooks/receive-events.mdx": "186a1f3f71b4201e071bd66989867c64665a379f3c06e1b4cf18e60918932e75",
     "pt-br/webhooks/verifying-signatures.mdx": "27e126d6edbe017da7116c4001bafe6e555e3bd7d762eebae303177fedfa0dc0",
     "rate-limits.mdx": "2086bce51e2186c53bf59abd724cbb063efe81b7714c4e31317c3c3ab78c63d1",
@@ -120,7 +120,7 @@
     "webhooks/conversations.mdx": "275e8a5f6d86a184b968dca1e7492bda69f3d447fa604f5c4409ced4dc839cda",
     "webhooks/events.mdx": "1b86a0df5c23c438af4baa825df5fe5eb38a0d993f984c307d11286055940f2f",
     "webhooks/leadscout-sessions.mdx": "1f265f7d05eb3531c7c8571866e1b589a6d16f01154aa11ddc9a71f794352914",
-    "webhooks/pipeline-records.mdx": "fb6f197cecf6675bfb81b3931a5bd157ea129c415658fe8b85980f434acb6f4a",
+    "webhooks/pipeline-records.mdx": "adaae4e3fc1566ba800bfa14af11158462c59b1bfb246d2d9d56d9b0a2fea540",
     "webhooks/receive-events.mdx": "336ad11bc338a39e8a560f34b7fb4b3db22ce77eb9a7ae36fca4ad3f3ad4e9ec",
     "webhooks/verifying-signatures.mdx": "d4dae049067563b56268f8c231b65136d75c8098b612c5b1184ea97f616392d3"
   },
@@ -1686,7 +1686,7 @@
       "source": "api-reference/openapi.yaml",
       "url": "https://docs.bridge.new/api-reference/openapi.yaml",
       "title": "Bridge API",
-      "sha256": "2d26096ab2514b347c07b479d196b83e2105df3ef76915b0bac8f19670300b4b",
+      "sha256": "66293524dac3d27756800697acae5657d19b72200a5ccfc3de98756c82f9157c",
       "operationCount": 34
     },
     {
@@ -1702,7 +1702,7 @@
       "source": "es/api-reference/openapi.yaml",
       "url": "https://docs.bridge.new/es/api-reference/openapi.yaml",
       "title": "Bridge API",
-      "sha256": "4e2541b1690cec021de81863c183c59777d1ce57cdae3a04b00f91576f052550",
+      "sha256": "9b1eaab67a7e3c153cb2b00ea7b85e4c5bc8c9e0144cf71d384d99fd80ebcd9c",
       "operationCount": 34
     },
     {
@@ -1718,7 +1718,7 @@
       "source": "pt-br/api-reference/openapi.yaml",
       "url": "https://docs.bridge.new/pt-br/api-reference/openapi.yaml",
       "title": "Bridge API",
-      "sha256": "eff32f97b023a5ac7b627522b298353ac47eaa33e58c1fa4df51cfe4c9841c8e",
+      "sha256": "ace98d2f440572719acdc77b95e30e62c52b56551954e111e08a4f2585566262",
       "operationCount": 34
     },
     {
@@ -1744,32 +1744,32 @@
       "sha256": "bb999f1d3ea77d513adc24f1881d016269a93be4ea697b7bb6306ca9852a17f3"
     },
     "llms-full-en.json": {
-      "bytes": 396366,
-      "sha256": "cf85adce6395ed33f33ad2108f5cb9ee431910740a6a6e1fd69285a6e983ce01"
+      "bytes": 397310,
+      "sha256": "735f31a5000387b3eeac7f5a87c5f1487aebfc8d532e01dcf38d145657238a60"
     },
     "llms-es.json": {
       "bytes": 45640,
       "sha256": "33b653eda83fe97054559a48c32c64787e07e251dbadeb89b0d00a5a8c8454ff"
     },
     "llms-full-es.json": {
-      "bytes": 424374,
-      "sha256": "1d7d2c3feaf01fb2f677b04302889b4486a6ea4d24c49d5df91018eadc1ade25"
+      "bytes": 425389,
+      "sha256": "44c78627c7eca276a89ea52d368a071e7cd85d7f1800d4a521f460468e2a8354"
     },
     "llms-pt-br.json": {
       "bytes": 45543,
       "sha256": "113e3a5e92e06d20da1bf90ae77092a2611c730e03ec94a9ca8c765113cd1bab"
     },
     "llms-full-pt-br.json": {
-      "bytes": 422139,
-      "sha256": "8b8bfb9d1ce27cd840faede3dc584a5212d0294d60303ca74a332b709395fa28"
+      "bytes": 423150,
+      "sha256": "b462d42ba0ce81a4588248bd3532563c3f7608e194a2b83423a838aaff32a3ca"
     },
     "llms.txt": {
       "bytes": 51524,
       "sha256": "718b2dc03571b3076f745465f837f024f8e2d06694ae5aa72285a8c4fb459ff0"
     },
     "llms-full.txt": {
-      "bytes": 1111308,
-      "sha256": "e4e7cb0a729667293d8c5849eeb5d62112bd87b1d767a5092b9f0334282b7d4e"
+      "bytes": 1114239,
+      "sha256": "bf1b19f0f46c87cc7af46ffd46fc87036a89358627a41a2580c7c67a6ea89b37"
     },
     "sitemap.xml": {
       "bytes": 119596,
