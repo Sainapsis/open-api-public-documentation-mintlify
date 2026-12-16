@@ -54,7 +54,7 @@ Los campos sin valor no aparecen en el payload. Nunca se envía ningún otro atr
 | `conversationStateType` | Todos | Tipo de estado de la conversación, por ejemplo `ACTIVE` |
 | `status` | Todos | Estado de la conversación, por ejemplo `ACTIVE`, `NOT_ASSIGNED_TO_HUMAN` o `RELEASED` |
 | `participants` | Todos | `{ "internals": [...], "externals": [...] }`: ids ordenados de los Bridge Users y de los contactos de la conversación. Las dos listas siempre están |
-| `releasedAt`, `releasedByType`, `releasedReason`, `releasedRecoverable` | Cuando la conversación tiene `releasedAt` | Cuándo se liberó, qué tipo de actor la liberó, por qué y si la liberación se puede recuperar |
+| `releasedAt`, `releasedByType`, `releasedReason`, `releasedRecoverable` | Cuando la conversación tiene `releasedAt`; `releasedReason` solo cuando la liberación dio un motivo | Cuándo se liberó, qué tipo de actor la liberó, por qué y si la liberación se puede recuperar. Una liberación que hace un Usuario de Bridge en la app de Bridge no da motivo |
 | `recreatedIntoConversationId` | Cuando la conversación se recreó | La conversación que reemplazó a esta |
 | `recreatedFromConversationId` | Cuando esta conversación reemplazó a otra | La conversación que reemplazó |
 | `changedFields` | `conversation.updated` | Campos del payload cuyo valor cambió. Un campo que se quitó cuenta como cambiado |
