@@ -5121,7 +5121,7 @@ Fields without a value are left out of the payload. No other conversation attrib
 | `conversationStateType` | All | State type of the conversation, for example `ACTIVE` |
 | `status` | All | Conversation status, for example `ACTIVE`, `NOT_ASSIGNED_TO_HUMAN` or `RELEASED` |
 | `participants` | All | `{ "internals": [...], "externals": [...] }`: sorted ids of the Bridge Users and of the contacts in the conversation. Both lists are always present |
-| `releasedAt`, `releasedByType`, `releasedReason`, `releasedRecoverable` | When the conversation has `releasedAt` | When it was released, by which kind of actor, why, and whether the release can be recovered |
+| `releasedAt`, `releasedByType`, `releasedReason`, `releasedRecoverable` | When the conversation has `releasedAt`; `releasedReason` only when the release gave a reason | When it was released, by which kind of actor, why, and whether the release can be recovered. A release made by a Bridge User in the Bridge app gives no reason |
 | `recreatedIntoConversationId` | When the conversation was recreated | The conversation that replaced this one |
 | `recreatedFromConversationId` | When this conversation replaced another | The conversation it replaced |
 | `changedFields` | `conversation.updated` | Payload fields whose value changed. A field that was removed counts as changed |
@@ -11766,7 +11766,7 @@ Los campos sin valor no aparecen en el payload. Nunca se envía ningún otro atr
 | `conversationStateType` | Todos | Tipo de estado de la conversación, por ejemplo `ACTIVE` |
 | `status` | Todos | Estado de la conversación, por ejemplo `ACTIVE`, `NOT_ASSIGNED_TO_HUMAN` o `RELEASED` |
 | `participants` | Todos | `{ "internals": [...], "externals": [...] }`: ids ordenados de los Bridge Users y de los contactos de la conversación. Las dos listas siempre están |
-| `releasedAt`, `releasedByType`, `releasedReason`, `releasedRecoverable` | Cuando la conversación tiene `releasedAt` | Cuándo se liberó, qué tipo de actor la liberó, por qué y si la liberación se puede recuperar |
+| `releasedAt`, `releasedByType`, `releasedReason`, `releasedRecoverable` | Cuando la conversación tiene `releasedAt`; `releasedReason` solo cuando la liberación dio un motivo | Cuándo se liberó, qué tipo de actor la liberó, por qué y si la liberación se puede recuperar. Una liberación que hace un Usuario de Bridge en la app de Bridge no da motivo |
 | `recreatedIntoConversationId` | Cuando la conversación se recreó | La conversación que reemplazó a esta |
 | `recreatedFromConversationId` | Cuando esta conversación reemplazó a otra | La conversación que reemplazó |
 | `changedFields` | `conversation.updated` | Campos del payload cuyo valor cambió. Un campo que se quitó cuenta como cambiado |
@@ -18315,7 +18315,7 @@ Os campos sem valor não aparecem no payload. Nenhum outro atributo da conversa 
 | `conversationStateType` | Todos | Tipo de estado da conversa, por exemplo `ACTIVE` |
 | `status` | Todos | Status da conversa, por exemplo `ACTIVE`, `NOT_ASSIGNED_TO_HUMAN` ou `RELEASED` |
 | `participants` | Todos | `{ "internals": [...], "externals": [...] }`: ids ordenados dos usuários do Bridge e dos contatos da conversa. As duas listas estão sempre presentes |
-| `releasedAt`, `releasedByType`, `releasedReason`, `releasedRecoverable` | Quando a conversa tem `releasedAt` | Quando foi liberada, por qual tipo de ator, por quê e se a liberação pode ser revertida |
+| `releasedAt`, `releasedByType`, `releasedReason`, `releasedRecoverable` | Quando a conversa tem `releasedAt`; `releasedReason` só quando a liberação deu um motivo | Quando foi liberada, por qual tipo de ator, por quê e se a liberação pode ser revertida. Uma liberação feita por um Usuário do Bridge no app do Bridge não dá motivo |
 | `recreatedIntoConversationId` | Quando a conversa foi recriada | A conversa que substituiu esta |
 | `recreatedFromConversationId` | Quando esta conversa substituiu outra | A conversa que ela substituiu |
 | `changedFields` | `conversation.updated` | Campos do payload cujo valor mudou. Um campo que foi removido conta como alterado |

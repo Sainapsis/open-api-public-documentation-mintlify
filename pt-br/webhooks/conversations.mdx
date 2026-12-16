@@ -54,7 +54,7 @@ Os campos sem valor não aparecem no payload. Nenhum outro atributo da conversa 
 | `conversationStateType` | Todos | Tipo de estado da conversa, por exemplo `ACTIVE` |
 | `status` | Todos | Status da conversa, por exemplo `ACTIVE`, `NOT_ASSIGNED_TO_HUMAN` ou `RELEASED` |
 | `participants` | Todos | `{ "internals": [...], "externals": [...] }`: ids ordenados dos usuários do Bridge e dos contatos da conversa. As duas listas estão sempre presentes |
-| `releasedAt`, `releasedByType`, `releasedReason`, `releasedRecoverable` | Quando a conversa tem `releasedAt` | Quando foi liberada, por qual tipo de ator, por quê e se a liberação pode ser revertida |
+| `releasedAt`, `releasedByType`, `releasedReason`, `releasedRecoverable` | Quando a conversa tem `releasedAt`; `releasedReason` só quando a liberação deu um motivo | Quando foi liberada, por qual tipo de ator, por quê e se a liberação pode ser revertida. Uma liberação feita por um Usuário do Bridge no app do Bridge não dá motivo |
 | `recreatedIntoConversationId` | Quando a conversa foi recriada | A conversa que substituiu esta |
 | `recreatedFromConversationId` | Quando esta conversa substituiu outra | A conversa que ela substituiu |
 | `changedFields` | `conversation.updated` | Campos do payload cujo valor mudou. Um campo que foi removido conta como alterado |
