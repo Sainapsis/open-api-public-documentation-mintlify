@@ -94,7 +94,7 @@ Values recorded before Bridge described the attributes arrive with `label` and `
 | `CONTACT_MERGE` | A merge of two contacts: the record moved to the contact the merge kept, and `record.contactId` is that contact |
 | `TIME_RULE` | A time rule of the stage, which runs after some days in the stage or around a date of the record. Its `pipeline_action.*` events and the moves it makes have this trigger. See [Time rules](#time-rules) |
 | `RELOCATION` | The deletion of the stage or the pipeline the record was open in: Bridge moved the record to another stage, or closed it and continued it in another pipeline. See [Deleted stages and pipelines](#deleted-stages-and-pipelines) |
-| `AI_AGENT` | An AI agent of Bridge, such as Lead Scout, which created the record or closed it when its session ended |
+| `AI_AGENT` | An AI agent of Bridge, such as LeadScout, which created the record or closed it when its session ended |
 | `UNKNOWN` | A cause this payload does not name yet. New triggers can be added |
 
 ### Close reasons
