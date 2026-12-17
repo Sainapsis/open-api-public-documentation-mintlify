@@ -257,19 +257,21 @@ Solo se envía cómo termina un ciclo:
 | Evento | Cuándo se envía | `trigger` y `author` |
 | --- | --- | --- |
 | `pipeline_playbook.completed` | Se hizo el último paso contado del ciclo | `ADVISOR` y el Usuario de Bridge cuando el paso se marcó en la app de Bridge; `PLAYBOOK_ACTIVITY` y el sistema cuando Bridge contó una actividad |
-| `pipeline_playbook.skipped` | El registro dejó la etapa con pasos contados pendientes, por un movimiento hacia adelante (a una etapa abierta posterior o a una etapa final cuyo resultado es favorable), o porque se eliminó la etapa o su pipeline | Los del movimiento, con su `previousStage`. Un movimiento de la API, de una acción de etapa, de una regla de tiempo o de un agente de IA nunca pide un motivo |
+| `pipeline_playbook.skipped` | El registro dejó la etapa con pasos contados pendientes, por un movimiento hacia adelante (a una etapa abierta posterior o a una etapa final cuyo resultado es favorable), o porque se eliminó la etapa o su pipeline | Los del movimiento, con su `previousStage`, salvo cuando se eliminó el pipeline (ver abajo). Un movimiento de la API, de una acción de etapa, de una regla de tiempo o de un agente de IA nunca pide un motivo |
 | `pipeline_playbook.ended` | El contacto respondió después de que empezó el ciclo y el playbook termina con una respuesta. El ciclo cuenta como completado | `PLAYBOOK_ACTIVITY` y el sistema |
 
 El objeto `playbook`:
 
 | Campo | Eventos | Significado |
 | --- | --- | --- |
-| `playbook.stageId`, `playbook.stageLabel` | Todos | La etapa a la que pertenece el playbook. En `pipeline_playbook.skipped` es la etapa que dejó el registro, mientras que `record.stage` es a donde fue |
+| `playbook.stageId`, `playbook.stageLabel` | Todos | La etapa a la que pertenece el playbook. En `pipeline_playbook.skipped` es la etapa que dejó el registro, mientras que `record.stage` es a donde fue, salvo cuando se eliminó el pipeline (ver abajo) |
 | `playbook.cycle` | Todos | `1`, o mayor para un playbook que se repite |
 | `playbook.mode` | Todos | `REQUIRED` o `MEASURED`. Se pueden agregar valores nuevos |
 | `playbook.requiredDone`, `playbook.requiredTotal` | Todos | Pasos contados hechos y pasos contados en total, después del evento |
 | `playbook.reason` | `pipeline_playbook.skipped`, cuando se dio uno | El motivo que dio el Usuario de Bridge o tu llamada a la API para dejar los pasos pendientes |
 | `playbook.pendingSteps` | `pipeline_playbook.skipped` | Los pasos contados todavía pendientes: `id`, `title` y `day` |
+
+Cuando se elimina un pipeline, cada registro abierto se cierra en la etapa en la que estaba (ver [Etapas y pipelines eliminados](#deleted-stages-and-pipelines)). Su `pipeline_playbook.skipped` tiene entonces `trigger` `RELOCATION` y ningún `previousStage`, y `record.stage` es la etapa que dejó el registro, la misma que `playbook.stageId`, con `record.stage.state` `FINAL`. Relaciónalo con el `pipeline_record.updated` del registro, que tiene el mismo `timestamp`.
 
 Marcar o desmarcar un paso, que un paso se venza, que se agote un ciclo que se repite y dejar una etapa sin nada pendiente no envían ningún evento. Un `pipeline_playbook.skipped` se registra junto con su movimiento, así que también se envía el `pipeline_record.stage_changed` del movimiento (y `pipeline_record.closed`, `pipeline_record.updated` o `pipeline_record.created`), con el mismo `timestamp`.
 

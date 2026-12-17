@@ -233,19 +233,21 @@ Only how a cycle ends is sent:
 | Event | When it is sent | `trigger` and `author` |
 | --- | --- | --- |
 | `pipeline_playbook.completed` | The last counted step of the cycle was done | `ADVISOR` and the Bridge User when the step was marked in the Bridge app; `PLAYBOOK_ACTIVITY` and the system when Bridge counted an activity |
-| `pipeline_playbook.skipped` | The record left the stage with counted steps pending, by a move forward (to an open stage further on or to a final stage whose outcome is favorable), or because the stage or its pipeline was deleted | The move's, with its `previousStage`. A move by the API, a stage action, a time rule or an AI agent never asks for a reason |
+| `pipeline_playbook.skipped` | The record left the stage with counted steps pending, by a move forward (to an open stage further on or to a final stage whose outcome is favorable), or because the stage or its pipeline was deleted | The move's, with its `previousStage`, except when the pipeline was deleted (see below). A move by the API, a stage action, a time rule or an AI agent never asks for a reason |
 | `pipeline_playbook.ended` | The contact replied after the cycle started and the playbook ends on a reply. The cycle counts as completed | `PLAYBOOK_ACTIVITY` and the system |
 
 The `playbook` object:
 
 | Field | Events | Meaning |
 | --- | --- | --- |
-| `playbook.stageId`, `playbook.stageLabel` | All | The stage whose playbook it is. On `pipeline_playbook.skipped` it is the stage the record left, while `record.stage` is where it went |
+| `playbook.stageId`, `playbook.stageLabel` | All | The stage whose playbook it is. On `pipeline_playbook.skipped` it is the stage the record left, while `record.stage` is where it went, except when the pipeline was deleted (see below) |
 | `playbook.cycle` | All | `1`, or higher for a playbook that repeats |
 | `playbook.mode` | All | `REQUIRED` or `MEASURED`. New values can be added |
 | `playbook.requiredDone`, `playbook.requiredTotal` | All | Counted steps done and counted steps in total, after the event |
 | `playbook.reason` | `pipeline_playbook.skipped`, when one was given | The reason the Bridge User or your API call gave for leaving the steps pending |
 | `playbook.pendingSteps` | `pipeline_playbook.skipped` | The counted steps still pending: `id`, `title` and `day` |
+
+When a pipeline is deleted, each open record is closed in the stage it was in (see [Deleted stages and pipelines](#deleted-stages-and-pipelines)). Its `pipeline_playbook.skipped` then has `trigger` `RELOCATION` and no `previousStage`, and `record.stage` is the stage the record left, the same as `playbook.stageId`, with `record.stage.state` `FINAL`. Match it to the record's `pipeline_record.updated`, which has the same `timestamp`.
 
 Marking or unmarking a single step, a step becoming overdue, a repeating cycle that runs out, and leaving a stage with nothing pending send no event. A `pipeline_playbook.skipped` is recorded together with its move, so the move's `pipeline_record.stage_changed` (and `pipeline_record.closed`, `pipeline_record.updated` or `pipeline_record.created`) is also sent, with the same `timestamp`.
 
