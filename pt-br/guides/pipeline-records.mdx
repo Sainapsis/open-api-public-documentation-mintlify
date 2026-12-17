@@ -230,7 +230,22 @@ A resposta é `200` com o registro. Um registro fechado tem `state: "FINAL"`, `c
 | A etapa exige um contato completo | `422` `BRIDGE_PIPELINE_0305`; `extra.missing` diz o que falta ao contato |
 | Um `playbookSkipReason` com menos de 4 ou mais de 500 caracteres em uma movimentação que pula passos do playbook | `422` `BRIDGE_PIPELINE_0311`, com `errPlaybookSkipReason` em `extra.errors` |
 
-Uma etapa pode ter um playbook, os passos que os Usuários do Bridge seguem enquanto um registro está nela. Cada resposta com um registro traz `playbook`: o ciclo em andamento do playbook da sua etapa, com o seu `mode`, `requiredDone`, `requiredTotal` e `overdueCount`, ou `null` quando o registro está fechado ou a sua etapa não tem. Uma movimentação pela API nunca para por passos pendentes. Quando o playbook é `REQUIRED`, há passos contados pendentes e a movimentação vai para frente, para uma etapa aberta com um `order` maior ou para uma etapa final cujo `outcome` é `FAVORABLE`, você pode enviar `playbookSkipReason` com a movimentação: o histórico do registro o guarda com os passos pendentes, e o [webhook `pipeline_playbook.skipped`](/pt-br/webhooks/pipeline-records#playbook-events) o traz. Ele é ignorado quando a movimentação não pula nada.
+Uma etapa pode ter um playbook, os passos que os Usuários do Bridge seguem enquanto um registro está nela. Cada resposta com um registro traz `playbook`, o ciclo em andamento do playbook da sua etapa, ou `null` quando o registro está fechado ou a sua etapa não tem. O registro retornado por uma criação, uma atualização, uma movimentação ou uma reabertura, e o `currentRecord` de um `409`, também têm `null` quando o playbook não pôde ser lido naquele momento: obtenha o registro para vê-lo.
+
+| Campo | Significado |
+| --- | --- |
+| `stageId` | A etapa à qual o playbook pertence: a etapa em que o registro está |
+| `mode` | `REQUIRED`: um Usuário do Bridge que move o registro para frente no app do Bridge com passos contados pendentes deve dar um motivo. `MEASURED`: os passos só são medidos |
+| `cycle` | `1`, ou maior para um playbook que se repete a cada alguns meses enquanto o registro continua na etapa |
+| `status` | `OPEN` enquanto há passos contados pendentes, `COMPLETED` quando todos os passos contados foram feitos, e `ENDED_BY_REPLY` quando o contato respondeu e o playbook termina com uma resposta, o que conta como concluído |
+| `requiredDone` | Passos contados feitos neste ciclo. Os passos contados são os obrigatórios ou, quando nenhum é, todos os passos |
+| `requiredTotal` | Passos contados do playbook |
+| `overdueCount` | Passos deste ciclo não feitos cujo dia já passou, contados ou não; `0` quando o ciclo está concluído ou terminado por uma resposta |
+| `cycleStartedAt` | Quando este ciclo começou: quando o registro entrou na etapa, mais os meses dos ciclos anteriores. Um passo do dia N vence N dias de 24 horas depois |
+
+`mode` e `status` podem ganhar valores novos; um valor que o Bridge não reconhece é retornado como `UNKNOWN`.
+
+Uma movimentação pela API nunca para por passos pendentes. Quando o playbook é `REQUIRED`, há passos contados pendentes e a movimentação vai para frente, para uma etapa aberta com um `order` maior ou para uma etapa final cujo `outcome` é `FAVORABLE`, você pode enviar `playbookSkipReason` com a movimentação: o histórico do registro o guarda com os passos pendentes, e o [webhook `pipeline_playbook.skipped`](/pt-br/webhooks/pipeline-records#playbook-events) o traz. Ele é ignorado quando a movimentação não pula nada.
 
 [Reabra um registro fechado](/pt-br/api-reference/pipeline-records-api/reabrir-um-registro-de-pipeline-fechado) para levá-lo de volta à etapa aberta em que estava antes de ser fechado; o motivo de fechamento é apagado. Quando o histórico dele não cita nenhuma etapa aberta da sua versão, o registro vai para a etapa inicial do pipeline. O corpo é opcional e só aceita `expectedRevision`. Reabrir um registro aberto falha com `409` `BRIDGE_PIPELINE_0307`.
 
