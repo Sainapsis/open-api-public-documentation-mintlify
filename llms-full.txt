@@ -1564,7 +1564,22 @@ The answer is `200` with the record. A closed record has `state: "FINAL"`, `clos
 | The stage requires a complete Contact | `422` `BRIDGE_PIPELINE_0305`; `extra.missing` names what the Contact lacks |
 | A `playbookSkipReason` shorter than 4 or longer than 500 characters on a move that skips playbook steps | `422` `BRIDGE_PIPELINE_0311`, with `errPlaybookSkipReason` in `extra.errors` |
 
-A stage can have a playbook, the steps Bridge Users follow while a record is in it. Every record answer carries `playbook`: the running cycle of the playbook of its stage, with its `mode`, `requiredDone`, `requiredTotal` and `overdueCount`, or `null` when the record is closed or its stage has none. A move through the API never stops on pending steps. When the playbook is `REQUIRED`, counted steps are pending and the move goes forward, to an open stage with a greater `order` or to a final stage whose `outcome` is `FAVORABLE`, you can send `playbookSkipReason` with the move: the record's history keeps it with the pending steps, and the [`pipeline_playbook.skipped` webhook](https://docs.bridge.new/webhooks/pipeline-records.md#playbook-events) carries it. It is ignored when the move skips nothing.
+A stage can have a playbook, the steps Bridge Users follow while a record is in it. Every record answer carries `playbook`, the running cycle of the playbook of its stage, or `null` when the record is closed or its stage has none. The record answered by a create, an update, a move or a reopening, and the `currentRecord` of a `409`, also have `null` when the playbook could not be read at that moment: retrieve the record to get it.
+
+| Field | Meaning |
+| --- | --- |
+| `stageId` | The stage whose playbook it is: the stage the record is in |
+| `mode` | `REQUIRED`: a Bridge User who moves the record forward in the Bridge app with counted steps pending must give a reason. `MEASURED`: the steps are only measured |
+| `cycle` | `1`, or higher for a playbook that repeats every few months while the record stays in the stage |
+| `status` | `OPEN` while counted steps are pending, `COMPLETED` once every counted step is done, and `ENDED_BY_REPLY` when the contact replied and the playbook ends on a reply, which counts as completed |
+| `requiredDone` | Counted steps done in this cycle. The counted steps are the required ones, or every step when none is required |
+| `requiredTotal` | Counted steps of the playbook |
+| `overdueCount` | Steps of this cycle not done whose day has passed, counted or not; `0` once the cycle is completed or ended by a reply |
+| `cycleStartedAt` | When this cycle started: when the record entered the stage, plus the months of the earlier cycles. A step of day N is due N days of 24 hours after it |
+
+`mode` and `status` can gain new values; a value Bridge does not recognize is returned as `UNKNOWN`.
+
+A move through the API never stops on pending steps. When the playbook is `REQUIRED`, counted steps are pending and the move goes forward, to an open stage with a greater `order` or to a final stage whose `outcome` is `FAVORABLE`, you can send `playbookSkipReason` with the move: the record's history keeps it with the pending steps, and the [`pipeline_playbook.skipped` webhook](https://docs.bridge.new/webhooks/pipeline-records.md#playbook-events) carries it. It is ignored when the move skips nothing.
 
 [Reopen a closed record](https://docs.bridge.new/api-reference/pipeline-records-api/reopen-a-closed-pipeline-record.md) to take it back to the open stage it was in before it was closed; its close reason is cleared. When its history names no open stage of its version, the record goes to the pipeline's initial stage. The body is optional and only takes `expectedRevision`. Reopening an open record fails with `409` `BRIDGE_PIPELINE_0307`.
 
@@ -4400,26 +4415,28 @@ New codes can be added to both lists. The meaning of an existing code never chan
 
 A regular stage can have a playbook: up to 20 steps that the Bridge Users working the records of that stage follow, such as a call, a WhatsApp message, a WhatsApp template, an email, a task or a checklist item, each due a number of days after the record entered the stage. A playbook is `REQUIRED`, when a Bridge User who moves a record forward with steps pending must give a reason, or `MEASURED`, when its steps are only measured. It can repeat every 1, 2, 3, 6 or 12 months while the record stays in the stage; each repetition is a new cycle.
 
-The counted steps are the steps marked as required or, when none is, every step. A step is done when a Bridge User marks it in the Bridge app, or when Bridge counts the Bridge User's own call, message, template, email or task for it. Messages of bots, AI agents, stage actions and bulk sends do not count.
+The counted steps are the steps marked as required or, when none is, every step. A step is done when a Bridge User marks it in the Bridge app, or when Bridge counts the Bridge User's own call, message, template, email or task for it. A call the Bridge User makes counts even when the contact does not answer. Messages of bots, AI agents, stage actions and bulk sends do not count.
 
 Only how a cycle ends is sent:
 
 | Event | When it is sent | `trigger` and `author` |
 | --- | --- | --- |
 | `pipeline_playbook.completed` | The last counted step of the cycle was done | `ADVISOR` and the Bridge User when the step was marked in the Bridge app; `PLAYBOOK_ACTIVITY` and the system when Bridge counted an activity |
-| `pipeline_playbook.skipped` | The record left the stage with counted steps pending, by a move forward (to an open stage further on or to a final stage whose outcome is favorable), or because the stage or its pipeline was deleted | The move's, with its `previousStage`. A move by the API, a stage action, a time rule or an AI agent never asks for a reason |
+| `pipeline_playbook.skipped` | The record left the stage with counted steps pending, by a move forward (to an open stage further on or to a final stage whose outcome is favorable), or because the stage or its pipeline was deleted | The move's, with its `previousStage`, except when the pipeline was deleted (see below). The Bridge app asks the Bridge User for a reason when moving the record or releasing its conversation; a move by the API, a stage action, a time rule or an AI agent never asks for one |
 | `pipeline_playbook.ended` | The contact replied after the cycle started and the playbook ends on a reply. The cycle counts as completed | `PLAYBOOK_ACTIVITY` and the system |
 
 The `playbook` object:
 
 | Field | Events | Meaning |
 | --- | --- | --- |
-| `playbook.stageId`, `playbook.stageLabel` | All | The stage whose playbook it is. On `pipeline_playbook.skipped` it is the stage the record left, while `record.stage` is where it went |
+| `playbook.stageId`, `playbook.stageLabel` | All | The stage whose playbook it is. On `pipeline_playbook.skipped` it is the stage the record left, while `record.stage` is where it went, except when the pipeline was deleted (see below) |
 | `playbook.cycle` | All | `1`, or higher for a playbook that repeats |
 | `playbook.mode` | All | `REQUIRED` or `MEASURED`. New values can be added |
 | `playbook.requiredDone`, `playbook.requiredTotal` | All | Counted steps done and counted steps in total, after the event |
 | `playbook.reason` | `pipeline_playbook.skipped`, when one was given | The reason the Bridge User or your API call gave for leaving the steps pending |
 | `playbook.pendingSteps` | `pipeline_playbook.skipped` | The counted steps still pending: `id`, `title` and `day` |
+
+When a pipeline is deleted, each open record is closed in the stage it was in (see [Deleted stages and pipelines](https://docs.bridge.new/webhooks/pipeline-records.md#deleted-stages-and-pipelines)). Its `pipeline_playbook.skipped` then has `trigger` `RELOCATION` and no `previousStage`, and `record.stage` is the stage the record left, the same as `playbook.stageId`, with `record.stage.state` `FINAL`. Match it to the record's `pipeline_record.updated`, which has the same `timestamp`.
 
 Marking or unmarking a single step, a step becoming overdue, a repeating cycle that runs out, and leaving a stage with nothing pending send no event. A `pipeline_playbook.skipped` is recorded together with its move, so the move's `pipeline_record.stage_changed` (and `pipeline_record.closed`, `pipeline_record.updated` or `pipeline_record.created`) is also sent, with the same `timestamp`.
 
@@ -5180,8 +5197,8 @@ No stage action or time rule runs for these moves, so no `pipeline_action.*` eve
   "timestamp": "2026-11-10T15:20:47.208Z",
   "payload": {
     "record": {
-      "id": "9c4e2a71-3f58-4b0d-a6e2-1d7b8c5f0e93",
-      "name": "ACME - Licenses 2027",
+      "id": "7a3e9d1b-5c2f-4a68-9e04-6b1d8c3f5a27",
+      "name": "Initech - Renewal 2027",
       "pipeline": {
         "id": "f2a8d1c4-6b3e-4f9a-b7d0-2c5e8a1f4d36",
         "version": 3,
@@ -5192,15 +5209,15 @@ No stage action or time rule runs for these moves, so no `pipeline_action.*` eve
         "label": "Negotiation",
         "state": "OPEN"
       },
-      "contactId": "a71c5e3d-2b9f-4d08-8e46-0f3a9b7c1d52",
+      "contactId": "e95a3c7f-2d6b-4f10-b8e3-1a4c9d6e2f85",
       "ownerId": "d4b2f8a6-1e7c-4a39-b5d0-6c8e2f1a9b74",
-      "externalId": "CRM-88412",
+      "externalId": "CRM-91533",
       "values": [
         {
           "id": "8d3f1a6c-2e7b-4c95-a1d4-6f0b9e3c7a28",
           "label": "Amount",
           "type": "CURRENCY",
-          "value": 12500000
+          "value": 8300000
         }
       ]
     },
@@ -5208,8 +5225,8 @@ No stage action or time rule runs for these moves, so no `pipeline_action.*` eve
       "id": "5e2b9d4a-8c1f-4a76-b3e0-7d4c2a9f1b65"
     },
     "trigger": "ADVISOR",
-    "conversationId": "c8e1a4f7-5d2b-4c96-a0e3-9b7f2d6c1a58",
-    "sessionId": "e3f9b6d2-7a1c-4e85-b4f0-8d2a5c9e3b16",
+    "conversationId": "4b9d2e6f-8a3c-4f17-b5e0-2c7a9d1f3e64",
+    "sessionId": "a2c7e5f9-3b1d-4e68-9f04-7d6b2a8c1e53",
     "author": {
       "id": "d4b2f8a6-1e7c-4a39-b5d0-6c8e2f1a9b74",
       "type": "CORE_USER"
@@ -5248,8 +5265,8 @@ No stage action or time rule runs for these moves, so no `pipeline_action.*` eve
   "timestamp": "2026-11-10T11:05:33.871Z",
   "payload": {
     "record": {
-      "id": "9c4e2a71-3f58-4b0d-a6e2-1d7b8c5f0e93",
-      "name": "ACME - Licenses 2027",
+      "id": "4f8b2c6e-1a9d-4e37-b5c0-8d3a7f1e2b69",
+      "name": "Globex - Support plan",
       "pipeline": {
         "id": "f2a8d1c4-6b3e-4f9a-b7d0-2c5e8a1f4d36",
         "version": 3,
@@ -5260,15 +5277,15 @@ No stage action or time rule runs for these moves, so no `pipeline_action.*` eve
         "label": "Proposal sent",
         "state": "OPEN"
       },
-      "contactId": "a71c5e3d-2b9f-4d08-8e46-0f3a9b7c1d52",
+      "contactId": "b62d4f1a-8e3c-4b97-a0d5-3c9e7b2f6a14",
       "ownerId": "d4b2f8a6-1e7c-4a39-b5d0-6c8e2f1a9b74",
-      "externalId": "CRM-88412",
+      "externalId": "CRM-90127",
       "values": [
         {
           "id": "8d3f1a6c-2e7b-4c95-a1d4-6f0b9e3c7a28",
           "label": "Amount",
           "type": "CURRENCY",
-          "value": 12500000
+          "value": 4800000
         }
       ]
     },
@@ -8437,7 +8454,22 @@ La respuesta es `200` con el registro. Un registro cerrado tiene `state: "FINAL"
 | La etapa exige un contacto completo | `422` `BRIDGE_PIPELINE_0305`; `extra.missing` dice qué le falta al contacto |
 | Un `playbookSkipReason` de menos de 4 o más de 500 caracteres en un movimiento que omite pasos del playbook | `422` `BRIDGE_PIPELINE_0311`, con `errPlaybookSkipReason` en `extra.errors` |
 
-Una etapa puede tener un playbook, los pasos que siguen los Usuarios de Bridge mientras un registro está en ella. Cada respuesta con un registro trae `playbook`: el ciclo en curso del playbook de su etapa, con su `mode`, `requiredDone`, `requiredTotal` y `overdueCount`, o `null` cuando el registro está cerrado o su etapa no tiene. Un movimiento por la API nunca se detiene por pasos pendientes. Cuando el playbook es `REQUIRED`, hay pasos contados pendientes y el movimiento va hacia adelante, a una etapa abierta con un `order` mayor o a una etapa final cuyo `outcome` es `FAVORABLE`, puedes enviar `playbookSkipReason` con el movimiento: el historial del registro lo guarda con los pasos pendientes, y el [webhook `pipeline_playbook.skipped`](https://docs.bridge.new/es/webhooks/pipeline-records.md#playbook-events) lo trae. Se ignora cuando el movimiento no omite nada.
+Una etapa puede tener un playbook, los pasos que siguen los Usuarios de Bridge mientras un registro está en ella. Cada respuesta con un registro trae `playbook`, el ciclo en curso del playbook de su etapa, o `null` cuando el registro está cerrado o su etapa no tiene. El registro que responden una creación, una actualización, un movimiento o una reapertura, y el `currentRecord` de un `409`, también tienen `null` cuando el playbook no se pudo leer en ese momento: obtén el registro para verlo.
+
+| Campo | Significado |
+| --- | --- |
+| `stageId` | La etapa a la que pertenece el playbook: la etapa en la que está el registro |
+| `mode` | `REQUIRED`: un Usuario de Bridge que mueve el registro hacia adelante en la app de Bridge con pasos contados pendientes debe dar un motivo. `MEASURED`: los pasos solo se miden |
+| `cycle` | `1`, o mayor para un playbook que se repite cada cierta cantidad de meses mientras el registro sigue en la etapa |
+| `status` | `OPEN` mientras hay pasos contados pendientes, `COMPLETED` cuando se hicieron todos los pasos contados, y `ENDED_BY_REPLY` cuando el contacto respondió y el playbook termina con una respuesta, lo que cuenta como completado |
+| `requiredDone` | Pasos contados hechos en este ciclo. Los pasos contados son los obligatorios o, cuando ninguno lo es, todos los pasos |
+| `requiredTotal` | Pasos contados del playbook |
+| `overdueCount` | Pasos de este ciclo sin hacer cuyo día ya pasó, contados o no; `0` cuando el ciclo está completado o terminado por una respuesta |
+| `cycleStartedAt` | Cuándo empezó este ciclo: cuando el registro entró a la etapa, más los meses de los ciclos anteriores. Un paso del día N vence N días de 24 horas después |
+
+`mode` y `status` pueden tener valores nuevos; un valor que Bridge no reconoce se devuelve como `UNKNOWN`.
+
+Un movimiento por la API nunca se detiene por pasos pendientes. Cuando el playbook es `REQUIRED`, hay pasos contados pendientes y el movimiento va hacia adelante, a una etapa abierta con un `order` mayor o a una etapa final cuyo `outcome` es `FAVORABLE`, puedes enviar `playbookSkipReason` con el movimiento: el historial del registro lo guarda con los pasos pendientes, y el [webhook `pipeline_playbook.skipped`](https://docs.bridge.new/es/webhooks/pipeline-records.md#playbook-events) lo trae. Se ignora cuando el movimiento no omite nada.
 
 [Reabre un registro cerrado](https://docs.bridge.new/es/api-reference/pipeline-records-api/reabrir-un-registro-de-pipeline-cerrado.md) para devolverlo a la etapa abierta en la que estaba antes de cerrarse; su motivo de cierre se borra. Cuando su historial no nombra ninguna etapa abierta de su versión, el registro va a la etapa inicial del pipeline. El cuerpo es opcional y solo acepta `expectedRevision`. Reabrir un registro abierto falla con `409` `BRIDGE_PIPELINE_0307`.
 
@@ -11274,26 +11306,28 @@ Se pueden agregar códigos nuevos a las dos listas. El significado de un código
 
 Una etapa regular puede tener un playbook: hasta 20 pasos que siguen los Usuarios de Bridge que trabajan los registros de esa etapa, como una llamada, un mensaje de WhatsApp, una plantilla de WhatsApp, un correo, una tarea o un ítem de checklist, cada uno con vencimiento a un número de días desde que el registro entró a la etapa. Un playbook es `REQUIRED`, cuando un Usuario de Bridge que mueve un registro hacia adelante con pasos pendientes debe dar un motivo, o `MEASURED`, cuando sus pasos solo se miden. Puede repetirse cada 1, 2, 3, 6 o 12 meses mientras el registro sigue en la etapa; cada repetición es un ciclo nuevo.
 
-Los pasos contados son los pasos marcados como obligatorios o, cuando ninguno lo es, todos los pasos. Un paso queda hecho cuando un Usuario de Bridge lo marca en la app de Bridge, o cuando Bridge cuenta para él la llamada, el mensaje, la plantilla, el correo o la tarea del propio Usuario de Bridge. Los mensajes de bots, de agentes de IA, de acciones de etapa y de envíos masivos no cuentan.
+Los pasos contados son los pasos marcados como obligatorios o, cuando ninguno lo es, todos los pasos. Un paso queda hecho cuando un Usuario de Bridge lo marca en la app de Bridge, o cuando Bridge cuenta para él la llamada, el mensaje, la plantilla, el correo o la tarea del propio Usuario de Bridge. Una llamada que hace el Usuario de Bridge cuenta aunque el contacto no conteste. Los mensajes de bots, de agentes de IA, de acciones de etapa y de envíos masivos no cuentan.
 
 Solo se envía cómo termina un ciclo:
 
 | Evento | Cuándo se envía | `trigger` y `author` |
 | --- | --- | --- |
 | `pipeline_playbook.completed` | Se hizo el último paso contado del ciclo | `ADVISOR` y el Usuario de Bridge cuando el paso se marcó en la app de Bridge; `PLAYBOOK_ACTIVITY` y el sistema cuando Bridge contó una actividad |
-| `pipeline_playbook.skipped` | El registro dejó la etapa con pasos contados pendientes, por un movimiento hacia adelante (a una etapa abierta posterior o a una etapa final cuyo resultado es favorable), o porque se eliminó la etapa o su pipeline | Los del movimiento, con su `previousStage`. Un movimiento de la API, de una acción de etapa, de una regla de tiempo o de un agente de IA nunca pide un motivo |
+| `pipeline_playbook.skipped` | El registro dejó la etapa con pasos contados pendientes, por un movimiento hacia adelante (a una etapa abierta posterior o a una etapa final cuyo resultado es favorable), o porque se eliminó la etapa o su pipeline | Los del movimiento, con su `previousStage`, salvo cuando se eliminó el pipeline (ver abajo). La app de Bridge pide un motivo al Usuario de Bridge cuando mueve el registro o libera su conversación; un movimiento de la API, de una acción de etapa, de una regla de tiempo o de un agente de IA nunca lo pide |
 | `pipeline_playbook.ended` | El contacto respondió después de que empezó el ciclo y el playbook termina con una respuesta. El ciclo cuenta como completado | `PLAYBOOK_ACTIVITY` y el sistema |
 
 El objeto `playbook`:
 
 | Campo | Eventos | Significado |
 | --- | --- | --- |
-| `playbook.stageId`, `playbook.stageLabel` | Todos | La etapa a la que pertenece el playbook. En `pipeline_playbook.skipped` es la etapa que dejó el registro, mientras que `record.stage` es a donde fue |
+| `playbook.stageId`, `playbook.stageLabel` | Todos | La etapa a la que pertenece el playbook. En `pipeline_playbook.skipped` es la etapa que dejó el registro, mientras que `record.stage` es a donde fue, salvo cuando se eliminó el pipeline (ver abajo) |
 | `playbook.cycle` | Todos | `1`, o mayor para un playbook que se repite |
 | `playbook.mode` | Todos | `REQUIRED` o `MEASURED`. Se pueden agregar valores nuevos |
 | `playbook.requiredDone`, `playbook.requiredTotal` | Todos | Pasos contados hechos y pasos contados en total, después del evento |
 | `playbook.reason` | `pipeline_playbook.skipped`, cuando se dio uno | El motivo que dio el Usuario de Bridge o tu llamada a la API para dejar los pasos pendientes |
 | `playbook.pendingSteps` | `pipeline_playbook.skipped` | Los pasos contados todavía pendientes: `id`, `title` y `day` |
+
+Cuando se elimina un pipeline, cada registro abierto se cierra en la etapa en la que estaba (ver [Etapas y pipelines eliminados](https://docs.bridge.new/es/webhooks/pipeline-records.md#deleted-stages-and-pipelines)). Su `pipeline_playbook.skipped` tiene entonces `trigger` `RELOCATION` y ningún `previousStage`, y `record.stage` es la etapa que dejó el registro, la misma que `playbook.stageId`, con `record.stage.state` `FINAL`. Relaciónalo con el `pipeline_record.updated` del registro, que tiene el mismo `timestamp`.
 
 Marcar o desmarcar un paso, que un paso se venza, que se agote un ciclo que se repite y dejar una etapa sin nada pendiente no envían ningún evento. Un `pipeline_playbook.skipped` se registra junto con su movimiento, así que también se envía el `pipeline_record.stage_changed` del movimiento (y `pipeline_record.closed`, `pipeline_record.updated` o `pipeline_record.created`), con el mismo `timestamp`.
 
@@ -12054,8 +12088,8 @@ Ninguna acción de etapa ni regla de tiempo corre por estos movimientos, así qu
   "timestamp": "2026-11-10T15:20:47.208Z",
   "payload": {
     "record": {
-      "id": "9c4e2a71-3f58-4b0d-a6e2-1d7b8c5f0e93",
-      "name": "ACME - Licenses 2027",
+      "id": "7a3e9d1b-5c2f-4a68-9e04-6b1d8c3f5a27",
+      "name": "Initech - Renewal 2027",
       "pipeline": {
         "id": "f2a8d1c4-6b3e-4f9a-b7d0-2c5e8a1f4d36",
         "version": 3,
@@ -12066,15 +12100,15 @@ Ninguna acción de etapa ni regla de tiempo corre por estos movimientos, así qu
         "label": "Negotiation",
         "state": "OPEN"
       },
-      "contactId": "a71c5e3d-2b9f-4d08-8e46-0f3a9b7c1d52",
+      "contactId": "e95a3c7f-2d6b-4f10-b8e3-1a4c9d6e2f85",
       "ownerId": "d4b2f8a6-1e7c-4a39-b5d0-6c8e2f1a9b74",
-      "externalId": "CRM-88412",
+      "externalId": "CRM-91533",
       "values": [
         {
           "id": "8d3f1a6c-2e7b-4c95-a1d4-6f0b9e3c7a28",
           "label": "Amount",
           "type": "CURRENCY",
-          "value": 12500000
+          "value": 8300000
         }
       ]
     },
@@ -12082,8 +12116,8 @@ Ninguna acción de etapa ni regla de tiempo corre por estos movimientos, así qu
       "id": "5e2b9d4a-8c1f-4a76-b3e0-7d4c2a9f1b65"
     },
     "trigger": "ADVISOR",
-    "conversationId": "c8e1a4f7-5d2b-4c96-a0e3-9b7f2d6c1a58",
-    "sessionId": "e3f9b6d2-7a1c-4e85-b4f0-8d2a5c9e3b16",
+    "conversationId": "4b9d2e6f-8a3c-4f17-b5e0-2c7a9d1f3e64",
+    "sessionId": "a2c7e5f9-3b1d-4e68-9f04-7d6b2a8c1e53",
     "author": {
       "id": "d4b2f8a6-1e7c-4a39-b5d0-6c8e2f1a9b74",
       "type": "CORE_USER"
@@ -12122,8 +12156,8 @@ Ninguna acción de etapa ni regla de tiempo corre por estos movimientos, así qu
   "timestamp": "2026-11-10T11:05:33.871Z",
   "payload": {
     "record": {
-      "id": "9c4e2a71-3f58-4b0d-a6e2-1d7b8c5f0e93",
-      "name": "ACME - Licenses 2027",
+      "id": "4f8b2c6e-1a9d-4e37-b5c0-8d3a7f1e2b69",
+      "name": "Globex - Support plan",
       "pipeline": {
         "id": "f2a8d1c4-6b3e-4f9a-b7d0-2c5e8a1f4d36",
         "version": 3,
@@ -12134,15 +12168,15 @@ Ninguna acción de etapa ni regla de tiempo corre por estos movimientos, así qu
         "label": "Proposal sent",
         "state": "OPEN"
       },
-      "contactId": "a71c5e3d-2b9f-4d08-8e46-0f3a9b7c1d52",
+      "contactId": "b62d4f1a-8e3c-4b97-a0d5-3c9e7b2f6a14",
       "ownerId": "d4b2f8a6-1e7c-4a39-b5d0-6c8e2f1a9b74",
-      "externalId": "CRM-88412",
+      "externalId": "CRM-90127",
       "values": [
         {
           "id": "8d3f1a6c-2e7b-4c95-a1d4-6f0b9e3c7a28",
           "label": "Amount",
           "type": "CURRENCY",
-          "value": 12500000
+          "value": 4800000
         }
       ]
     },
@@ -15215,7 +15249,22 @@ A resposta é `200` com o registro. Um registro fechado tem `state: "FINAL"`, `c
 | A etapa exige um contato completo | `422` `BRIDGE_PIPELINE_0305`; `extra.missing` diz o que falta ao contato |
 | Um `playbookSkipReason` com menos de 4 ou mais de 500 caracteres em uma movimentação que pula passos do playbook | `422` `BRIDGE_PIPELINE_0311`, com `errPlaybookSkipReason` em `extra.errors` |
 
-Uma etapa pode ter um playbook, os passos que os Usuários do Bridge seguem enquanto um registro está nela. Cada resposta com um registro traz `playbook`: o ciclo em andamento do playbook da sua etapa, com o seu `mode`, `requiredDone`, `requiredTotal` e `overdueCount`, ou `null` quando o registro está fechado ou a sua etapa não tem. Uma movimentação pela API nunca para por passos pendentes. Quando o playbook é `REQUIRED`, há passos contados pendentes e a movimentação vai para frente, para uma etapa aberta com um `order` maior ou para uma etapa final cujo `outcome` é `FAVORABLE`, você pode enviar `playbookSkipReason` com a movimentação: o histórico do registro o guarda com os passos pendentes, e o [webhook `pipeline_playbook.skipped`](https://docs.bridge.new/pt-br/webhooks/pipeline-records.md#playbook-events) o traz. Ele é ignorado quando a movimentação não pula nada.
+Uma etapa pode ter um playbook, os passos que os Usuários do Bridge seguem enquanto um registro está nela. Cada resposta com um registro traz `playbook`, o ciclo em andamento do playbook da sua etapa, ou `null` quando o registro está fechado ou a sua etapa não tem. O registro retornado por uma criação, uma atualização, uma movimentação ou uma reabertura, e o `currentRecord` de um `409`, também têm `null` quando o playbook não pôde ser lido naquele momento: obtenha o registro para vê-lo.
+
+| Campo | Significado |
+| --- | --- |
+| `stageId` | A etapa à qual o playbook pertence: a etapa em que o registro está |
+| `mode` | `REQUIRED`: um Usuário do Bridge que move o registro para frente no app do Bridge com passos contados pendentes deve dar um motivo. `MEASURED`: os passos só são medidos |
+| `cycle` | `1`, ou maior para um playbook que se repete a cada alguns meses enquanto o registro continua na etapa |
+| `status` | `OPEN` enquanto há passos contados pendentes, `COMPLETED` quando todos os passos contados foram feitos, e `ENDED_BY_REPLY` quando o contato respondeu e o playbook termina com uma resposta, o que conta como concluído |
+| `requiredDone` | Passos contados feitos neste ciclo. Os passos contados são os obrigatórios ou, quando nenhum é, todos os passos |
+| `requiredTotal` | Passos contados do playbook |
+| `overdueCount` | Passos deste ciclo não feitos cujo dia já passou, contados ou não; `0` quando o ciclo está concluído ou terminado por uma resposta |
+| `cycleStartedAt` | Quando este ciclo começou: quando o registro entrou na etapa, mais os meses dos ciclos anteriores. Um passo do dia N vence N dias de 24 horas depois |
+
+`mode` e `status` podem ganhar valores novos; um valor que o Bridge não reconhece é retornado como `UNKNOWN`.
+
+Uma movimentação pela API nunca para por passos pendentes. Quando o playbook é `REQUIRED`, há passos contados pendentes e a movimentação vai para frente, para uma etapa aberta com um `order` maior ou para uma etapa final cujo `outcome` é `FAVORABLE`, você pode enviar `playbookSkipReason` com a movimentação: o histórico do registro o guarda com os passos pendentes, e o [webhook `pipeline_playbook.skipped`](https://docs.bridge.new/pt-br/webhooks/pipeline-records.md#playbook-events) o traz. Ele é ignorado quando a movimentação não pula nada.
 
 [Reabra um registro fechado](https://docs.bridge.new/pt-br/api-reference/pipeline-records-api/reabrir-um-registro-de-pipeline-fechado.md) para levá-lo de volta à etapa aberta em que estava antes de ser fechado; o motivo de fechamento é apagado. Quando o histórico dele não cita nenhuma etapa aberta da sua versão, o registro vai para a etapa inicial do pipeline. O corpo é opcional e só aceita `expectedRevision`. Reabrir um registro aberto falha com `409` `BRIDGE_PIPELINE_0307`.
 
@@ -18052,26 +18101,28 @@ Novos códigos podem ser adicionados às duas listas. O significado de um códig
 
 Uma etapa regular pode ter um playbook: até 20 passos que os Usuários do Bridge que trabalham os registros dessa etapa seguem, como uma ligação, uma mensagem de WhatsApp, um template de WhatsApp, um e-mail, uma tarefa ou um item de checklist, cada um com vencimento a um número de dias desde que o registro entrou na etapa. Um playbook é `REQUIRED`, quando um Usuário do Bridge que move um registro para frente com passos pendentes precisa informar um motivo, ou `MEASURED`, quando os seus passos são apenas medidos. Ele pode se repetir a cada 1, 2, 3, 6 ou 12 meses enquanto o registro permanece na etapa; cada repetição é um ciclo novo.
 
-Os passos contados são os passos marcados como obrigatórios ou, quando nenhum é, todos os passos. Um passo fica feito quando um Usuário do Bridge o marca no app do Bridge, ou quando o Bridge conta para ele a ligação, a mensagem, o template, o e-mail ou a tarefa do próprio Usuário do Bridge. As mensagens de bots, de agentes de IA, de ações de etapa e de envios em massa não contam.
+Os passos contados são os passos marcados como obrigatórios ou, quando nenhum é, todos os passos. Um passo fica feito quando um Usuário do Bridge o marca no app do Bridge, ou quando o Bridge conta para ele a ligação, a mensagem, o template, o e-mail ou a tarefa do próprio Usuário do Bridge. Uma ligação que o Usuário do Bridge faz conta mesmo quando o contato não atende. As mensagens de bots, de agentes de IA, de ações de etapa e de envios em massa não contam.
 
 Só é enviado como um ciclo termina:
 
 | Evento | Quando é enviado | `trigger` e `author` |
 | --- | --- | --- |
 | `pipeline_playbook.completed` | O último passo contado do ciclo foi feito | `ADVISOR` e o Usuário do Bridge quando o passo foi marcado no app do Bridge; `PLAYBOOK_ACTIVITY` e o sistema quando o Bridge contou uma atividade |
-| `pipeline_playbook.skipped` | O registro saiu da etapa com passos contados pendentes, por uma movimentação para frente (para uma etapa aberta posterior ou para uma etapa final cujo resultado é favorável), ou porque a etapa ou o seu pipeline foi excluído | Os da movimentação, com o seu `previousStage`. Uma movimentação da API, de uma ação de etapa, de uma regra de tempo ou de um agente de IA nunca pede um motivo |
+| `pipeline_playbook.skipped` | O registro saiu da etapa com passos contados pendentes, por uma movimentação para frente (para uma etapa aberta posterior ou para uma etapa final cujo resultado é favorável), ou porque a etapa ou o seu pipeline foi excluído | Os da movimentação, com o seu `previousStage`, exceto quando o pipeline foi excluído (veja abaixo). O app do Bridge pede um motivo ao Usuário do Bridge quando ele move o registro ou libera a sua conversa; uma movimentação da API, de uma ação de etapa, de uma regra de tempo ou de um agente de IA nunca o pede |
 | `pipeline_playbook.ended` | O contato respondeu depois de o ciclo começar e o playbook termina com uma resposta. O ciclo conta como concluído | `PLAYBOOK_ACTIVITY` e o sistema |
 
 O objeto `playbook`:
 
 | Campo | Eventos | Significado |
 | --- | --- | --- |
-| `playbook.stageId`, `playbook.stageLabel` | Todos | A etapa à qual o playbook pertence. Em `pipeline_playbook.skipped` é a etapa de que o registro saiu, enquanto `record.stage` é para onde ele foi |
+| `playbook.stageId`, `playbook.stageLabel` | Todos | A etapa à qual o playbook pertence. Em `pipeline_playbook.skipped` é a etapa de que o registro saiu, enquanto `record.stage` é para onde ele foi, exceto quando o pipeline foi excluído (veja abaixo) |
 | `playbook.cycle` | Todos | `1`, ou maior para um playbook que se repete |
 | `playbook.mode` | Todos | `REQUIRED` ou `MEASURED`. Novos valores podem ser adicionados |
 | `playbook.requiredDone`, `playbook.requiredTotal` | Todos | Passos contados feitos e passos contados no total, depois do evento |
 | `playbook.reason` | `pipeline_playbook.skipped`, quando um foi informado | O motivo que o Usuário do Bridge ou a sua chamada à API informou para deixar os passos pendentes |
 | `playbook.pendingSteps` | `pipeline_playbook.skipped` | Os passos contados ainda pendentes: `id`, `title` e `day` |
+
+Quando um pipeline é excluído, cada registro aberto é fechado na etapa em que estava (veja [Etapas e pipelines excluídos](https://docs.bridge.new/pt-br/webhooks/pipeline-records.md#deleted-stages-and-pipelines)). O seu `pipeline_playbook.skipped` tem então `trigger` `RELOCATION` e nenhum `previousStage`, e `record.stage` é a etapa de que o registro saiu, a mesma que `playbook.stageId`, com `record.stage.state` `FINAL`. Relacione-o com o `pipeline_record.updated` do registro, que tem o mesmo `timestamp`.
 
 Marcar ou desmarcar um passo, um passo vencer, um ciclo que se repete se esgotar e sair de uma etapa sem nada pendente não enviam nenhum evento. Um `pipeline_playbook.skipped` é registrado junto com a sua movimentação, então o `pipeline_record.stage_changed` da movimentação (e `pipeline_record.closed`, `pipeline_record.updated` ou `pipeline_record.created`) também é enviado, com o mesmo `timestamp`.
 
@@ -18832,8 +18883,8 @@ Nenhuma ação de etapa nem regra de tempo é executada por essas movimentaçõe
   "timestamp": "2026-11-10T15:20:47.208Z",
   "payload": {
     "record": {
-      "id": "9c4e2a71-3f58-4b0d-a6e2-1d7b8c5f0e93",
-      "name": "ACME - Licenses 2027",
+      "id": "7a3e9d1b-5c2f-4a68-9e04-6b1d8c3f5a27",
+      "name": "Initech - Renewal 2027",
       "pipeline": {
         "id": "f2a8d1c4-6b3e-4f9a-b7d0-2c5e8a1f4d36",
         "version": 3,
@@ -18844,15 +18895,15 @@ Nenhuma ação de etapa nem regra de tempo é executada por essas movimentaçõe
         "label": "Negotiation",
         "state": "OPEN"
       },
-      "contactId": "a71c5e3d-2b9f-4d08-8e46-0f3a9b7c1d52",
+      "contactId": "e95a3c7f-2d6b-4f10-b8e3-1a4c9d6e2f85",
       "ownerId": "d4b2f8a6-1e7c-4a39-b5d0-6c8e2f1a9b74",
-      "externalId": "CRM-88412",
+      "externalId": "CRM-91533",
       "values": [
         {
           "id": "8d3f1a6c-2e7b-4c95-a1d4-6f0b9e3c7a28",
           "label": "Amount",
           "type": "CURRENCY",
-          "value": 12500000
+          "value": 8300000
         }
       ]
     },
@@ -18860,8 +18911,8 @@ Nenhuma ação de etapa nem regra de tempo é executada por essas movimentaçõe
       "id": "5e2b9d4a-8c1f-4a76-b3e0-7d4c2a9f1b65"
     },
     "trigger": "ADVISOR",
-    "conversationId": "c8e1a4f7-5d2b-4c96-a0e3-9b7f2d6c1a58",
-    "sessionId": "e3f9b6d2-7a1c-4e85-b4f0-8d2a5c9e3b16",
+    "conversationId": "4b9d2e6f-8a3c-4f17-b5e0-2c7a9d1f3e64",
+    "sessionId": "a2c7e5f9-3b1d-4e68-9f04-7d6b2a8c1e53",
     "author": {
       "id": "d4b2f8a6-1e7c-4a39-b5d0-6c8e2f1a9b74",
       "type": "CORE_USER"
@@ -18900,8 +18951,8 @@ Nenhuma ação de etapa nem regra de tempo é executada por essas movimentaçõe
   "timestamp": "2026-11-10T11:05:33.871Z",
   "payload": {
     "record": {
-      "id": "9c4e2a71-3f58-4b0d-a6e2-1d7b8c5f0e93",
-      "name": "ACME - Licenses 2027",
+      "id": "4f8b2c6e-1a9d-4e37-b5c0-8d3a7f1e2b69",
+      "name": "Globex - Support plan",
       "pipeline": {
         "id": "f2a8d1c4-6b3e-4f9a-b7d0-2c5e8a1f4d36",
         "version": 3,
@@ -18912,15 +18963,15 @@ Nenhuma ação de etapa nem regra de tempo é executada por essas movimentaçõe
         "label": "Proposal sent",
         "state": "OPEN"
       },
-      "contactId": "a71c5e3d-2b9f-4d08-8e46-0f3a9b7c1d52",
+      "contactId": "b62d4f1a-8e3c-4b97-a0d5-3c9e7b2f6a14",
       "ownerId": "d4b2f8a6-1e7c-4a39-b5d0-6c8e2f1a9b74",
-      "externalId": "CRM-88412",
+      "externalId": "CRM-90127",
       "values": [
         {
           "id": "8d3f1a6c-2e7b-4c95-a1d4-6f0b9e3c7a28",
           "label": "Amount",
           "type": "CURRENCY",
-          "value": 12500000
+          "value": 4800000
         }
       ]
     },
