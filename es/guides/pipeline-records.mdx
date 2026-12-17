@@ -228,6 +228,9 @@ La respuesta es `200` con el registro. Un registro cerrado tiene `state: "FINAL"
 | El motivo de cierre de la etapa final está retirado | `422` `BRIDGE_PIPELINE_0314` |
 | `OTHER` sin `reasonNote` | `422` `BRIDGE_PIPELINE_0311`, con `errReasonNote` en `extra.errors` |
 | La etapa exige un contacto completo | `422` `BRIDGE_PIPELINE_0305`; `extra.missing` dice qué le falta al contacto |
+| Un `playbookSkipReason` de menos de 4 o más de 500 caracteres en un movimiento que omite pasos del playbook | `422` `BRIDGE_PIPELINE_0311`, con `errPlaybookSkipReason` en `extra.errors` |
+
+Una etapa puede tener un playbook, los pasos que siguen los Usuarios de Bridge mientras un registro está en ella. Cada respuesta con un registro trae `playbook`: el ciclo en curso del playbook de su etapa, con su `mode`, `requiredDone`, `requiredTotal` y `overdueCount`, o `null` cuando el registro está cerrado o su etapa no tiene. Un movimiento por la API nunca se detiene por pasos pendientes. Cuando el playbook es `REQUIRED`, hay pasos contados pendientes y el movimiento va hacia adelante, a una etapa abierta con un `order` mayor o a una etapa final cuyo `outcome` es `FAVORABLE`, puedes enviar `playbookSkipReason` con el movimiento: el historial del registro lo guarda con los pasos pendientes, y el [webhook `pipeline_playbook.skipped`](/es/webhooks/pipeline-records#playbook-events) lo trae. Se ignora cuando el movimiento no omite nada.
 
 [Reabre un registro cerrado](/es/api-reference/pipeline-records-api/reabrir-un-registro-de-pipeline-cerrado) para devolverlo a la etapa abierta en la que estaba antes de cerrarse; su motivo de cierre se borra. Cuando su historial no nombra ninguna etapa abierta de su versión, el registro va a la etapa inicial del pipeline. El cuerpo es opcional y solo acepta `expectedRevision`. Reabrir un registro abierto falla con `409` `BRIDGE_PIPELINE_0307`.
 

@@ -212,6 +212,9 @@ The answer is `200` with the record. A closed record has `state: "FINAL"`, `clos
 | The close reason of the final stage is retired | `422` `BRIDGE_PIPELINE_0314` |
 | `OTHER` without a `reasonNote` | `422` `BRIDGE_PIPELINE_0311`, with `errReasonNote` in `extra.errors` |
 | The stage requires a complete Contact | `422` `BRIDGE_PIPELINE_0305`; `extra.missing` names what the Contact lacks |
+| A `playbookSkipReason` shorter than 4 or longer than 500 characters on a move that skips playbook steps | `422` `BRIDGE_PIPELINE_0311`, with `errPlaybookSkipReason` in `extra.errors` |
+
+A stage can have a playbook, the steps Bridge Users follow while a record is in it. Every record answer carries `playbook`: the running cycle of the playbook of its stage, with its `mode`, `requiredDone`, `requiredTotal` and `overdueCount`, or `null` when the record is closed or its stage has none. A move through the API never stops on pending steps. When the playbook is `REQUIRED`, counted steps are pending and the move goes forward, to an open stage with a greater `order` or to a final stage whose `outcome` is `FAVORABLE`, you can send `playbookSkipReason` with the move: the record's history keeps it with the pending steps, and the [`pipeline_playbook.skipped` webhook](/webhooks/pipeline-records#playbook-events) carries it. It is ignored when the move skips nothing.
 
 [Reopen a closed record](/api-reference/pipeline-records-api/reopen-a-closed-pipeline-record) to take it back to the open stage it was in before it was closed; its close reason is cleared. When its history names no open stage of its version, the record goes to the pipeline's initial stage. The body is optional and only takes `expectedRevision`. Reopening an open record fails with `409` `BRIDGE_PIPELINE_0307`.
 

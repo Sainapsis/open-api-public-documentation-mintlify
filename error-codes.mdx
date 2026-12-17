@@ -300,6 +300,7 @@ Error codes for the pipelines and pipeline records operations. See [Create and m
 | `errRecordNoChange` | The update changes nothing |
 | `errReasonNote` | `reasonNote` is too long or was sent without `reasonId`, or `reasonId` is `OTHER` and `reasonNote` is missing or blank |
 | `errReasonOnlyFinal` | A close reason or note was sent on a move to an open stage |
+| `errPlaybookSkipReason` | The `playbookSkipReason` of a move that skips playbook steps has fewer than 4 or more than 500 characters once trimmed |
 
 The pipelines operations also return `403` `BRIDGE_CORE_0301` when the `workspaceId` in the path is not the workspace of the API Key, `404` `BRIDGE_EXTERNAL_0001` when the Contact does not exist, `404` `BRIDGE_WORKSPACE_0001`, `400` `BRIDGE_CORE_0104` for an invalid cursor, and `429` `BRIDGE_RATE_LIMIT_0001`.
 
