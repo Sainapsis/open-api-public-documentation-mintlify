@@ -11,6 +11,21 @@ keywords: ["registro de cambios", "cambio incompatible", "obsolescencia", "migra
 
 Aquí se muestran los cambios que afectan las llamadas que ya haces, del más reciente al más antiguo. Los cambios aditivos —un endpoint nuevo o un campo opcional nuevo— no se incluyen salvo que reemplacen algo que se retirará; aparecen en la [referencia de la API REST](/es/api-reference/health/comprobar-estado) cuando se publican.
 
+<a id="playbooks-in-pipeline-records"></a>
+
+## Playbooks en los registros de pipeline
+
+Ahora una etapa puede tener un playbook: los pasos que siguen los Usuarios de Bridge mientras un registro está en esa etapa. En los webhooks `pipeline_records` (`v1`) y en la API de registros de pipeline, Bridge informa cómo termina cada ciclo de un playbook.
+
+- **Cambió:** una suscripción a `pipeline_records` también entrega `pipeline_playbook.completed`, `pipeline_playbook.skipped` y `pipeline_playbook.ended`, con `entity` `pipeline_playbook`. Si lees cada evento de la suscripción como `pipeline_record.*` o `pipeline_action.*`, revisa `eventType` o `entity`.
+- **Cambió:** un movimiento que deja un playbook `REQUIRED` con pasos contados pendientes envía `pipeline_playbook.skipped` además de su `pipeline_record.stage_changed`, con el mismo `timestamp`.
+- **Nuevo:** el trigger `PLAYBOOK_ACTIVITY`, en `pipeline_playbook.completed` y `pipeline_playbook.ended` cuando Bridge contó una actividad de un Usuario de Bridge o una respuesta de un contacto.
+- **Nuevo:** `playbook` en cada registro de pipeline de la API, `null` cuando el registro está cerrado o su etapa no tiene playbook, y un `playbookSkipReason` opcional en un movimiento, que se guarda con los pasos omitidos. Un movimiento por la API nunca se rechaza por tener pasos pendientes.
+
+Consulta [Eventos de playbooks](/es/webhooks/pipeline-records#playbook-events) y [Mueve, cierra y reabre](/es/guides/pipeline-records#move-close-and-reopen).
+
+---
+
 <a id="close-reasons-per-stage-and-relocated-pipeline-records"></a>
 
 ## Motivos de cierre por etapa y registros de pipeline reubicados
