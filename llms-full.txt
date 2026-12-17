@@ -2536,7 +2536,8 @@ Changes that affect the calls you already make, newest first. Additive changes �
 In the pipeline records API and in `pipeline_records` webhooks (`v1`), a record can now come from an AI agent of Bridge, such as LeadScout.
 
 - **Added:** the values `AI_AGENT` and `UNKNOWN` in `source`, the `PipelineRecordSource` of the pipeline records API. `AI_AGENT` is a record created by an AI agent of Bridge. `UNKNOWN` is what Bridge returns for a source it does not recognize; Bridge never writes it.
-- **Added:** the trigger `AI_AGENT` in `pipeline_record.*` webhooks, sent when an AI agent of Bridge such as LeadScout creates a record or closes it when its session ends.
+- **Added:** the trigger `AI_AGENT` in `pipeline_record.*` webhooks, sent when an AI agent of Bridge such as LeadScout creates or changes a record: in `pipeline_record.created` when it creates the record, in `pipeline_record.updated` when it assigns the owner on a hand-off, and in `pipeline_record.stage_changed` and `pipeline_record.closed` when it closes the record because the session dropped.
+- **Added:** the skip reasons `MOVED_BY_AI_AGENT` and `RECORD_WORKED_BY_AI_AGENT` in `action.skipReason` of `pipeline_action.skipped`: a stage action did not run because an AI agent of Bridge made the move or is still working the record.
 - New values can be added to `source` and to `trigger`, so handle the ones you do not recognize.
 
 See [Triggers](https://docs.bridge.new/webhooks/pipeline-records.md#triggers).
@@ -4257,7 +4258,7 @@ Values recorded before Bridge described the attributes arrive with `label` and `
 | `CONTACT_MERGE` | A merge of two contacts: the record moved to the contact the merge kept, and `record.contactId` is that contact |
 | `TIME_RULE` | A time rule of the stage, which runs after some days in the stage or around a date of the record. Its `pipeline_action.*` events and the moves it makes have this trigger. See [Time rules](https://docs.bridge.new/webhooks/pipeline-records.md#time-rules) |
 | `RELOCATION` | The deletion of the stage or the pipeline the record was open in: Bridge moved the record to another stage, or closed it and continued it in another pipeline. See [Deleted stages and pipelines](https://docs.bridge.new/webhooks/pipeline-records.md#deleted-stages-and-pipelines) |
-| `AI_AGENT` | An AI agent of Bridge, such as LeadScout, which created the record or closed it when its session ended |
+| `AI_AGENT` | An AI agent of Bridge, such as LeadScout, which created or changed the record. For example: in `pipeline_record.created`, when the agent creates the record, which can already have an owner; in `pipeline_record.updated`, when the agent, on a hand-off, assigns the single eligible Bridge User as owner of a record without one, whether the record is open or already closed; in `pipeline_record.stage_changed` and `pipeline_record.closed`, when the session drops and the agent closes the record in the first unfavourable final stage. A `pipeline_action.*` event that follows a move by the agent has the trigger `ACTION`, and the changes of the agent's internal session marker are not sent |
 | `UNKNOWN` | A cause this payload does not name yet. New triggers can be added |
 
 ### Close reasons
@@ -4350,6 +4351,8 @@ A skipped action is a normal outcome: the action did not apply to this record, s
 | `NO_RECIPIENT` | `NOTIFY` of a time rule: nobody attends the contact's conversation and the record has no owner, so nobody was notified |
 | `REQUIRED_DATA_MISSING` | `MOVE_TO_STAGE`: the new stage needs data that the record or its contact lacks. The rule keeps waiting and moves the record once the data is complete; this event is sent only the first time |
 | `NO_SENDING_WINDOW` | `SEND_WHATSAPP_TEMPLATE` or `SEND_MESSAGE` waiting for the [contact hours](https://docs.bridge.new/webhooks/pipeline-records.md#contact-hours): they have no opening in the next 14 days, so nothing was sent |
+| `MOVED_BY_AI_AGENT` | Any action except `NOTIFY` and `CREATE_TASK`: an AI agent of Bridge made the move into the stage, so the action did not run and the agent keeps the conversation |
+| `RECORD_WORKED_BY_AI_AGENT` | Any action except `NOTIFY` and `CREATE_TASK`, or a `SEND_WHATSAPP_TEMPLATE` of a time rule: an AI agent of Bridge is still working the record and a Bridge User did not make the move, so the action did not run and the agent keeps the conversation |
 
 ### Failure reasons
 
@@ -9195,7 +9198,8 @@ Aquí se muestran los cambios que afectan las llamadas que ya haces, del más re
 En la API de registros de pipeline y en los webhooks `pipeline_records` (`v1`), un registro ahora puede venir de un agente de IA de Bridge, como LeadScout.
 
 - **Nuevo:** los valores `AI_AGENT` y `UNKNOWN` en `source`, el `PipelineRecordSource` de la API de registros de pipeline. `AI_AGENT` es un registro creado por un agente de IA de Bridge. `UNKNOWN` es lo que Bridge devuelve para un origen que no reconoce; Bridge nunca lo escribe.
-- **Nuevo:** el trigger `AI_AGENT` en los webhooks `pipeline_record.*`, que se envía cuando un agente de IA de Bridge, como LeadScout, crea un registro o lo cierra cuando termina su sesión.
+- **Nuevo:** el trigger `AI_AGENT` en los webhooks `pipeline_record.*`, que se envía cuando un agente de IA de Bridge, como LeadScout, crea o cambia un registro: en `pipeline_record.created` cuando crea el registro, en `pipeline_record.updated` cuando asigna el responsable al traspasar, y en `pipeline_record.stage_changed` y `pipeline_record.closed` cuando cierra el registro porque la sesión se cayó.
+- **Nuevo:** los motivos de omisión `MOVED_BY_AI_AGENT` y `RECORD_WORKED_BY_AI_AGENT` en `action.skipReason` de `pipeline_action.skipped`: una acción de etapa no se ejecutó porque un agente de IA de Bridge hizo el movimiento o todavía trabaja el registro.
 - Se pueden agregar valores nuevos a `source` y a `trigger`, así que maneja los que no reconozcas.
 
 Consulta [Triggers](https://docs.bridge.new/es/webhooks/pipeline-records.md#triggers).
@@ -10915,7 +10919,7 @@ Los valores registrados antes de que Bridge describiera los atributos llegan con
 | `CONTACT_MERGE` | Una fusión de dos contactos: el registro pasó al contacto que la fusión conservó, y `record.contactId` es ese contacto |
 | `TIME_RULE` | Una regla de tiempo de la etapa, que se ejecuta tras unos días en la etapa o alrededor de una fecha del registro. Sus eventos `pipeline_action.*` y los movimientos que hace tienen este trigger. Consulta [Reglas de tiempo](https://docs.bridge.new/es/webhooks/pipeline-records.md#time-rules) |
 | `RELOCATION` | La eliminación de la etapa o del pipeline en el que el registro estaba abierto: Bridge movió el registro a otra etapa, o lo cerró y lo continuó en otro pipeline. Consulta [Etapas y pipelines eliminados](https://docs.bridge.new/es/webhooks/pipeline-records.md#deleted-stages-and-pipelines) |
-| `AI_AGENT` | Un agente de IA de Bridge, como LeadScout, que creó el registro o lo cerró cuando terminó su sesión |
+| `AI_AGENT` | Un agente de IA de Bridge, como LeadScout, que creó o cambió el registro. Por ejemplo: en `pipeline_record.created`, cuando el agente crea el registro, que ya puede tener responsable; en `pipeline_record.updated`, cuando el agente, al traspasar, asigna como responsable al único usuario de Bridge elegible de un registro sin responsable, esté el registro abierto o ya cerrado; en `pipeline_record.stage_changed` y `pipeline_record.closed`, cuando la sesión se cae y el agente cierra el registro en la primera etapa final desfavorable. Un evento `pipeline_action.*` que sigue a un movimiento del agente tiene el trigger `ACTION`, y los cambios de la marca interna de sesión del agente no se envían |
 | `UNKNOWN` | Una causa que este payload todavía no nombra. Se pueden agregar triggers nuevos |
 
 ### Motivos de cierre
@@ -11008,6 +11012,8 @@ Una acción omitida es un resultado normal: la acción no aplicaba a este regist
 | `NO_RECIPIENT` | `NOTIFY` de una regla de tiempo: nadie atiende la conversación del contacto y el registro no tiene responsable, así que no se avisó a nadie |
 | `REQUIRED_DATA_MISSING` | `MOVE_TO_STAGE`: la nueva etapa necesita datos que le faltan al registro o a su contacto. La regla sigue esperando y mueve el registro cuando los datos están completos; este evento se envía solo la primera vez |
 | `NO_SENDING_WINDOW` | `SEND_WHATSAPP_TEMPLATE` o `SEND_MESSAGE` que espera el [horario de contacto](https://docs.bridge.new/es/webhooks/pipeline-records.md#contact-hours): no hay ninguna apertura en los próximos 14 días, así que no se envió nada |
+| `MOVED_BY_AI_AGENT` | Cualquier acción salvo `NOTIFY` y `CREATE_TASK`: un agente de IA de Bridge hizo el movimiento a la etapa, así que la acción no se ejecutó y el agente conserva la conversación |
+| `RECORD_WORKED_BY_AI_AGENT` | Cualquier acción salvo `NOTIFY` y `CREATE_TASK`, o un `SEND_WHATSAPP_TEMPLATE` de una regla de tiempo: un agente de IA de Bridge todavía trabaja el registro y el movimiento no lo hizo un usuario de Bridge, así que la acción no se ejecutó y el agente conserva la conversación |
 
 ### Motivos de falla
 
@@ -15757,7 +15763,8 @@ Mudanças que afetam as chamadas que você já faz, das mais recentes para as ma
 Na API de registros de pipeline e nos webhooks `pipeline_records` (`v1`), um registro agora pode vir de um agente de IA do Bridge, como o LeadScout.
 
 - **Novo:** os valores `AI_AGENT` e `UNKNOWN` em `source`, o `PipelineRecordSource` da API de registros de pipeline. `AI_AGENT` é um registro criado por um agente de IA do Bridge. `UNKNOWN` é o que o Bridge retorna para uma origem que não reconhece; o Bridge nunca o grava.
-- **Novo:** o trigger `AI_AGENT` nos webhooks `pipeline_record.*`, enviado quando um agente de IA do Bridge, como o LeadScout, cria um registro ou o fecha quando a sessão dele termina.
+- **Novo:** o trigger `AI_AGENT` nos webhooks `pipeline_record.*`, enviado quando um agente de IA do Bridge, como o LeadScout, cria ou altera um registro: em `pipeline_record.created` quando cria o registro, em `pipeline_record.updated` quando atribui o responsável na transferência, e em `pipeline_record.stage_changed` e `pipeline_record.closed` quando fecha o registro porque a sessão caiu.
+- **Novo:** os motivos de omissão `MOVED_BY_AI_AGENT` e `RECORD_WORKED_BY_AI_AGENT` em `action.skipReason` de `pipeline_action.skipped`: uma ação de etapa não foi executada porque um agente de IA do Bridge fez a movimentação ou ainda trabalha o registro.
 - Novos valores podem ser adicionados a `source` e a `trigger`, então trate os que você não reconhecer.
 
 Consulte [Triggers](https://docs.bridge.new/pt-br/webhooks/pipeline-records.md#triggers).
@@ -17477,7 +17484,7 @@ Os valores registrados antes de o Bridge descrever os atributos chegam com `labe
 | `CONTACT_MERGE` | Uma fusão de dois contatos: o registro passou para o contato que a fusão manteve, e `record.contactId` é esse contato |
 | `TIME_RULE` | Uma regra de tempo da etapa, que é executada após alguns dias na etapa ou em torno de uma data do registro. Os seus eventos `pipeline_action.*` e as movimentações que ela faz têm este trigger. Consulte [Regras de tempo](https://docs.bridge.new/pt-br/webhooks/pipeline-records.md#time-rules) |
 | `RELOCATION` | A exclusão da etapa ou do pipeline em que o registro estava aberto: o Bridge moveu o registro para outra etapa, ou o fechou e o continuou em outro pipeline. Consulte [Etapas e pipelines excluídos](https://docs.bridge.new/pt-br/webhooks/pipeline-records.md#deleted-stages-and-pipelines) |
-| `AI_AGENT` | Um agente de IA do Bridge, como o LeadScout, que criou o registro ou o fechou quando a sessão dele terminou |
+| `AI_AGENT` | Um agente de IA do Bridge, como o LeadScout, que criou ou alterou o registro. Por exemplo: em `pipeline_record.created`, quando o agente cria o registro, que já pode ter responsável; em `pipeline_record.updated`, quando o agente, na transferência, atribui como responsável o único usuário do Bridge elegível de um registro sem responsável, esteja o registro aberto ou já fechado; em `pipeline_record.stage_changed` e `pipeline_record.closed`, quando a sessão cai e o agente fecha o registro na primeira etapa final desfavorável. Um evento `pipeline_action.*` que segue um movimento do agente tem o trigger `ACTION`, e as mudanças da marca interna de sessão do agente não são enviadas |
 | `UNKNOWN` | Uma causa que este payload ainda não nomeia. Novos triggers podem ser adicionados |
 
 ### Motivos de fechamento
@@ -17570,6 +17577,8 @@ Uma ação ignorada é um resultado normal: a ação não se aplicava a este reg
 | `NO_RECIPIENT` | `NOTIFY` de uma regra de tempo: ninguém atende a conversa do contato e o registro não tem responsável, então ninguém foi avisado |
 | `REQUIRED_DATA_MISSING` | `MOVE_TO_STAGE`: a nova etapa precisa de dados que faltam no registro ou no seu contato. A regra continua esperando e move o registro quando os dados estiverem completos; este evento é enviado só na primeira vez |
 | `NO_SENDING_WINDOW` | `SEND_WHATSAPP_TEMPLATE` ou `SEND_MESSAGE` que espera o [horário de contato](https://docs.bridge.new/pt-br/webhooks/pipeline-records.md#contact-hours): não há nenhuma abertura nos próximos 14 dias, então nada foi enviado |
+| `MOVED_BY_AI_AGENT` | Qualquer ação exceto `NOTIFY` e `CREATE_TASK`: um agente de IA do Bridge fez a movimentação para a etapa, então a ação não foi executada e o agente mantém a conversa |
+| `RECORD_WORKED_BY_AI_AGENT` | Qualquer ação exceto `NOTIFY` e `CREATE_TASK`, ou um `SEND_WHATSAPP_TEMPLATE` de uma regra de tempo: um agente de IA do Bridge ainda trabalha o registro e a movimentação não foi feita por um usuário do Bridge, então a ação não foi executada e o agente mantém a conversa |
 
 ### Motivos de falha
 

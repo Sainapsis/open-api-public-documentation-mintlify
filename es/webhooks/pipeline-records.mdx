@@ -104,7 +104,7 @@ Los valores registrados antes de que Bridge describiera los atributos llegan con
 | `CONTACT_MERGE` | Una fusión de dos contactos: el registro pasó al contacto que la fusión conservó, y `record.contactId` es ese contacto |
 | `TIME_RULE` | Una regla de tiempo de la etapa, que se ejecuta tras unos días en la etapa o alrededor de una fecha del registro. Sus eventos `pipeline_action.*` y los movimientos que hace tienen este trigger. Consulta [Reglas de tiempo](#time-rules) |
 | `RELOCATION` | La eliminación de la etapa o del pipeline en el que el registro estaba abierto: Bridge movió el registro a otra etapa, o lo cerró y lo continuó en otro pipeline. Consulta [Etapas y pipelines eliminados](#deleted-stages-and-pipelines) |
-| `AI_AGENT` | Un agente de IA de Bridge, como LeadScout, que creó el registro o lo cerró cuando terminó su sesión |
+| `AI_AGENT` | Un agente de IA de Bridge, como LeadScout, que creó o cambió el registro. Por ejemplo: en `pipeline_record.created`, cuando el agente crea el registro, que ya puede tener responsable; en `pipeline_record.updated`, cuando el agente, al traspasar, asigna como responsable al único usuario de Bridge elegible de un registro sin responsable, esté el registro abierto o ya cerrado; en `pipeline_record.stage_changed` y `pipeline_record.closed`, cuando la sesión se cae y el agente cierra el registro en la primera etapa final desfavorable. Un evento `pipeline_action.*` que sigue a un movimiento del agente tiene el trigger `ACTION`, y los cambios de la marca interna de sesión del agente no se envían |
 | `UNKNOWN` | Una causa que este payload todavía no nombra. Se pueden agregar triggers nuevos |
 
 <a id="close-reasons"></a>
@@ -207,6 +207,8 @@ Una acción omitida es un resultado normal: la acción no aplicaba a este regist
 | `NO_RECIPIENT` | `NOTIFY` de una regla de tiempo: nadie atiende la conversación del contacto y el registro no tiene responsable, así que no se avisó a nadie |
 | `REQUIRED_DATA_MISSING` | `MOVE_TO_STAGE`: la nueva etapa necesita datos que le faltan al registro o a su contacto. La regla sigue esperando y mueve el registro cuando los datos están completos; este evento se envía solo la primera vez |
 | `NO_SENDING_WINDOW` | `SEND_WHATSAPP_TEMPLATE` o `SEND_MESSAGE` que espera el [horario de contacto](#contact-hours): no hay ninguna apertura en los próximos 14 días, así que no se envió nada |
+| `MOVED_BY_AI_AGENT` | Cualquier acción salvo `NOTIFY` y `CREATE_TASK`: un agente de IA de Bridge hizo el movimiento a la etapa, así que la acción no se ejecutó y el agente conserva la conversación |
+| `RECORD_WORKED_BY_AI_AGENT` | Cualquier acción salvo `NOTIFY` y `CREATE_TASK`, o un `SEND_WHATSAPP_TEMPLATE` de una regla de tiempo: un agente de IA de Bridge todavía trabaja el registro y el movimiento no lo hizo un usuario de Bridge, así que la acción no se ejecutó y el agente conserva la conversación |
 
 <a id="failure-reasons"></a>
 

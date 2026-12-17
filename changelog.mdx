@@ -14,7 +14,8 @@ Changes that affect the calls you already make, newest first. Additive changes â
 In the pipeline records API and in `pipeline_records` webhooks (`v1`), a record can now come from an AI agent of Bridge, such as LeadScout.
 
 - **Added:** the values `AI_AGENT` and `UNKNOWN` in `source`, the `PipelineRecordSource` of the pipeline records API. `AI_AGENT` is a record created by an AI agent of Bridge. `UNKNOWN` is what Bridge returns for a source it does not recognize; Bridge never writes it.
-- **Added:** the trigger `AI_AGENT` in `pipeline_record.*` webhooks, sent when an AI agent of Bridge such as LeadScout creates a record or closes it when its session ends.
+- **Added:** the trigger `AI_AGENT` in `pipeline_record.*` webhooks, sent when an AI agent of Bridge such as LeadScout creates or changes a record: in `pipeline_record.created` when it creates the record, in `pipeline_record.updated` when it assigns the owner on a hand-off, and in `pipeline_record.stage_changed` and `pipeline_record.closed` when it closes the record because the session dropped.
+- **Added:** the skip reasons `MOVED_BY_AI_AGENT` and `RECORD_WORKED_BY_AI_AGENT` in `action.skipReason` of `pipeline_action.skipped`: a stage action did not run because an AI agent of Bridge made the move or is still working the record.
 - New values can be added to `source` and to `trigger`, so handle the ones you do not recognize.
 
 See [Triggers](/webhooks/pipeline-records#triggers).
