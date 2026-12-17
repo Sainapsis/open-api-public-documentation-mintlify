@@ -1,13 +1,13 @@
 ---
 title: "Pipeline record events"
 sidebarTitle: "Pipeline records"
-description: "Webhook events for pipeline records, stage actions and time rules: event types, payload fields, triggers, close reasons, deleted stages and pipelines, and action result codes."
-keywords: ["webhook", "pipeline", "pipeline record", "stage", "stage action", "time rule", "close reason", "RELOCATION", "skipReason", "failureReason", "CRM"]
+description: "Webhook events for pipeline records, stage actions, time rules and playbooks: event types, payload fields, triggers, close reasons, deleted stages and pipelines, and action result codes."
+keywords: ["webhook", "pipeline", "pipeline record", "stage", "stage action", "time rule", "playbook", "close reason", "RELOCATION", "PLAYBOOK_ACTIVITY", "skipReason", "failureReason", "CRM"]
 ---
 
 <span className="bridge-version-badge">v1</span>
 
-Subscribe to pipeline record events to learn about every change to a pipeline record in your workspace and about the result of every stage action. Each event uses the [common envelope](/webhooks/events#common-event-structure), and its `payload` carries the record as it is after the change.
+Subscribe to pipeline record events to learn about every change to a pipeline record in your workspace, about the result of every stage action and about how the playbook of each stage ends. Each event uses the [common envelope](/webhooks/events#common-event-structure), and its `payload` carries the record as it is after the change.
 
 Use the [pipeline records guide](/guides/pipeline-records) when your system also creates or moves records through the REST API.
 
@@ -27,8 +27,11 @@ Use the [pipeline records guide](/guides/pipeline-records) when your system also
 | `pipeline_action.executed` | `pipeline_action` | A stage action or a time rule ran |
 | `pipeline_action.failed` | `pipeline_action` | A stage action or a time rule failed. `action.failureReason` says why |
 | `pipeline_action.skipped` | `pipeline_action` | A stage action or a time rule did not apply and did not run. `action.skipReason` says why |
+| `pipeline_playbook.completed` | `pipeline_playbook` | Every counted step of a cycle of the stage's playbook was done |
+| `pipeline_playbook.skipped` | `pipeline_playbook` | The record left a stage whose playbook is `REQUIRED` with counted steps still pending. `playbook.pendingSteps` lists them |
+| `pipeline_playbook.ended` | `pipeline_playbook` | The contact replied and the stage's playbook ends on a reply, so its cycle ended as completed |
 
-Each change produces one event, except a move into a final stage, which produces two: `pipeline_record.stage_changed`, then `pipeline_record.closed`. Both carry the same `payload`; the `eventId` of `pipeline_record.closed` ends in `:closed`. A record closed because its pipeline was deleted sends only `pipeline_record.updated`; see [Deleted stages and pipelines](#deleted-stages-and-pipelines).
+Each change produces one event, except a move into a final stage, which produces two: `pipeline_record.stage_changed`, then `pipeline_record.closed`. Both carry the same `payload`; the `eventId` of `pipeline_record.closed` ends in `:closed`. A record closed because its pipeline was deleted sends only `pipeline_record.updated`; see [Deleted stages and pipelines](#deleted-stages-and-pipelines). A move that skips the steps of a playbook also sends `pipeline_playbook.skipped`; see [Playbook events](#playbook-events).
 
 ---
 
@@ -38,7 +41,7 @@ Each change produces one event, except a move into a final stage, which produces
 | --- | --- |
 | `eventId` | Identifier of the event. Use it, with `workspaceId` and `eventType`, to discard duplicates |
 | `eventType` | One of the event types above |
-| `entity` | `pipeline_record` or `pipeline_action`, the prefix of `eventType` |
+| `entity` | `pipeline_record`, `pipeline_action` or `pipeline_playbook`, the prefix of `eventType` |
 | `workspaceId` | Your workspace |
 | `timestamp` | When the change was recorded, in UTC with milliseconds, for example `2026-11-09T14:03:12.345Z` |
 | `payload` | The fields below |
@@ -67,6 +70,7 @@ Fields without a value are left out of the payload, except `record.values`, whic
 | `trigger` | All | What caused the change. See [Triggers](#triggers) |
 | `conversationId`, `sessionId` | When the change happened in a conversation | The conversation and its session |
 | `author` | All | `id` and `type` of who made the change. Stage actions and time rules are made by the system |
+| `playbook` | `pipeline_playbook.*` | The playbook the event is about and its progress. See [Playbook events](#playbook-events) |
 
 ### Record values
 
@@ -94,6 +98,7 @@ Values recorded before Bridge described the attributes arrive with `label` and `
 | `CONTACT_MERGE` | A merge of two contacts: the record moved to the contact the merge kept, and `record.contactId` is that contact |
 | `TIME_RULE` | A time rule of the stage, which runs after some days in the stage or around a date of the record. Its `pipeline_action.*` events and the moves it makes have this trigger. See [Time rules](#time-rules) |
 | `RELOCATION` | The deletion of the stage or the pipeline the record was open in: Bridge moved the record to another stage, or closed it and continued it in another pipeline. See [Deleted stages and pipelines](#deleted-stages-and-pipelines) |
+| `PLAYBOOK_ACTIVITY` | Bridge counting a Bridge User's activity or a contact's reply for a playbook: `pipeline_playbook.completed` when the activity finished the cycle, and `pipeline_playbook.ended`. See [Playbook events](#playbook-events) |
 | `UNKNOWN` | A cause this payload does not name yet. New triggers can be added |
 
 ### Close reasons
@@ -217,6 +222,35 @@ New codes can be added to both lists. The meaning of an existing code never chan
 
 ---
 
+## Playbook events
+
+A regular stage can have a playbook: up to 20 steps that the Bridge Users working the records of that stage follow, such as a call, a WhatsApp message, a WhatsApp template, an email, a task or a checklist item, each due a number of days after the record entered the stage. A playbook is `REQUIRED`, when a Bridge User who moves a record forward with steps pending must give a reason, or `MEASURED`, when its steps are only measured. It can repeat every 1, 2, 3, 6 or 12 months while the record stays in the stage; each repetition is a new cycle.
+
+The counted steps are the steps marked as required or, when none is, every step. A step is done when a Bridge User marks it in the Bridge app, or when Bridge counts the Bridge User's own call, message, template, email or task for it. Messages of bots, AI agents, stage actions and bulk sends do not count.
+
+Only how a cycle ends is sent:
+
+| Event | When it is sent | `trigger` and `author` |
+| --- | --- | --- |
+| `pipeline_playbook.completed` | The last counted step of the cycle was done | `ADVISOR` and the Bridge User when the step was marked in the Bridge app; `PLAYBOOK_ACTIVITY` and the system when Bridge counted an activity |
+| `pipeline_playbook.skipped` | The record left the stage with counted steps pending, by a move forward (to an open stage further on or to a final stage whose outcome is favorable), or because the stage or its pipeline was deleted | The move's, with its `previousStage`. A move by the API, a stage action, a time rule or an AI agent never asks for a reason |
+| `pipeline_playbook.ended` | The contact replied after the cycle started and the playbook ends on a reply. The cycle counts as completed | `PLAYBOOK_ACTIVITY` and the system |
+
+The `playbook` object:
+
+| Field | Events | Meaning |
+| --- | --- | --- |
+| `playbook.stageId`, `playbook.stageLabel` | All | The stage whose playbook it is. On `pipeline_playbook.skipped` it is the stage the record left, while `record.stage` is where it went |
+| `playbook.cycle` | All | `1`, or higher for a playbook that repeats |
+| `playbook.mode` | All | `REQUIRED` or `MEASURED`. New values can be added |
+| `playbook.requiredDone`, `playbook.requiredTotal` | All | Counted steps done and counted steps in total, after the event |
+| `playbook.reason` | `pipeline_playbook.skipped`, when one was given | The reason the Bridge User or your API call gave for leaving the steps pending |
+| `playbook.pendingSteps` | `pipeline_playbook.skipped` | The counted steps still pending: `id`, `title` and `day` |
+
+Marking or unmarking a single step, a step becoming overdue, a repeating cycle that runs out, and leaving a stage with nothing pending send no event. A `pipeline_playbook.skipped` is recorded together with its move, so the move's `pipeline_record.stage_changed` (and `pipeline_record.closed`, `pipeline_record.updated` or `pipeline_record.created`) is also sent, with the same `timestamp`.
+
+---
+
 ## Deleted stages and pipelines
 
 A stage or a pipeline can be deleted in Bridge while it still has open records. Bridge then moves each open record and sends its events with `trigger` `RELOCATION`. Closed records are not moved.
@@ -258,6 +292,7 @@ No stage action or time rule runs for these moves, so no `pipeline_action.*` eve
 - `pipeline_action.*` events arrive after the `pipeline_record.created`, `pipeline_record.stage_changed` or `pipeline_record.reopened` that ran the actions.
 - The `pipeline_action.*` events of one move are sent in the order the actions ran. A retried delivery can arrive after later events, so order them by `timestamp`.
 - The `pipeline_action.*` events of a time rule, and of a message that waits for the contact hours, arrive when they run, which can be days after the record entered the stage.
+- A `pipeline_playbook.skipped` and the events of its move have the same `timestamp` and can arrive in either order.
 - Records that existed before you subscribed appear with their next change.
 
 ---
@@ -909,6 +944,180 @@ No stage action or time rule runs for these moves, so no `pipeline_action.*` eve
     "author": {
       "id": "pipelines-action-engine",
       "type": "CORE_SYSTEM"
+    }
+  }
+}
+```
+
+</CodeGroup>
+
+### Playbook event examples
+
+<CodeGroup>
+
+```json Playbook completed
+{
+  "eventId": "c4a7e2d9f1b3",
+  "eventType": "pipeline_playbook.completed",
+  "entity": "pipeline_playbook",
+  "workspaceId": "3b1f6c2e-9a4d-4e7b-8c21-5d0f7a9e1b42",
+  "timestamp": "2026-11-10T09:41:02.512Z",
+  "payload": {
+    "record": {
+      "id": "9c4e2a71-3f58-4b0d-a6e2-1d7b8c5f0e93",
+      "name": "ACME - Licenses 2027",
+      "pipeline": {
+        "id": "f2a8d1c4-6b3e-4f9a-b7d0-2c5e8a1f4d36",
+        "version": 3,
+        "label": "B2B Sales"
+      },
+      "stage": {
+        "id": "5e2b9d4a-8c1f-4a76-b3e0-7d4c2a9f1b65",
+        "label": "Proposal sent",
+        "state": "OPEN"
+      },
+      "contactId": "a71c5e3d-2b9f-4d08-8e46-0f3a9b7c1d52",
+      "ownerId": "d4b2f8a6-1e7c-4a39-b5d0-6c8e2f1a9b74",
+      "externalId": "CRM-88412",
+      "values": [
+        {
+          "id": "8d3f1a6c-2e7b-4c95-a1d4-6f0b9e3c7a28",
+          "label": "Amount",
+          "type": "CURRENCY",
+          "value": 12500000
+        }
+      ]
+    },
+    "trigger": "PLAYBOOK_ACTIVITY",
+    "author": {
+      "id": "bridge-core-pipelines-playbook-activity-worker",
+      "type": "CORE_SYSTEM"
+    },
+    "playbook": {
+      "stageId": "5e2b9d4a-8c1f-4a76-b3e0-7d4c2a9f1b65",
+      "stageLabel": "Proposal sent",
+      "cycle": 1,
+      "mode": "REQUIRED",
+      "requiredDone": 3,
+      "requiredTotal": 3
+    }
+  }
+}
+```
+
+```json Playbook skipped
+{
+  "eventId": "d8f3b1c6a2e9",
+  "eventType": "pipeline_playbook.skipped",
+  "entity": "pipeline_playbook",
+  "workspaceId": "3b1f6c2e-9a4d-4e7b-8c21-5d0f7a9e1b42",
+  "timestamp": "2026-11-10T15:20:47.208Z",
+  "payload": {
+    "record": {
+      "id": "9c4e2a71-3f58-4b0d-a6e2-1d7b8c5f0e93",
+      "name": "ACME - Licenses 2027",
+      "pipeline": {
+        "id": "f2a8d1c4-6b3e-4f9a-b7d0-2c5e8a1f4d36",
+        "version": 3,
+        "label": "B2B Sales"
+      },
+      "stage": {
+        "id": "1a6d9f3b-4c8e-4b27-9f05-3e7c1a8d6b40",
+        "label": "Negotiation",
+        "state": "OPEN"
+      },
+      "contactId": "a71c5e3d-2b9f-4d08-8e46-0f3a9b7c1d52",
+      "ownerId": "d4b2f8a6-1e7c-4a39-b5d0-6c8e2f1a9b74",
+      "externalId": "CRM-88412",
+      "values": [
+        {
+          "id": "8d3f1a6c-2e7b-4c95-a1d4-6f0b9e3c7a28",
+          "label": "Amount",
+          "type": "CURRENCY",
+          "value": 12500000
+        }
+      ]
+    },
+    "previousStage": {
+      "id": "5e2b9d4a-8c1f-4a76-b3e0-7d4c2a9f1b65"
+    },
+    "trigger": "ADVISOR",
+    "conversationId": "c8e1a4f7-5d2b-4c96-a0e3-9b7f2d6c1a58",
+    "sessionId": "e3f9b6d2-7a1c-4e85-b4f0-8d2a5c9e3b16",
+    "author": {
+      "id": "d4b2f8a6-1e7c-4a39-b5d0-6c8e2f1a9b74",
+      "type": "CORE_USER"
+    },
+    "playbook": {
+      "stageId": "5e2b9d4a-8c1f-4a76-b3e0-7d4c2a9f1b65",
+      "stageLabel": "Proposal sent",
+      "cycle": 1,
+      "mode": "REQUIRED",
+      "requiredDone": 1,
+      "requiredTotal": 3,
+      "reason": "The client signed by phone",
+      "pendingSteps": [
+        {
+          "id": "0b7e4c2a-9d1f-4e63-8a5b-2f6c9e1d7a34",
+          "title": "Send the price template",
+          "day": 2
+        },
+        {
+          "id": "6f1a8d3c-4b2e-4c97-9e05-1a7d3b8c5f62",
+          "title": "Follow-up call",
+          "day": 5
+        }
+      ]
+    }
+  }
+}
+```
+
+```json Playbook ended
+{
+  "eventId": "e2c9a5f7b4d1",
+  "eventType": "pipeline_playbook.ended",
+  "entity": "pipeline_playbook",
+  "workspaceId": "3b1f6c2e-9a4d-4e7b-8c21-5d0f7a9e1b42",
+  "timestamp": "2026-11-10T11:05:33.871Z",
+  "payload": {
+    "record": {
+      "id": "9c4e2a71-3f58-4b0d-a6e2-1d7b8c5f0e93",
+      "name": "ACME - Licenses 2027",
+      "pipeline": {
+        "id": "f2a8d1c4-6b3e-4f9a-b7d0-2c5e8a1f4d36",
+        "version": 3,
+        "label": "B2B Sales"
+      },
+      "stage": {
+        "id": "5e2b9d4a-8c1f-4a76-b3e0-7d4c2a9f1b65",
+        "label": "Proposal sent",
+        "state": "OPEN"
+      },
+      "contactId": "a71c5e3d-2b9f-4d08-8e46-0f3a9b7c1d52",
+      "ownerId": "d4b2f8a6-1e7c-4a39-b5d0-6c8e2f1a9b74",
+      "externalId": "CRM-88412",
+      "values": [
+        {
+          "id": "8d3f1a6c-2e7b-4c95-a1d4-6f0b9e3c7a28",
+          "label": "Amount",
+          "type": "CURRENCY",
+          "value": 12500000
+        }
+      ]
+    },
+    "trigger": "PLAYBOOK_ACTIVITY",
+    "author": {
+      "id": "bridge-core-pipelines-playbook-activity-worker",
+      "type": "CORE_SYSTEM"
+    },
+    "playbook": {
+      "stageId": "5e2b9d4a-8c1f-4a76-b3e0-7d4c2a9f1b65",
+      "stageLabel": "Proposal sent",
+      "cycle": 1,
+      "mode": "REQUIRED",
+      "requiredDone": 1,
+      "requiredTotal": 3
     }
   }
 }

@@ -100,7 +100,7 @@ Receive a notification once an email has been processed and the AI summary is av
 
 <span className="bridge-version-badge">v1</span>
 
-Receive a notification for every change to a pipeline record and for the result of every stage action and time rule. See [Pipeline record events](/webhooks/pipeline-records).
+Receive a notification for every change to a pipeline record, for the result of every stage action and time rule, and for how the playbook of each stage ends. See [Pipeline record events](/webhooks/pipeline-records).
 
 - `pipeline_record.created`
 - `pipeline_record.stage_changed`
@@ -112,6 +112,9 @@ Receive a notification for every change to a pipeline record and for the result 
 - `pipeline_action.executed`
 - `pipeline_action.failed`
 - `pipeline_action.skipped`
+- `pipeline_playbook.completed`
+- `pipeline_playbook.skipped`
+- `pipeline_playbook.ended`
 
 ### Conversation Updates
 
