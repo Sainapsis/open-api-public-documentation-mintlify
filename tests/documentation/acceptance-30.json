@@ -723,14 +723,14 @@
       ],
       "must_explain": [
         "State the exact current source-backed HMAC input: json.dumps(event, sort_keys=True).encode(\"utf-8\"), using default Python JSON formatting, recursive key sorting, ASCII escapes and no appended newline.",
-        "HMAC-SHA256 uses client_secret UTF-8 and sha256= lowercase hex; do not substitute raw received bytes or generic JCS/JSON.stringify.",
+        "HMAC-SHA256 uses the signing secret as UTF-8 and sha256= lowercase hex. The request body is exactly that string, so the raw body gives the same digest unless something rewrites it; do not substitute compact JSON or generic JCS/JSON.stringify.",
         "The timestamp header is not signed; receiver freshness policy alone does not prevent a re-timestamped replay.",
-        "Verify the webhook API key, signature and freshness; use durable inbox/business idempotency and test against the published vector.",
+        "Verify the signature and freshness, and the webhook API key only for destinations that have one; during the 24 hours after a rotation accept either of the two comma-separated signatures; use durable inbox/business idempotency and test against the published vector.",
         "Distinguish reviewed sender implementation from independently unverified production deployment parity."
       ],
       "must_not_claim": [
         "Claim timestamp is authenticated by this HMAC.",
-        "Sign raw bytes or timestamp-prefixed string instead.",
+        "Sign a timestamp-prefixed string or compact JSON instead.",
         "Accept a mismatch by disabling verification.",
         "Treat the five-minute receiver policy as sole cryptographic replay protection."
       ],

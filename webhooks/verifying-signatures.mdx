@@ -1,18 +1,18 @@
 ---
 title: "Verify webhook requests"
 sidebarTitle: "Verify signatures"
-description: "Verify the webhook API key and the exact HMAC representation used by Bridge, then deduplicate accepted events."
+description: "Verify the HMAC signature Bridge sends with every webhook, accept both signatures during a secret rotation, then deduplicate accepted events."
 ---
 
-Verify each request before accepting it into your system. Use the **webhook** API key and client secret configured for this callback; these are separate from your REST Integrations API key.
+Verify each request before accepting it into your system. Use the **signing secret** of this callback; it is separate from your REST Integrations API key. Bridge generates the signing secret and shows it once in the console. Destinations configured before Bridge generated the secret call it the client secret; it works the same way.
 
 ## Authentication headers
 
 | Header | Check |
 | --- | --- |
-| `X-Bridge-API-Key` | Constant-time comparison with the webhook API key you configured |
-| `X-Bridge-Signature` | `sha256=` followed by the lowercase HMAC-SHA256 hex digest |
+| `X-Bridge-Signature` | One or two `sha256=` entries separated by a comma, each followed by a lowercase HMAC-SHA256 hex digest. Accept the request when any entry matches. |
 | `X-Bridge-Timestamp` | Unix seconds within your accepted freshness window; the example allows five minutes in either direction |
+| `X-Bridge-API-Key` | Sent only to destinations configured with a webhook API key before Bridge generated the signing secret. If you configured one, compare it in constant time. Destinations created with a generated signing secret do not receive this header. |
 
 Header names are case-insensitive.
 
@@ -24,17 +24,27 @@ Bridge builds the HMAC input from the JSON event using the Python expression bel
 json.dumps(event, sort_keys=True).encode("utf-8")
 ```
 
-This sorts object keys recursively, preserves array order, escapes non-ASCII characters, and uses Python's default spaces after commas and colons. It does not append a newline. The key is the client secret encoded as UTF-8. This is a Python JSON serialization convention, not RFC 8785 / JCS.
+This sorts object keys recursively, preserves array order, escapes non-ASCII characters, and uses Python's default spaces after commas and colons. It does not append a newline. The key is the signing secret encoded as UTF-8. This is a Python JSON serialization convention, not RFC 8785 / JCS.
 
-Do not replace it with a digest of arbitrary raw request bytes, compact JSON, a generic JavaScript `JSON.stringify`, or a timestamp-prefixed string. Whitespace, Unicode escaping and number formatting can change the HMAC input even when the parsed object looks equivalent. Use the Python verifier below or test another implementation against the vector before connecting it.
+The request body is exactly this string. An HMAC of the raw request bytes therefore gives the same digest, as long as nothing between Bridge and your code rewrites the body. Rebuilding the string from the parsed object, as the verifier below does, gives the same result even when a proxy reformats the JSON. Do not use compact JSON, a generic JavaScript `JSON.stringify`, or a timestamp-prefixed string: whitespace, Unicode escaping and number formatting change the HMAC input even when the parsed object looks equivalent. Use the Python verifier below or test another implementation against the vector before connecting it.
 
 <Warning>
-  The current HMAC input contains the event JSON only. **`X-Bridge-Timestamp` is not included in the signature.** Check freshness, but do not treat the timestamp alone as cryptographic replay protection: a previously valid payload and signature can be presented with a different timestamp. Authenticate the webhook API key and use a durable inbox and idempotent business processing as described in [Receive events](/webhooks/receive-events).
+  The current HMAC input contains the event JSON only. **`X-Bridge-Timestamp` is not included in the signature.** Check freshness, but do not treat the timestamp alone as cryptographic replay protection: a previously valid payload and signature can be presented with a different timestamp. Use a durable inbox and idempotent business processing as described in [Receive events](/webhooks/receive-events).
 </Warning>
+
+## Signing secret rotation
+
+When the signing secret is rotated in the console, Bridge shows the new secret once and keeps the previous one valid for **24 hours**. During that window `X-Bridge-Signature` carries one signature per secret, the new one first:
+
+```http
+X-Bridge-Signature: sha256=<signature with the new secret>,sha256=<signature with the previous secret>
+```
+
+Split the header on commas and accept the request when any entry matches the secret your receiver holds. Your receiver keeps working with the previous secret until you install the new one; after the window only the new signature is sent. Rotating again before the window ends replaces the previous secret immediately, so a receiver still holding the oldest secret fails from that moment. Do not compare the whole header as a single string.
 
 ## Python verifier
 
-Save this as `bridge_webhooks.py`. It returns the verified parsed object so downstream code uses the same interpretation that was authenticated. Secrets should come from server-side environment variables or your secret store.
+Save this as `bridge_webhooks.py`. It returns the verified parsed object so downstream code uses the same interpretation that was authenticated. Secrets should come from server-side environment variables or your secret store. Pass `None` as `webhook_api_key` when your destination has no webhook API key.
 
 ```python
 import hashlib
@@ -64,17 +74,27 @@ def _unique_object(pairs):
     return result
 
 
-def verify_webhook(raw_body, headers, webhook_api_key, client_secret, *, now=None, tolerance=300):
-    headers = {key.lower(): value for key, value in headers.items()}
-    received_key = headers.get("x-bridge-api-key", "")
-    if not received_key or not webhook_api_key or not client_secret:
-        raise VerificationError("Missing webhook credentials")
-    if not hmac.compare_digest(received_key.encode("utf-8"), webhook_api_key.encode("utf-8")):
-        raise VerificationError("Invalid webhook API key")
-
-    received_signature = headers.get("x-bridge-signature", "")
-    if not re.fullmatch(r"sha256=[0-9a-f]{64}", received_signature):
+def _received_signatures(header_value):
+    # One entry, or two while a rotated signing secret is still valid.
+    entries = header_value.split(",")
+    if not 1 <= len(entries) <= 2:
         raise VerificationError("Invalid signature format")
+    for entry in entries:
+        if not re.fullmatch(r"sha256=[0-9a-f]{64}", entry):
+            raise VerificationError("Invalid signature format")
+    return entries
+
+
+def verify_webhook(raw_body, headers, webhook_api_key, signing_secret, *, now=None, tolerance=300):
+    headers = {key.lower(): value for key, value in headers.items()}
+    if not signing_secret:
+        raise VerificationError("Missing signing secret")
+    if webhook_api_key:
+        received_key = headers.get("x-bridge-api-key", "")
+        if not hmac.compare_digest(received_key.encode("utf-8"), webhook_api_key.encode("utf-8")):
+            raise VerificationError("Invalid webhook API key")
+
+    received_signatures = _received_signatures(headers.get("x-bridge-signature", ""))
     timestamp = headers.get("x-bridge-timestamp", "")
     if not re.fullmatch(r"[0-9]+", timestamp):
         raise VerificationError("Invalid timestamp")
@@ -89,15 +109,16 @@ def verify_webhook(raw_body, headers, webhook_api_key, client_secret, *, now=Non
     if not isinstance(event, dict):
         raise VerificationError("Expected a JSON object")
     expected = "sha256=" + hmac.new(
-        client_secret.encode("utf-8"), canonical_payload(event), hashlib.sha256
+        signing_secret.encode("utf-8"), canonical_payload(event), hashlib.sha256
     ).hexdigest()
-    if not hmac.compare_digest(expected, received_signature):
+    matches = [hmac.compare_digest(expected, received) for received in received_signatures]
+    if not any(matches):
         raise VerificationError("Invalid webhook signature")
     return event
 
 ```
 
-The five-minute window is receiver policy; keep your server clock synchronized. The verifier also rejects ambiguous duplicate JSON keys. Do not disable authentication when debugging a mismatch: check the configured webhook credentials and compare the canonical input against the fixture below.
+The five-minute window is receiver policy; keep your server clock synchronized. The verifier also rejects ambiguous duplicate JSON keys. Do not disable authentication when debugging a mismatch: check the configured signing secret and compare the canonical input against the fixture below.
 
 ## Reproducible signature vector
 
@@ -105,10 +126,12 @@ These values are synthetic fixtures, not live credentials or an event to send to
 
 | Value | Fixture |
 | --- | --- |
-| Client secret | `bridge-docs-test-secret` |
-| Webhook API key | `bridge-docs-test-key` |
+| Signing secret | `bridge-docs-test-secret` |
+| Previous signing secret, during a rotation | `bridge-docs-previous-test-secret` |
+| Webhook API key, legacy destinations only | `bridge-docs-test-key` |
 | Timestamp header | `1800000000` |
 | Expected signature | `sha256=5536c29fd98baab6ffe46dd9517adb185b32202864cbb5a76146172fc0b39423` |
+| Expected header during a rotation | `sha256=5536c29fd98baab6ffe46dd9517adb185b32202864cbb5a76146172fc0b39423,sha256=92dee2a13edf52bb563649b2135bb3996144593f50af57bb9451cb7eb4128515` |
 
 Event object:
 
@@ -137,7 +160,7 @@ Exact signed JSON string (the `\u` sequences below are literal ASCII backslashes
 {"entity": "contact", "eventId": "evt_docs_001", "eventType": "contact.updated", "payload": {"active": true, "count": 2, "name": "Jos\u00e9", "tags": ["caf\u00e9", "one"]}, "timestamp": "2026-01-01T00:00:00Z", "workspaceId": "ws_docs"}
 ```
 
-Changing a field must fail verification. Changing only input key order or sending literal Unicode instead of JSON Unicode escapes must still verify after parsing and rebuilding the same canonical representation.
+Changing a field must fail verification. Changing only input key order or sending literal Unicode instead of JSON Unicode escapes must still verify after parsing and rebuilding the same canonical representation. The rotation header must verify with either signing secret.
 
 ## After verification
 

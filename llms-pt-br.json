@@ -146,7 +146,7 @@
       "title": "Verifique requisições de webhook",
       "source": "https://docs.bridge.new/pt-br/webhooks/verifying-signatures",
       "markdownUrl": "https://docs.bridge.new/pt-br/webhooks/verifying-signatures.md",
-      "description": "Verifique a chave de API do webhook e a representação HMAC exata usada pelo Bridge e elimine eventos aceitos repetidos.",
+      "description": "Verifique a assinatura HMAC que o Bridge envia em cada webhook, aceite as duas assinaturas durante uma rotação do segredo e elimine eventos aceitos repetidos.",
       "kind": "page"
     },
     {
@@ -160,7 +160,7 @@
       "title": "Configure webhooks",
       "source": "https://docs.bridge.new/pt-br/webhooks/configuration",
       "markdownUrl": "https://docs.bridge.new/pt-br/webhooks/configuration.md",
-      "description": "Configure a URL de callback, as credenciais de webhook e as assinaturas de eventos no console administrativo do Bridge.",
+      "description": "Configure um destino HTTPS, guarde o segredo de assinatura e escolha as assinaturas de eventos no console administrativo do Bridge.",
       "kind": "page"
     },
     {

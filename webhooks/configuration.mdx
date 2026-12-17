@@ -1,11 +1,11 @@
 ---
 title: "Configure webhooks"
 sidebarTitle: "Configuration"
-description: "Configure a callback URL, webhook credentials and event subscriptions in the Bridge Admin Console."
+description: "Configure an HTTPS destination, store its signing secret and choose event subscriptions in the Bridge Admin Console."
 ---
 
 You can manage all webhook settings directly from the [Bridge Admin Console](https://admin.bridge.new).  
-This includes defining your webhook endpoint, authentication keys, and choosing which features (event families) to subscribe to. You subscribe to a whole feature at a chosen version, and receive every event type of that feature; you cannot pick individual event types.
+This includes defining your webhook endpoint, storing the signing secret Bridge generates for it, and choosing which features (event families) to subscribe to. You subscribe to a whole feature and receive every event type of that feature; you cannot pick individual event types.
 
 ---
 
@@ -15,13 +15,16 @@ Follow these steps to configure your webhook in the Bridge Admin Console:
 
 1. **Log in** to your Bridge Admin Console.
 2. Navigate to **Developers → Webhooks**.
-3. Provide the following details and click **Verify and save**:
-   - **Callback URL:** The full HTTPS URL of your endpoint.
-   - **Bridge-API-Key:** Sent in the `X-Bridge-API-Key` header of every webhook, so your receiver can check that the request comes from your configuration.
-   - **Client Secret:** Used to generate and verify webhook signatures (HMAC-SHA256).
+3. Under **Where events are sent**, enter the **Destination endpoint**: the full HTTPS URL of your endpoint. The payload version is `v1`.
+4. Under **Which events**, turn on each feature you need. Each feature delivers all of its event types, listed below.
+5. Click **Save configuration**. Bridge validates the address on the server: it must use `https://`, must not include a user or a password, and its host must resolve only to public internet addresses. Private, loopback and link-local addresses are rejected.
+6. The first time you save a destination, Bridge generates its **signing secret** and shows it once. Copy or download it, store it in your secret manager, then click **I have stored it**. Bridge cannot show it again; if it is lost, rotate it.
 
-   Bridge sends a [verification request](#verifying-your-configuration) to the URL first, and saves these details only if your endpoint accepts it.
-4. Find each feature you need in the **CRM Connected Features** or the **Custom Integration Features** section, choose its **Version** and set its **Subscribe** to **Custom Webhook**, then click **Save changes**. Each subscribed feature delivers all of its event types, listed below.
+Your receiver uses the signing secret to [verify the signature](/webhooks/verifying-signatures) of every request. Bridge does not send a verification request when you save; use [Send a test event](#verifying-your-configuration) once your receiver is deployed.
+
+<Note>
+  Destinations configured before Bridge generated the signing secret keep their client secret and their webhook API key. Bridge keeps sending the `X-Bridge-API-Key` header to them, including after you change the address or the events, until the destination is removed. New destinations do not receive that header.
+</Note>
 
 ---
 
@@ -137,27 +140,13 @@ Receive notifications when LeadScout sessions are created, change stage or are d
 
 ## Verifying Your Configuration
 
-When you click **Verify and save**, Bridge sends a **verification request** to your endpoint **before** saving anything. If your endpoint does not answer with a `2xx` status, the configuration is not saved and the console shows an error.
+After saving, use **Send a test event**: choose a feature, review the example payload and send it. The test event is signed and carries the same headers as any other webhook. Its payload contains sample data only, and its `eventId` starts with `test_`, so your receiver can recognise it and acknowledge it with `2xx` without running your business processing.
 
-The verification request is signed and carries the same headers as any other webhook. Its body uses the common envelope with `eventType` `webhook.verification`, `eventId` `test_verification` and `entity` `webhook_config`. Recognise it by its `eventType` and acknowledge it with `2xx` without running your business processing:
-
-```json
-{
-  "eventId": "test_verification",
-  "eventType": "webhook.verification",
-  "entity": "webhook_config",
-  "workspaceId": "ws_123",
-  "timestamp": "2026-01-15T10:30:00.000000+00:00",
-  "payload": {
-    "message": "This is a test webhook to verify your configuration",
-    "verificationType": "initial_setup"
-  }
-}
-```
+The button is available once the destination is saved and while there are no unsaved changes.
 
 Your endpoint must respond with:
 
-- **HTTP Status Code:** `200–299`
+- **HTTP Status Code:** `200–299`. Redirects are not followed: a `3xx` response fails the test.
 - **Content-Type:** `application/json` (optional)
 - **Response Time:** acknowledge promptly after durable acceptance. The sender uses a default 10-second socket timeout per HTTP attempt; do not rely on a 30-second allowance. See [retry behavior](/webhooks/receive-events#retry-behavior).
 
@@ -167,11 +156,12 @@ Your endpoint must respond with:
 
 You can manage your webhook configuration anytime from the console:
 
-| Action             | Description                                                         |
-| ------------------ | ------------------------------------------------------------------- |
-| **Edit**           | Change the Callback URL, Bridge-API-Key or Client Secret and click **Verify and save**. Saving replaces all three with the values in the form, client secret included, after a new verification request |
-| Stop a feature     | Set the feature's **Subscribe** column to **Unsubscribed** and click **Save changes**. It stops every event type of that feature; the rest of the configuration stays |
-| **Remove subscription** | Permanently remove the webhook configuration: URL, credentials and subscriptions |
+| Action | Description |
+| --- | --- |
+| **Change the address or the events** | Edit the destination endpoint or the feature toggles and click **Save configuration**. The signing secret does not change. |
+| **Rotate signing secret** | Bridge generates a new signing secret and shows it once. The previous one stays valid for 24 hours, and every request carries [both signatures](/webhooks/verifying-signatures#signing-secret-rotation) until then. Rotating again within that window ends the previous secret immediately. |
+| **Discard changes** | Return the form to the saved configuration. |
+| **Remove destination** | Bridge stops sending events. The selected events, the signing secret and any webhook API key are removed. Saving a destination again generates a new signing secret. |
 
 ---
 
