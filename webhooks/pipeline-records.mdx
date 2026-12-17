@@ -226,14 +226,14 @@ New codes can be added to both lists. The meaning of an existing code never chan
 
 A regular stage can have a playbook: up to 20 steps that the Bridge Users working the records of that stage follow, such as a call, a WhatsApp message, a WhatsApp template, an email, a task or a checklist item, each due a number of days after the record entered the stage. A playbook is `REQUIRED`, when a Bridge User who moves a record forward with steps pending must give a reason, or `MEASURED`, when its steps are only measured. It can repeat every 1, 2, 3, 6 or 12 months while the record stays in the stage; each repetition is a new cycle.
 
-The counted steps are the steps marked as required or, when none is, every step. A step is done when a Bridge User marks it in the Bridge app, or when Bridge counts the Bridge User's own call, message, template, email or task for it. Messages of bots, AI agents, stage actions and bulk sends do not count.
+The counted steps are the steps marked as required or, when none is, every step. A step is done when a Bridge User marks it in the Bridge app, or when Bridge counts the Bridge User's own call, message, template, email or task for it. A call the Bridge User makes counts even when the contact does not answer. Messages of bots, AI agents, stage actions and bulk sends do not count.
 
 Only how a cycle ends is sent:
 
 | Event | When it is sent | `trigger` and `author` |
 | --- | --- | --- |
 | `pipeline_playbook.completed` | The last counted step of the cycle was done | `ADVISOR` and the Bridge User when the step was marked in the Bridge app; `PLAYBOOK_ACTIVITY` and the system when Bridge counted an activity |
-| `pipeline_playbook.skipped` | The record left the stage with counted steps pending, by a move forward (to an open stage further on or to a final stage whose outcome is favorable), or because the stage or its pipeline was deleted | The move's, with its `previousStage`, except when the pipeline was deleted (see below). A move by the API, a stage action, a time rule or an AI agent never asks for a reason |
+| `pipeline_playbook.skipped` | The record left the stage with counted steps pending, by a move forward (to an open stage further on or to a final stage whose outcome is favorable), or because the stage or its pipeline was deleted | The move's, with its `previousStage`, except when the pipeline was deleted (see below). The Bridge app asks the Bridge User for a reason when moving the record or releasing its conversation; a move by the API, a stage action, a time rule or an AI agent never asks for one |
 | `pipeline_playbook.ended` | The contact replied after the cycle started and the playbook ends on a reply. The cycle counts as completed | `PLAYBOOK_ACTIVITY` and the system |
 
 The `playbook` object:

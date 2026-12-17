@@ -250,14 +250,14 @@ Se pueden agregar códigos nuevos a las dos listas. El significado de un código
 
 Una etapa regular puede tener un playbook: hasta 20 pasos que siguen los Usuarios de Bridge que trabajan los registros de esa etapa, como una llamada, un mensaje de WhatsApp, una plantilla de WhatsApp, un correo, una tarea o un ítem de checklist, cada uno con vencimiento a un número de días desde que el registro entró a la etapa. Un playbook es `REQUIRED`, cuando un Usuario de Bridge que mueve un registro hacia adelante con pasos pendientes debe dar un motivo, o `MEASURED`, cuando sus pasos solo se miden. Puede repetirse cada 1, 2, 3, 6 o 12 meses mientras el registro sigue en la etapa; cada repetición es un ciclo nuevo.
 
-Los pasos contados son los pasos marcados como obligatorios o, cuando ninguno lo es, todos los pasos. Un paso queda hecho cuando un Usuario de Bridge lo marca en la app de Bridge, o cuando Bridge cuenta para él la llamada, el mensaje, la plantilla, el correo o la tarea del propio Usuario de Bridge. Los mensajes de bots, de agentes de IA, de acciones de etapa y de envíos masivos no cuentan.
+Los pasos contados son los pasos marcados como obligatorios o, cuando ninguno lo es, todos los pasos. Un paso queda hecho cuando un Usuario de Bridge lo marca en la app de Bridge, o cuando Bridge cuenta para él la llamada, el mensaje, la plantilla, el correo o la tarea del propio Usuario de Bridge. Una llamada que hace el Usuario de Bridge cuenta aunque el contacto no conteste. Los mensajes de bots, de agentes de IA, de acciones de etapa y de envíos masivos no cuentan.
 
 Solo se envía cómo termina un ciclo:
 
 | Evento | Cuándo se envía | `trigger` y `author` |
 | --- | --- | --- |
 | `pipeline_playbook.completed` | Se hizo el último paso contado del ciclo | `ADVISOR` y el Usuario de Bridge cuando el paso se marcó en la app de Bridge; `PLAYBOOK_ACTIVITY` y el sistema cuando Bridge contó una actividad |
-| `pipeline_playbook.skipped` | El registro dejó la etapa con pasos contados pendientes, por un movimiento hacia adelante (a una etapa abierta posterior o a una etapa final cuyo resultado es favorable), o porque se eliminó la etapa o su pipeline | Los del movimiento, con su `previousStage`, salvo cuando se eliminó el pipeline (ver abajo). Un movimiento de la API, de una acción de etapa, de una regla de tiempo o de un agente de IA nunca pide un motivo |
+| `pipeline_playbook.skipped` | El registro dejó la etapa con pasos contados pendientes, por un movimiento hacia adelante (a una etapa abierta posterior o a una etapa final cuyo resultado es favorable), o porque se eliminó la etapa o su pipeline | Los del movimiento, con su `previousStage`, salvo cuando se eliminó el pipeline (ver abajo). La app de Bridge pide un motivo al Usuario de Bridge cuando mueve el registro o libera su conversación; un movimiento de la API, de una acción de etapa, de una regla de tiempo o de un agente de IA nunca lo pide |
 | `pipeline_playbook.ended` | El contacto respondió después de que empezó el ciclo y el playbook termina con una respuesta. El ciclo cuenta como completado | `PLAYBOOK_ACTIVITY` y el sistema |
 
 El objeto `playbook`:
