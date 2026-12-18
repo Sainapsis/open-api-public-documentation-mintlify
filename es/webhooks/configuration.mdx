@@ -17,8 +17,8 @@ Sigue estos pasos en la consola de administración de Bridge:
 1. **Inicia sesión** en la consola de administración de Bridge.
 2. Ve a **Developers → Webhooks**.
 3. En **Where events are sent**, escribe el **Destination endpoint**: la URL HTTPS completa de tu endpoint. La versión del payload es `v1`.
-4. En **Which events**, activa cada función que necesites. Cada función entrega todos sus tipos de evento, listados abajo.
-5. Haz clic en **Save configuration**. Bridge valida la dirección en el servidor: debe usar `https://`, no puede incluir usuario ni contraseña y su host debe resolver solo a direcciones públicas de internet. Se rechazan las direcciones privadas, de loopback y link-local.
+4. En **Which events**, activa cada función que necesites; al menos una debe quedar activa. Cada función entrega todos sus tipos de evento, listados abajo. Para dejar de recibir todos los eventos, usa **Remove destination**.
+5. Haz clic en **Save configuration**. Bridge valida la dirección en el servidor: debe usar `https://`, no puede incluir usuario ni contraseña y su host debe resolver solo a direcciones públicas de internet. Se rechazan las direcciones privadas, de loopback y link-local. Escribe un dominio internacionalizado en su forma punycode (`xn--…`).
 6. La primera vez que guardas un destino, Bridge genera su **secreto de firma** y lo muestra una sola vez. Cópialo o descárgalo, guárdalo en tu gestor de secretos y haz clic en **I have stored it**. Bridge no puede volver a mostrarlo; si se pierde, rótalo.
 
 Tu receptor usa el secreto de firma para [verificar la firma](/es/webhooks/verifying-signatures) de cada solicitud. Bridge no envía una solicitud de verificación al guardar; usa [Send a test event](#verifying-your-configuration) cuando tu receptor esté desplegado.
@@ -165,7 +165,7 @@ Recibe notificaciones cuando se crean sesiones de LeadScout, cambian de etapa o 
 
 ## Verifica la configuración
 
-Después de guardar, usa **Send a test event**: elige una función, revisa el payload de ejemplo y envíalo. El evento de prueba va firmado y lleva los mismos encabezados que cualquier otro webhook. Su payload solo contiene datos de muestra y su `eventId` empieza por `test_`, así que tu receptor puede reconocerlo y confirmarlo con `2xx` sin ejecutar tu procesamiento de negocio.
+Después de guardar, usa **Send a test event**: elige el **Event type**, revisa el payload de ejemplo y haz clic en **Send test event**. El evento de prueba va firmado y lleva los mismos encabezados que cualquier otro webhook. Su payload solo contiene datos de muestra y su `eventId` empieza por `test_`, así que tu receptor puede reconocerlo y confirmarlo con `2xx` sin ejecutar tu procesamiento de negocio.
 
 El botón está disponible cuando el destino ya está guardado y no hay cambios sin guardar.
 
@@ -185,7 +185,7 @@ Puedes administrar su configuración en cualquier momento desde la consola:
 
 | Acción | Descripción |
 | --- | --- |
-| **Cambiar la dirección o los eventos** | Edita el destination endpoint o los interruptores de las funciones y haz clic en **Save configuration**. El secreto de firma no cambia. |
+| **Cambiar la dirección o los eventos** | Edita el **Destination endpoint** o los interruptores de las funciones y haz clic en **Save configuration**. El secreto de firma no cambia. |
 | **Rotate signing secret** | Bridge genera un secreto de firma nuevo y lo muestra una sola vez. El anterior sigue siendo válido durante 24 horas y hasta entonces cada solicitud lleva [las dos firmas](/es/webhooks/verifying-signatures#signing-secret-rotation). Rotar de nuevo dentro de esa ventana termina el secreto anterior de inmediato. |
 | **Discard changes** | Devuelve el formulario a la configuración guardada. |
 | **Remove destination** | Bridge deja de enviar eventos. Se eliminan los eventos seleccionados, el secreto de firma y la clave de API del webhook, si existe. Guardar un destino de nuevo genera un secreto de firma nuevo. |

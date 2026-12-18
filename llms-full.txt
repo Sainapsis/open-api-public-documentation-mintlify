@@ -2531,6 +2531,20 @@ Changes to the Bridge API that affect your integration, newest first.
 
 Changes that affect the calls you already make, newest first. Additive changes — a new endpoint, a new optional field — are not listed here unless they replace something being removed; they appear in the [REST API](https://docs.bridge.new/api-reference/health/health-check.md) reference when they ship.
 
+## Webhook signing secret and rotation
+
+Bridge now generates the webhook signing secret and lets you rotate it in the Admin Console.
+
+- **Changed:** the first time you save a destination, Bridge generates its signing secret and shows it once. A destination configured before this change keeps its current secret until you rotate it.
+- **Changed:** for 24 hours after a rotation, `X-Bridge-Signature` carries two comma-separated entries, `sha256=<new>,sha256=<previous>`. A verifier that accepts a single `sha256=` entry only rejects those requests: update it before you rotate the signing secret.
+- **Changed:** `X-Bridge-API-Key` is sent only to destinations configured with a webhook API key before this change. New destinations do not receive it, so treat the API key check as optional.
+- **Changed:** a `3xx` answer is not followed and counts as a failed attempt.
+- **Fixed:** the request body is exactly the signed string, so an HMAC of the raw body gives the same digest as the canonical serialization.
+
+See [Signing secret rotation](https://docs.bridge.new/webhooks/verifying-signatures.md#signing-secret-rotation) and [Configure webhooks](https://docs.bridge.new/webhooks/configuration.md).
+
+---
+
 ## Close reasons per stage and relocated pipeline records
 
 In the pipeline records API and in `pipeline_records` webhooks (`v1`), close reasons belong to each final stage, the default pipeline is the one that receives new conversations, and Bridge moves the open records of a deleted stage or pipeline.
@@ -2779,6 +2793,10 @@ X-Bridge-Signature: sha256=<signature with the new secret>,sha256=<signature wit
 ```
 
 Split the header on commas and accept the request when any entry matches the secret your receiver holds. Your receiver keeps working with the previous secret until you install the new one; after the window only the new signature is sent. Rotating again before the window ends replaces the previous secret immediately, so a receiver still holding the oldest secret fails from that moment. Do not compare the whole header as a single string.
+
+**Warning**
+
+  A verifier copied from an earlier version of this page accepts a single `sha256=` entry only and rejects the request while two signatures are sent. Update it before you rotate the signing secret, or deliveries to your endpoint fail until the 24-hour window ends.
 
 ## Python verifier
 
@@ -3059,8 +3077,8 @@ Follow these steps to configure your webhook in the Bridge Admin Console:
 1. **Log in** to your Bridge Admin Console.
 2. Navigate to **Developers → Webhooks**.
 3. Under **Where events are sent**, enter the **Destination endpoint**: the full HTTPS URL of your endpoint. The payload version is `v1`.
-4. Under **Which events**, turn on each feature you need. Each feature delivers all of its event types, listed below.
-5. Click **Save configuration**. Bridge validates the address on the server: it must use `https://`, must not include a user or a password, and its host must resolve only to public internet addresses. Private, loopback and link-local addresses are rejected.
+4. Under **Which events**, turn on each feature you need; at least one must stay on. Each feature delivers all of its event types, listed below. To stop every event, use **Remove destination**.
+5. Click **Save configuration**. Bridge validates the address on the server: it must use `https://`, must not include a user or a password, and its host must resolve only to public internet addresses. Private, loopback and link-local addresses are rejected. Enter an internationalized domain in its punycode form (`xn--…`).
 6. The first time you save a destination, Bridge generates its **signing secret** and shows it once. Copy or download it, store it in your secret manager, then click **I have stored it**. Bridge cannot show it again; if it is lost, rotate it.
 
 Your receiver uses the signing secret to [verify the signature](https://docs.bridge.new/webhooks/verifying-signatures.md) of every request. Bridge does not send a verification request when you save; use [Send a test event](https://docs.bridge.new/webhooks/configuration.md#verifying-your-configuration) once your receiver is deployed.
@@ -3183,7 +3201,7 @@ Receive notifications when LeadScout sessions are created, change stage or are d
 
 ## Verifying Your Configuration
 
-After saving, use **Send a test event**: choose a feature, review the example payload and send it. The test event is signed and carries the same headers as any other webhook. Its payload contains sample data only, and its `eventId` starts with `test_`, so your receiver can recognise it and acknowledge it with `2xx` without running your business processing.
+After saving, use **Send a test event**: choose the **Event type**, review the example payload and click **Send test event**. The test event is signed and carries the same headers as any other webhook. Its payload contains sample data only, and its `eventId` starts with `test_`, so your receiver can recognise it and acknowledge it with `2xx` without running your business processing.
 
 The button is available once the destination is saved and while there are no unsaved changes.
 
@@ -3201,7 +3219,7 @@ You can manage your webhook configuration anytime from the console:
 
 | Action | Description |
 | --- | --- |
-| **Change the address or the events** | Edit the destination endpoint or the feature toggles and click **Save configuration**. The signing secret does not change. |
+| **Change the address or the events** | Edit the **Destination endpoint** or the feature toggles and click **Save configuration**. The signing secret does not change. |
 | **Rotate signing secret** | Bridge generates a new signing secret and shows it once. The previous one stays valid for 24 hours, and every request carries [both signatures](https://docs.bridge.new/webhooks/verifying-signatures.md#signing-secret-rotation) until then. Rotating again within that window ends the previous secret immediately. |
 | **Discard changes** | Return the form to the saved configuration. |
 | **Remove destination** | Bridge stops sending events. The selected events, the signing secret and any webhook API key are removed. Saving a destination again generates a new signing secret. |
@@ -9190,6 +9208,20 @@ Cambios de la API de Bridge que afectan tu integración, del más reciente al m�
 
 Aquí se muestran los cambios que afectan las llamadas que ya haces, del más reciente al más antiguo. Los cambios aditivos —un endpoint nuevo o un campo opcional nuevo— no se incluyen salvo que reemplacen algo que se retirará; aparecen en la [referencia de la API REST](https://docs.bridge.new/es/api-reference/health/comprobar-estado.md) cuando se publican.
 
+## Secreto de firma de webhooks y rotación
+
+Bridge ahora genera el secreto de firma de los webhooks y permite rotarlo en la consola de administración.
+
+- **Cambió:** la primera vez que guardas un destino, Bridge genera su secreto de firma y lo muestra una sola vez. Un destino configurado antes de este cambio conserva su secreto actual hasta que lo rotes.
+- **Cambió:** durante las 24 horas posteriores a una rotación, `X-Bridge-Signature` lleva dos entradas separadas por coma, `sha256=<nueva>,sha256=<anterior>`. Un verificador que acepta una sola entrada `sha256=` rechaza esas solicitudes: actualízalo antes de rotar el secreto de firma.
+- **Cambió:** `X-Bridge-API-Key` solo se envía a los destinos configurados con un API key de webhook antes de este cambio. Los destinos nuevos no lo reciben, así que trata la comprobación del API key como opcional.
+- **Cambió:** una respuesta `3xx` no se sigue y cuenta como un intento fallido.
+- **Corregido:** el body de la solicitud es exactamente la cadena firmada, así que un HMAC del body crudo da el mismo digest que la serialización canónica.
+
+Consulta [Rotación del secreto de firma](https://docs.bridge.new/es/webhooks/verifying-signatures.md#signing-secret-rotation) y [Configura los webhooks](https://docs.bridge.new/es/webhooks/configuration.md).
+
+---
+
 ## Motivos de cierre por etapa y registros de pipeline reubicados
 
 En la API de registros de pipeline y en los webhooks `pipeline_records` (`v1`), los motivos de cierre pertenecen a cada etapa final, el pipeline predeterminado es el que recibe las conversaciones nuevas, y Bridge mueve los registros abiertos de una etapa o un pipeline eliminado.
@@ -9439,6 +9471,10 @@ X-Bridge-Signature: sha256=<signature with the new secret>,sha256=<signature wit
 ```
 
 Separa el encabezado por comas y acepta la solicitud si cualquier entrada coincide con el secreto que tiene tu receptor. Tu receptor sigue funcionando con el secreto anterior hasta que instales el nuevo; pasada la ventana solo se envía la firma nueva. Rotar de nuevo antes de que termine la ventana reemplaza el secreto anterior de inmediato, así que un receptor que todavía tenga el secreto más antiguo falla desde ese momento. No compares el encabezado completo como una sola cadena.
+
+**Advertencia**
+
+  Un verificador copiado de una versión anterior de esta página acepta una sola entrada `sha256=` y rechaza la solicitud mientras se envían dos firmas. Actualízalo antes de rotar el secreto de firma, o las entregas a tu endpoint fallan hasta que termine la ventana de 24 horas.
 
 ## Verificador de Python
 
@@ -9718,8 +9754,8 @@ Sigue estos pasos en la consola de administración de Bridge:
 1. **Inicia sesión** en la consola de administración de Bridge.
 2. Ve a **Developers → Webhooks**.
 3. En **Where events are sent**, escribe el **Destination endpoint**: la URL HTTPS completa de tu endpoint. La versión del payload es `v1`.
-4. En **Which events**, activa cada función que necesites. Cada función entrega todos sus tipos de evento, listados abajo.
-5. Haz clic en **Save configuration**. Bridge valida la dirección en el servidor: debe usar `https://`, no puede incluir usuario ni contraseña y su host debe resolver solo a direcciones públicas de internet. Se rechazan las direcciones privadas, de loopback y link-local.
+4. En **Which events**, activa cada función que necesites; al menos una debe quedar activa. Cada función entrega todos sus tipos de evento, listados abajo. Para dejar de recibir todos los eventos, usa **Remove destination**.
+5. Haz clic en **Save configuration**. Bridge valida la dirección en el servidor: debe usar `https://`, no puede incluir usuario ni contraseña y su host debe resolver solo a direcciones públicas de internet. Se rechazan las direcciones privadas, de loopback y link-local. Escribe un dominio internacionalizado en su forma punycode (`xn--…`).
 6. La primera vez que guardas un destino, Bridge genera su **secreto de firma** y lo muestra una sola vez. Cópialo o descárgalo, guárdalo en tu gestor de secretos y haz clic en **I have stored it**. Bridge no puede volver a mostrarlo; si se pierde, rótalo.
 
 Tu receptor usa el secreto de firma para [verificar la firma](https://docs.bridge.new/es/webhooks/verifying-signatures.md) de cada solicitud. Bridge no envía una solicitud de verificación al guardar; usa [Send a test event](https://docs.bridge.new/es/webhooks/configuration.md#verifying-your-configuration) cuando tu receptor esté desplegado.
@@ -9842,7 +9878,7 @@ Recibe notificaciones cuando se crean sesiones de LeadScout, cambian de etapa o 
 
 ## Verifica la configuración
 
-Después de guardar, usa **Send a test event**: elige una función, revisa el payload de ejemplo y envíalo. El evento de prueba va firmado y lleva los mismos encabezados que cualquier otro webhook. Su payload solo contiene datos de muestra y su `eventId` empieza por `test_`, así que tu receptor puede reconocerlo y confirmarlo con `2xx` sin ejecutar tu procesamiento de negocio.
+Después de guardar, usa **Send a test event**: elige el **Event type**, revisa el payload de ejemplo y haz clic en **Send test event**. El evento de prueba va firmado y lleva los mismos encabezados que cualquier otro webhook. Su payload solo contiene datos de muestra y su `eventId` empieza por `test_`, así que tu receptor puede reconocerlo y confirmarlo con `2xx` sin ejecutar tu procesamiento de negocio.
 
 El botón está disponible cuando el destino ya está guardado y no hay cambios sin guardar.
 
@@ -9860,7 +9896,7 @@ Puedes administrar su configuración en cualquier momento desde la consola:
 
 | Acción | Descripción |
 | --- | --- |
-| **Cambiar la dirección o los eventos** | Edita el destination endpoint o los interruptores de las funciones y haz clic en **Save configuration**. El secreto de firma no cambia. |
+| **Cambiar la dirección o los eventos** | Edita el **Destination endpoint** o los interruptores de las funciones y haz clic en **Save configuration**. El secreto de firma no cambia. |
 | **Rotate signing secret** | Bridge genera un secreto de firma nuevo y lo muestra una sola vez. El anterior sigue siendo válido durante 24 horas y hasta entonces cada solicitud lleva [las dos firmas](https://docs.bridge.new/es/webhooks/verifying-signatures.md#signing-secret-rotation). Rotar de nuevo dentro de esa ventana termina el secreto anterior de inmediato. |
 | **Discard changes** | Devuelve el formulario a la configuración guardada. |
 | **Remove destination** | Bridge deja de enviar eventos. Se eliminan los eventos seleccionados, el secreto de firma y la clave de API del webhook, si existe. Guardar un destino de nuevo genera un secreto de firma nuevo. |
@@ -15752,6 +15788,20 @@ Mudanças da API Bridge que afetam sua integração, das mais recentes para as m
 
 Mudanças que afetam as chamadas que você já faz, das mais recentes para as mais antigas. Alterações aditivas, como um novo endpoint ou campo opcional, não são listadas aqui, exceto quando substituem algo que será removido; elas aparecem na referência da [API REST](https://docs.bridge.new/pt-br/api-reference/health/verificar-integridade.md) quando são disponibilizadas.
 
+## Segredo de assinatura de webhooks e rotação
+
+O Bridge agora gera o segredo de assinatura dos webhooks e permite rotacioná-lo no console administrativo.
+
+- **Mudou:** na primeira vez que você salva um destino, o Bridge gera o segredo de assinatura e o mostra uma única vez. Um destino configurado antes desta mudança mantém o segredo atual até você rotacioná-lo.
+- **Mudou:** durante as 24 horas após uma rotação, `X-Bridge-Signature` traz duas entradas separadas por vírgula, `sha256=<nova>,sha256=<anterior>`. Um verificador que aceita uma única entrada `sha256=` rejeita essas requisições: atualize-o antes de rotacionar o segredo de assinatura.
+- **Mudou:** `X-Bridge-API-Key` só é enviado aos destinos configurados com uma API key de webhook antes desta mudança. Os destinos novos não o recebem, então trate a verificação da API key como opcional.
+- **Mudou:** uma resposta `3xx` não é seguida e conta como tentativa com falha.
+- **Corrigido:** o body da requisição é exatamente a string assinada, então um HMAC do body bruto gera o mesmo digest que a serialização canônica.
+
+Veja [Rotação do segredo de assinatura](https://docs.bridge.new/pt-br/webhooks/verifying-signatures.md#signing-secret-rotation) e [Configure webhooks](https://docs.bridge.new/pt-br/webhooks/configuration.md).
+
+---
+
 ## Motivos de fechamento por etapa e registros de pipeline realocados
 
 Na API de registros de pipeline e nos webhooks `pipeline_records` (`v1`), os motivos de fechamento pertencem a cada etapa final, o pipeline padrão é o que recebe as conversas novas, e o Bridge move os registros abertos de uma etapa ou de um pipeline excluído.
@@ -16001,6 +16051,10 @@ X-Bridge-Signature: sha256=<signature with the new secret>,sha256=<signature wit
 ```
 
 Separe o cabeçalho pelas vírgulas e aceite a requisição se qualquer entrada coincidir com o segredo que o seu receptor tem. O receptor continua funcionando com o segredo anterior até você instalar o novo; depois da janela, só a assinatura nova é enviada. Rotacionar de novo antes do fim da janela substitui o segredo anterior imediatamente, então um receptor que ainda tenha o segredo mais antigo falha a partir desse momento. Não compare o cabeçalho inteiro como uma única string.
+
+**Aviso**
+
+  Um verificador copiado de uma versão anterior desta página aceita uma única entrada `sha256=` e rejeita a requisição enquanto duas assinaturas são enviadas. Atualize-o antes de rotacionar o segredo de assinatura, ou as entregas ao seu endpoint falham até o fim da janela de 24 horas.
 
 ## Verificador Python
 
@@ -16280,8 +16334,8 @@ Siga estas etapas no console administrativo do Bridge:
 1. **Entre** no console administrativo do Bridge.
 2. Acesse **Developers → Webhooks**.
 3. Em **Where events are sent**, informe o **Destination endpoint**: a URL HTTPS completa do seu endpoint. A versão do payload é `v1`.
-4. Em **Which events**, ative cada funcionalidade de que você precisa. Cada funcionalidade entrega todos os seus tipos de evento, listados abaixo.
-5. Clique em **Save configuration**. O Bridge valida o endereço no servidor: ele deve usar `https://`, não pode incluir usuário nem senha e o host deve resolver somente para endereços públicos da internet. Endereços privados, de loopback e link-local são rejeitados.
+4. Em **Which events**, ative cada funcionalidade de que você precisa; pelo menos uma deve ficar ativa. Cada funcionalidade entrega todos os seus tipos de evento, listados abaixo. Para parar de receber todos os eventos, use **Remove destination**.
+5. Clique em **Save configuration**. O Bridge valida o endereço no servidor: ele deve usar `https://`, não pode incluir usuário nem senha e o host deve resolver somente para endereços públicos da internet. Endereços privados, de loopback e link-local são rejeitados. Informe um domínio internacionalizado na forma punycode (`xn--…`).
 6. Na primeira vez que você salva um destino, o Bridge gera o **segredo de assinatura** e o mostra uma única vez. Copie ou baixe o valor, guarde-o no seu gerenciador de segredos e clique em **I have stored it**. O Bridge não consegue mostrá-lo de novo; se ele se perder, rotacione-o.
 
 O seu receptor usa o segredo de assinatura para [verificar a assinatura](https://docs.bridge.new/pt-br/webhooks/verifying-signatures.md) de cada requisição. O Bridge não envia uma requisição de verificação ao salvar; use [Send a test event](https://docs.bridge.new/pt-br/webhooks/configuration.md#verifying-your-configuration) depois de implantar o receptor.
@@ -16404,7 +16458,7 @@ Receba notificações quando sessões LeadScout forem criadas, mudarem de etapa 
 
 ## Verifique sua configuração
 
-Depois de salvar, use **Send a test event**: escolha uma funcionalidade, revise o payload de exemplo e envie. O evento de teste é assinado e traz os mesmos cabeçalhos de qualquer outro webhook. O payload contém somente dados de exemplo e o `eventId` começa com `test_`, então o seu receptor pode reconhecê-lo e confirmá-lo com `2xx` sem executar o processamento de negócio.
+Depois de salvar, use **Send a test event**: escolha o **Event type**, revise o payload de exemplo e clique em **Send test event**. O evento de teste é assinado e traz os mesmos cabeçalhos de qualquer outro webhook. O payload contém somente dados de exemplo e o `eventId` começa com `test_`, então o seu receptor pode reconhecê-lo e confirmá-lo com `2xx` sem executar o processamento de negócio.
 
 O botão fica disponível quando o destino já está salvo e não há alterações pendentes.
 
@@ -16422,7 +16476,7 @@ Você pode gerenciar a configuração a qualquer momento no console:
 
 | Ação | Descrição |
 | --- | --- |
-| **Alterar o endereço ou os eventos** | Edite o destination endpoint ou os seletores das funcionalidades e clique em **Save configuration**. O segredo de assinatura não muda. |
+| **Alterar o endereço ou os eventos** | Edite o **Destination endpoint** ou os seletores das funcionalidades e clique em **Save configuration**. O segredo de assinatura não muda. |
 | **Rotate signing secret** | O Bridge gera um novo segredo de assinatura e o mostra uma única vez. O anterior continua válido por 24 horas e, até lá, cada requisição traz [as duas assinaturas](https://docs.bridge.new/pt-br/webhooks/verifying-signatures.md#signing-secret-rotation). Rotacionar de novo dentro dessa janela encerra o segredo anterior imediatamente. |
 | **Discard changes** | Volta o formulário para a configuração salva. |
 | **Remove destination** | O Bridge para de enviar eventos. Os eventos selecionados, o segredo de assinatura e a chave de API do webhook, se houver, são removidos. Salvar um destino de novo gera um novo segredo de assinatura. |

@@ -42,6 +42,10 @@ X-Bridge-Signature: sha256=<signature with the new secret>,sha256=<signature wit
 
 Split the header on commas and accept the request when any entry matches the secret your receiver holds. Your receiver keeps working with the previous secret until you install the new one; after the window only the new signature is sent. Rotating again before the window ends replaces the previous secret immediately, so a receiver still holding the oldest secret fails from that moment. Do not compare the whole header as a single string.
 
+<Warning>
+  A verifier copied from an earlier version of this page accepts a single `sha256=` entry only and rejects the request while two signatures are sent. Update it before you rotate the signing secret, or deliveries to your endpoint fail until the 24-hour window ends.
+</Warning>
+
 ## Python verifier
 
 Save this as `bridge_webhooks.py`. It returns the verified parsed object so downstream code uses the same interpretation that was authenticated. Secrets should come from server-side environment variables or your secret store. Pass `None` as `webhook_api_key` when your destination has no webhook API key.

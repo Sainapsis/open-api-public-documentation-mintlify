@@ -16,8 +16,8 @@ Follow these steps to configure your webhook in the Bridge Admin Console:
 1. **Log in** to your Bridge Admin Console.
 2. Navigate to **Developers → Webhooks**.
 3. Under **Where events are sent**, enter the **Destination endpoint**: the full HTTPS URL of your endpoint. The payload version is `v1`.
-4. Under **Which events**, turn on each feature you need. Each feature delivers all of its event types, listed below.
-5. Click **Save configuration**. Bridge validates the address on the server: it must use `https://`, must not include a user or a password, and its host must resolve only to public internet addresses. Private, loopback and link-local addresses are rejected.
+4. Under **Which events**, turn on each feature you need; at least one must stay on. Each feature delivers all of its event types, listed below. To stop every event, use **Remove destination**.
+5. Click **Save configuration**. Bridge validates the address on the server: it must use `https://`, must not include a user or a password, and its host must resolve only to public internet addresses. Private, loopback and link-local addresses are rejected. Enter an internationalized domain in its punycode form (`xn--…`).
 6. The first time you save a destination, Bridge generates its **signing secret** and shows it once. Copy or download it, store it in your secret manager, then click **I have stored it**. Bridge cannot show it again; if it is lost, rotate it.
 
 Your receiver uses the signing secret to [verify the signature](/webhooks/verifying-signatures) of every request. Bridge does not send a verification request when you save; use [Send a test event](#verifying-your-configuration) once your receiver is deployed.
@@ -140,7 +140,7 @@ Receive notifications when LeadScout sessions are created, change stage or are d
 
 ## Verifying Your Configuration
 
-After saving, use **Send a test event**: choose a feature, review the example payload and send it. The test event is signed and carries the same headers as any other webhook. Its payload contains sample data only, and its `eventId` starts with `test_`, so your receiver can recognise it and acknowledge it with `2xx` without running your business processing.
+After saving, use **Send a test event**: choose the **Event type**, review the example payload and click **Send test event**. The test event is signed and carries the same headers as any other webhook. Its payload contains sample data only, and its `eventId` starts with `test_`, so your receiver can recognise it and acknowledge it with `2xx` without running your business processing.
 
 The button is available once the destination is saved and while there are no unsaved changes.
 
@@ -158,7 +158,7 @@ You can manage your webhook configuration anytime from the console:
 
 | Action | Description |
 | --- | --- |
-| **Change the address or the events** | Edit the destination endpoint or the feature toggles and click **Save configuration**. The signing secret does not change. |
+| **Change the address or the events** | Edit the **Destination endpoint** or the feature toggles and click **Save configuration**. The signing secret does not change. |
 | **Rotate signing secret** | Bridge generates a new signing secret and shows it once. The previous one stays valid for 24 hours, and every request carries [both signatures](/webhooks/verifying-signatures#signing-secret-rotation) until then. Rotating again within that window ends the previous secret immediately. |
 | **Discard changes** | Return the form to the saved configuration. |
 | **Remove destination** | Bridge stops sending events. The selected events, the signing secret and any webhook API key are removed. Saving a destination again generates a new signing secret. |

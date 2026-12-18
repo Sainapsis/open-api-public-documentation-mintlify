@@ -30,14 +30,14 @@
   "inputs": {
     "api-reference/campaign-leads.openapi.yaml": "35cc6e7b7bf5d21e3302de5004264f86a123bbd99056a5e019a37082bb1fbb23",
     "api-reference/openapi.yaml": "2d26096ab2514b347c07b479d196b83e2105df3ef76915b0bac8f19670300b4b",
-    "changelog.mdx": "a09a6d006dce0c98862c6fbce10671e565c816a02e1f6545c02213e66ba7ec04",
+    "changelog.mdx": "85f09dfde60619cb6b2e39ce7314d8e805f3e027c2ed50b26914d0137aeb0f5a",
     "connect-your-agent.mdx": "b6890e6a3dba6e3b7a392c5ba36de172b55fbeb885bf64f89afcff46b587563e",
     "credentials.mdx": "a54c50be58b320c36c1de6893d8a8c776190216ab923a40b285bcde8e81f20fe",
     "docs.json": "df4f43092b5f1f4d9185b855559520c7dac1e49e909e6a8322fa502f4634d254",
     "error-codes.mdx": "072150f69104f45399801dc7f3e54846827040b4890356e37ff08f87c113a809",
     "es/api-reference/campaign-leads.openapi.yaml": "c61aff8fb930f63919dfbfcd6a790dcee3e6071e88369ef367f0ddd5c79b1831",
     "es/api-reference/openapi.yaml": "4e2541b1690cec021de81863c183c59777d1ce57cdae3a04b00f91576f052550",
-    "es/changelog.mdx": "55fde3aedc643aca4fbf344222a790ecc9e25a2d0a7d65cfc7498cced0e939a8",
+    "es/changelog.mdx": "e5e7dba804b1907f9940b58f35f33d8d49b023eb33af5f034204668947cdc6be",
     "es/connect-your-agent.mdx": "5567cd04e04cab74fa9ba896b5a9d0230c724ea5f7537e5e3ad0beb32bedb3cf",
     "es/credentials.mdx": "8d0151108f8cab1898b96cad951a1550e3af727d553cda110d30d8f4eaf7e667",
     "es/error-codes.mdx": "b2919d6822fc2e79aea487f23fe076a3baf2657055436d1a95fc00e7c51f31bc",
@@ -59,13 +59,13 @@
     "es/rate-limits.mdx": "b7cceb649a38f60f5c4c657f3b6e3f0d4157ba91de8b0f7e867bb92b7f05a2aa",
     "es/templates-and-parameters.mdx": "b84d3a81604d3a21781225e3b79c72ee65044d43eb42641eb334356a43f7da3b",
     "es/webhooks.mdx": "3732b550850700c3243ac7879e52314d93c7122e6fbe86b993f67aa8ac37600c",
-    "es/webhooks/configuration.mdx": "69ec74cbbce22d239dace2fc649b8a219c0fce4f8cf65b2bf5ef694a726b057b",
+    "es/webhooks/configuration.mdx": "bf554031e3a37100ea1df32e2806d269249e4cd0e5ebcd6a71b9cea2d705344e",
     "es/webhooks/conversations.mdx": "9c158222af792f852f1291b369090e3ce5bf667204561d3f667858f69b8a484c",
     "es/webhooks/events.mdx": "608364fda56903de28e5a7522d6f371d52965780121e8eefdbc46a04b7c90dec",
     "es/webhooks/leadscout-sessions.mdx": "9e81fe3a15d2f4876d8b938776c56e077708699e5438d029bc1b91922aa226d4",
     "es/webhooks/pipeline-records.mdx": "7b002a121802dc67c25fede409db64faa279d4c6a48cd1a130bbbe8593e10bef",
     "es/webhooks/receive-events.mdx": "c9b0051b961d1308d437e760895ab03e2f52be7339d85ccc98fdb862c502d6c8",
-    "es/webhooks/verifying-signatures.mdx": "a213e3c9e1aba11c23b3040c1e8a7fca502c419476210c83a9d6111facc22aa3",
+    "es/webhooks/verifying-signatures.mdx": "fe709cfdbd48f52d40720e9dfadbfe9fc1e53ff38dc57d1769f601047c30246a",
     "guides/agent-outbound.mdx": "fa8948520fb972cb5f8ecc9f1c99fa4faaabf856c200be41b4bcbb7e0b72d148",
     "guides/first-conversation.mdx": "4682c6cc598460b265e24ca8d0c119863a29736e4fb81bef7cf033ba50ab00a6",
     "guides/identifiers.mdx": "f967fb51a2ba79a076942e8eaba7a5bae4ed11c3190f5e20106f769e4ade9fa8",
@@ -83,7 +83,7 @@
     "lead-capture/templates.mdx": "506d2ef49287c95004fcd43150af114e6ced5f39cc32caaa9e2566fcc101f66f",
     "pt-br/api-reference/campaign-leads.openapi.yaml": "e14bf143e575442f46977e908619a75d1904ba6b4defa7481e281d916edca52f",
     "pt-br/api-reference/openapi.yaml": "eff32f97b023a5ac7b627522b298353ac47eaa33e58c1fa4df51cfe4c9841c8e",
-    "pt-br/changelog.mdx": "2b360b368d11f72ff7bedd26405aed06103044313e848be9256328522d64f991",
+    "pt-br/changelog.mdx": "963db101b8826f928123ba9380c294bf3a87259276fd55b89bd99410ab3c768a",
     "pt-br/connect-your-agent.mdx": "9ae15d36219589d7aa2de202fe6874fda36aa20242ef9bdebbfa941703b68de6",
     "pt-br/credentials.mdx": "6ecdaa4c42b0d94f11967a7e0f9b5274907cdb3c32a2fd6615204298fce5cce2",
     "pt-br/error-codes.mdx": "a3e04e4bbda717018ba362558c39438472cd98eca9b54b93c5994f8660341955",
@@ -105,24 +105,24 @@
     "pt-br/rate-limits.mdx": "c7d62081a9aa7030d6f9b340cca06048fae61b630485464f48d0d758b0191fe5",
     "pt-br/templates-and-parameters.mdx": "27b76d089945a1b5312bd925d5a5dd85631d8e55aacaca3cd7018f5f12d9faff",
     "pt-br/webhooks.mdx": "73ec6169de24e26b5f6a9e3ec0abca67cdaa5a68bc103681b9941761f554a969",
-    "pt-br/webhooks/configuration.mdx": "69105114c18435577b9376ffca435de252688b40f76c1d4af1422d0ab0184fe5",
+    "pt-br/webhooks/configuration.mdx": "c59ea6b75b96af6ca84c0c111b70d11362cfe67972f6eb17f45981ea96d2efce",
     "pt-br/webhooks/conversations.mdx": "da307df8accd7fa0dd907b26cbcc08c9fb4fa801aab2a2b47c410abbd78a2907",
     "pt-br/webhooks/events.mdx": "63eca9ff7a616d1c10ad2fb23fc06a0f11f2ebbb7164204bb3ee33050e30ef4f",
     "pt-br/webhooks/leadscout-sessions.mdx": "86a14bd113c2177cd9a7f23c34144ebbc59b47c550fe615f1d187bf797c7c362",
     "pt-br/webhooks/pipeline-records.mdx": "1436fff00f74d60b6f3c80b6b48c9ab396a79e28ebfb45bad58cda7b975c1b09",
     "pt-br/webhooks/receive-events.mdx": "f0bebff4b45234c98500f36a08215da49d5e4a49ea81208fb532fdedbb09368c",
-    "pt-br/webhooks/verifying-signatures.mdx": "95b5a337e10741f89d3b45b8dcdc6838e3b76382d049d952a8abf30227437dcc",
+    "pt-br/webhooks/verifying-signatures.mdx": "ea63220dd94afe54e8e1923a9de7f393b162c1bab8209fae2985cde0956be5aa",
     "rate-limits.mdx": "2086bce51e2186c53bf59abd724cbb063efe81b7714c4e31317c3c3ab78c63d1",
     "skill.md": "d954286317b7c1352c02c2c2aa12855058e61ec67b2c66cb091732989780d86d",
     "templates-and-parameters.mdx": "aefdd33cb1660afc4b21aaa98570397534235989695177ed4bfe7808f46d1565",
     "webhooks.mdx": "c16384d0a08c062a27b728ca4561ebe766ea0b83186e156ae796d86ceb580347",
-    "webhooks/configuration.mdx": "795a6710dcdba982bc5eec59c64891112ee8385358c4c9713a1acf71f28d4c7a",
+    "webhooks/configuration.mdx": "3d3ad8273d492ce338e2e589c25e3c0a3624102a1de95de1a634ec56f4404007",
     "webhooks/conversations.mdx": "793936c6929e4833397a4b94d23934c2c6a0c38bb9f5c9b6a39a899e7022a270",
     "webhooks/events.mdx": "1b86a0df5c23c438af4baa825df5fe5eb38a0d993f984c307d11286055940f2f",
     "webhooks/leadscout-sessions.mdx": "1f265f7d05eb3531c7c8571866e1b589a6d16f01154aa11ddc9a71f794352914",
     "webhooks/pipeline-records.mdx": "fb6f197cecf6675bfb81b3931a5bd157ea129c415658fe8b85980f434acb6f4a",
     "webhooks/receive-events.mdx": "fd4e83739f07b902d64dd0bbb3d5bcc92775498f1d256156720e145f9449c873",
-    "webhooks/verifying-signatures.mdx": "4cd8f7c1a0dfee4593297408005a9dd1c6e7d9400b05477dbca4e49a8d31a971"
+    "webhooks/verifying-signatures.mdx": "fd39bf34d5e35352c5fde65c124b877b74aedc8abc489f1a3c391bea300032e6"
   },
   "pages": [
     {
@@ -1744,32 +1744,32 @@
       "sha256": "8ec169391dba36254a75cd961f774d591372a35f117d41720f3dcef011df5200"
     },
     "llms-full-en.json": {
-      "bytes": 399546,
-      "sha256": "b94709433c0fdfb634d230d99de9d3cef038dbd5e7d1fb68783ad7d8d87f18af"
+      "bytes": 401223,
+      "sha256": "30196d0d031c18539b3cec803c90da1ae743d148c07a90ac52432d7a8cdb2888"
     },
     "llms-es.json": {
       "bytes": 45670,
       "sha256": "18cb825d751a0a1f6bad3a7c697eab4e98ca45c03065b0504313909083fd2176"
     },
     "llms-full-es.json": {
-      "bytes": 427845,
-      "sha256": "8796651087522ab81a56552d30a458d5b65c67e6ad253cbf601870d79a606179"
+      "bytes": 429693,
+      "sha256": "00d9e905aeb922420bea9f9f1b1122b9a10ac2c40cd3e7431116c0e9d62fc088"
     },
     "llms-pt-br.json": {
       "bytes": 45594,
       "sha256": "ab0e7e0e5e581864834b3999871a2e39967af79d58d4b94ef2c1d922c990de13"
     },
     "llms-full-pt-br.json": {
-      "bytes": 425708,
-      "sha256": "d3a5b335d77ac82ad721c3f00105c59f92c3d013f5cacc559ef364631eede0de"
+      "bytes": 427561,
+      "sha256": "cc142b0169034bd24c58380dd4302c1d48c5b2c6720de96dc34ae0faa460297f"
     },
     "llms.txt": {
       "bytes": 51952,
       "sha256": "99ffaed5176a992824680b4809d75297bb0c14b73d5a180ff48a596cbcdc6409"
     },
     "llms-full.txt": {
-      "bytes": 1121865,
-      "sha256": "f22bb710f6e3ce018304e89975d8818fb2f641293b5321e472db7a5553ca334e"
+      "bytes": 1127189,
+      "sha256": "0462eef5edcdef84e7a5d9fd0f0d86c46e8d36fcf109e88f9cc40e4462dce11c"
     },
     "sitemap.xml": {
       "bytes": 119596,

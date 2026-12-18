@@ -48,6 +48,10 @@ X-Bridge-Signature: sha256=<signature with the new secret>,sha256=<signature wit
 
 Separa el encabezado por comas y acepta la solicitud si cualquier entrada coincide con el secreto que tiene tu receptor. Tu receptor sigue funcionando con el secreto anterior hasta que instales el nuevo; pasada la ventana solo se envía la firma nueva. Rotar de nuevo antes de que termine la ventana reemplaza el secreto anterior de inmediato, así que un receptor que todavía tenga el secreto más antiguo falla desde ese momento. No compares el encabezado completo como una sola cadena.
 
+<Warning>
+  Un verificador copiado de una versión anterior de esta página acepta una sola entrada `sha256=` y rechaza la solicitud mientras se envían dos firmas. Actualízalo antes de rotar el secreto de firma, o las entregas a tu endpoint fallan hasta que termine la ventana de 24 horas.
+</Warning>
+
 <a id="python-verifier"></a>
 
 ## Verificador de Python

@@ -48,6 +48,10 @@ X-Bridge-Signature: sha256=<signature with the new secret>,sha256=<signature wit
 
 Separe o cabeçalho pelas vírgulas e aceite a requisição se qualquer entrada coincidir com o segredo que o seu receptor tem. O receptor continua funcionando com o segredo anterior até você instalar o novo; depois da janela, só a assinatura nova é enviada. Rotacionar de novo antes do fim da janela substitui o segredo anterior imediatamente, então um receptor que ainda tenha o segredo mais antigo falha a partir desse momento. Não compare o cabeçalho inteiro como uma única string.
 
+<Warning>
+  Um verificador copiado de uma versão anterior desta página aceita uma única entrada `sha256=` e rejeita a requisição enquanto duas assinaturas são enviadas. Atualize-o antes de rotacionar o segredo de assinatura, ou as entregas ao seu endpoint falham até o fim da janela de 24 horas.
+</Warning>
+
 <a id="python-verifier"></a>
 
 ## Verificador Python
