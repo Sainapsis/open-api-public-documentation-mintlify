@@ -695,7 +695,7 @@ Los campos sin valor no se incluyen en el cuerpo. `recipientsCC` y `recipientsBC
 
 <span className="bridge-version-badge">v1</span>
 
-Se envían cuando cambia un registro de pipeline y cuando corre una acción de etapa o una regla de tiempo. [Eventos de registros de pipeline](/es/webhooks/pipeline-records) describe cada campo, `trigger`, motivo de cierre y código de resultado de las acciones, con un ejemplo de cada tipo de evento.
+Se envían cuando cambia un registro de pipeline, cuando corre una acción de etapa o una regla de tiempo, y cuando el ciclo del playbook de una etapa se completa, se omite o termina con una respuesta. [Eventos de registros de pipeline](/es/webhooks/pipeline-records) describe cada campo, `trigger`, motivo de cierre y código de resultado de las acciones, con un ejemplo de cada tipo de evento.
 
 <Tabs>
   <Tab title="Tipos de eventos">
@@ -711,6 +711,9 @@ Se envían cuando cambia un registro de pipeline y cuando corre una acción de e
     | `pipeline_action.executed` | Corrió una acción de etapa o una regla de tiempo |
     | `pipeline_action.failed` | Falló una acción de etapa o una regla de tiempo |
     | `pipeline_action.skipped` | Una acción de etapa o una regla de tiempo no aplicaba y no corrió |
+    | `pipeline_playbook.completed` | Se hicieron todos los pasos contados de un ciclo del playbook de la etapa |
+    | `pipeline_playbook.skipped` | El registro dejó una etapa cuyo playbook es `REQUIRED` con pasos contados pendientes |
+    | `pipeline_playbook.ended` | El contacto respondió y el playbook de la etapa termina con una respuesta |
   </Tab>
   <Tab title="Ejemplo de cuerpo">
     ```json

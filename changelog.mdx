@@ -23,6 +23,19 @@ See [Signing secret rotation](/webhooks/verifying-signatures#signing-secret-rota
 
 ---
 
+## Playbooks in pipeline records
+
+A stage can now have a playbook: the steps Bridge Users follow while a record is in that stage. In `pipeline_records` webhooks (`v1`) and in the pipeline records API, Bridge reports how each cycle of a playbook ends.
+
+- **Changed:** a `pipeline_records` subscription also delivers `pipeline_playbook.completed`, `pipeline_playbook.skipped` and `pipeline_playbook.ended`, with `entity` `pipeline_playbook`. If you read every event of the subscription as `pipeline_record.*` or `pipeline_action.*`, check `eventType` or `entity`.
+- **Changed:** a move that leaves a `REQUIRED` playbook with counted steps pending sends `pipeline_playbook.skipped` in addition to its `pipeline_record.stage_changed`, with the same `timestamp`.
+- **Added:** the trigger `PLAYBOOK_ACTIVITY`, on `pipeline_playbook.completed` and `pipeline_playbook.ended` when Bridge counted a Bridge User's activity or a contact's reply.
+- **Added:** `playbook` on every pipeline record of the API, `null` when the record is closed or its stage has no playbook, and an optional `playbookSkipReason` on a move, kept with the skipped steps. A move through the API is never refused because steps are pending.
+
+See [Playbook events](/webhooks/pipeline-records#playbook-events) and [Move, close and reopen](/guides/pipeline-records#move-close-and-reopen).
+
+---
+
 ## Close reasons per stage and relocated pipeline records
 
 In the pipeline records API and in `pipeline_records` webhooks (`v1`), close reasons belong to each final stage, the default pipeline is the one that receives new conversations, and Bridge moves the open records of a deleted stage or pipeline.

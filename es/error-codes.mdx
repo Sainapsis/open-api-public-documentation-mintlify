@@ -332,6 +332,7 @@ Códigos de `BRIDGE_PIPELINE_0311` en `extra.errors[].code`:
 | `errRecordNoChange` | La actualización no cambia nada |
 | `errReasonNote` | `reasonNote` es demasiado largo o se envió sin `reasonId`, o `reasonId` es `OTHER` y `reasonNote` falta o está en blanco |
 | `errReasonOnlyFinal` | Se envió un motivo o nota de cierre en un movimiento a una etapa abierta |
+| `errPlaybookSkipReason` | El `playbookSkipReason` de un movimiento que omite pasos del playbook tiene menos de 4 o más de 500 caracteres tras quitar los espacios de los extremos |
 
 Las operaciones de pipelines también responden `403` `BRIDGE_CORE_0301` cuando el `workspaceId` de la ruta no es el workspace de la API Key, `404` `BRIDGE_EXTERNAL_0001` cuando el contacto no existe, `404` `BRIDGE_WORKSPACE_0001`, `400` `BRIDGE_CORE_0104` para un cursor inválido y `429` `BRIDGE_RATE_LIMIT_0001`.
 

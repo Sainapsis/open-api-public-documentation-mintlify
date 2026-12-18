@@ -27,6 +27,21 @@ Veja [Rotação do segredo de assinatura](/pt-br/webhooks/verifying-signatures#s
 
 ---
 
+<a id="playbooks-in-pipeline-records"></a>
+
+## Playbooks nos registros de pipeline
+
+Agora uma etapa pode ter um playbook: os passos que os Usuários do Bridge seguem enquanto um registro está nessa etapa. Nos webhooks `pipeline_records` (`v1`) e na API de registros de pipeline, o Bridge informa como termina cada ciclo de um playbook.
+
+- **Mudou:** uma assinatura de `pipeline_records` também entrega `pipeline_playbook.completed`, `pipeline_playbook.skipped` e `pipeline_playbook.ended`, com `entity` `pipeline_playbook`. Se você lê cada evento da assinatura como `pipeline_record.*` ou `pipeline_action.*`, verifique `eventType` ou `entity`.
+- **Mudou:** uma movimentação que deixa um playbook `REQUIRED` com passos contados pendentes envia `pipeline_playbook.skipped` além do seu `pipeline_record.stage_changed`, com o mesmo `timestamp`.
+- **Novo:** o trigger `PLAYBOOK_ACTIVITY`, em `pipeline_playbook.completed` e `pipeline_playbook.ended` quando o Bridge contou uma atividade de um Usuário do Bridge ou uma resposta de um contato.
+- **Novo:** `playbook` em cada registro de pipeline da API, `null` quando o registro está fechado ou a sua etapa não tem playbook, e um `playbookSkipReason` opcional em uma movimentação, guardado com os passos pulados. Uma movimentação pela API nunca é recusada por ter passos pendentes.
+
+Consulte [Eventos de playbooks](/pt-br/webhooks/pipeline-records#playbook-events) e [Mova, feche e reabra](/pt-br/guides/pipeline-records#move-close-and-reopen).
+
+---
+
 <a id="close-reasons-per-stage-and-relocated-pipeline-records"></a>
 
 ## Motivos de fechamento por etapa e registros de pipeline realocados
