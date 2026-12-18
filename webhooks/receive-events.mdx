@@ -9,7 +9,7 @@ A webhook receiver has two jobs: accept an authenticated event quickly, then pro
 ## Receive → verify → persist → acknowledge
 
 1. Read the request body and headers.
-2. Verify the webhook API key, canonical HMAC and timestamp policy with [the verifier](/webhooks/verifying-signatures).
+2. Verify the canonical HMAC, the timestamp policy and, for destinations that have one, the webhook API key with [the verifier](/webhooks/verifying-signatures).
 3. Atomically store the verified event in a durable inbox, or confirm that this exact event is already there.
 4. Return a `2xx` response promptly. Process stored events in a worker and make each business action idempotent.
 
@@ -17,7 +17,7 @@ Return success only after durable acceptance. If storage is unavailable, return 
 
 ## Retry behavior
 
-The current sender makes up to **three HTTP attempts** for one delivery operation. It waits **one second**, then **two seconds**, before the remaining attempts. Any `2xx` response stops those attempts. A non-`2xx` response, a connection failure or a request exception can trigger the next attempt. The default socket timeout is **10 seconds** per attempt; acknowledge in a few seconds rather than relying on a 30-second allowance.
+The current sender makes up to **three HTTP attempts** for one delivery operation. It waits **one second**, then **two seconds**, before the remaining attempts. Any `2xx` response stops those attempts. A non-`2xx` response, a connection failure or a request exception can trigger the next attempt. Bridge does not follow redirects: a `3xx` response counts as a failed attempt, so configure the final HTTPS address. The default socket timeout is **10 seconds** per attempt; acknowledge in a few seconds rather than relying on a 30-second allowance.
 
 The payload, signature and timestamp headers are reused within that delivery operation. These three attempts bound one send operation. The same event can arrive more than once, for example when an upstream event is delivered again: deduplicate it as described in [Duplicates and event identity](#duplicates-and-event-identity). Do not rely on a `Retry-After` response header to set Bridge's retry timing.
 
@@ -69,7 +69,7 @@ class SQLiteInbox:
         return inserted
 
 
-def make_wsgi_app(inbox, webhook_api_key, client_secret):
+def make_wsgi_app(inbox, webhook_api_key, signing_secret):
     """Verify, commit an inbox record, then acknowledge; workers process it later."""
     def app(environ, start_response):
         if environ.get("REQUEST_METHOD") != "POST":
@@ -85,7 +85,7 @@ def make_wsgi_app(inbox, webhook_api_key, client_secret):
                 "x-bridge-signature": environ.get("HTTP_X_BRIDGE_SIGNATURE", ""),
                 "x-bridge-timestamp": environ.get("HTTP_X_BRIDGE_TIMESTAMP", ""),
             }
-            event = verify_webhook(raw_body, headers, webhook_api_key, client_secret)
+            event = verify_webhook(raw_body, headers, webhook_api_key, signing_secret)
             inbox.accept(event)  # A duplicate exact event is also acknowledged.
         except (VerificationError, ValueError):
             status, body = "400 Bad Request", b'{"accepted":false}'
@@ -99,7 +99,7 @@ def make_wsgi_app(inbox, webhook_api_key, client_secret):
 
 ```
 
-Create the WSGI application in your server configuration:
+Create the WSGI application in your server configuration. Set `BRIDGE_WEBHOOK_API_KEY` only when your destination has a webhook API key:
 
 ```python
 import os
@@ -108,8 +108,8 @@ from bridge_webhooks import SQLiteInbox, make_wsgi_app
 
 application = make_wsgi_app(
     SQLiteInbox(os.environ["WEBHOOK_INBOX_PATH"]),
-    os.environ["BRIDGE_WEBHOOK_API_KEY"],
-    os.environ["BRIDGE_WEBHOOK_CLIENT_SECRET"],
+    os.environ.get("BRIDGE_WEBHOOK_API_KEY"),
+    os.environ["BRIDGE_WEBHOOK_SIGNING_SECRET"],
 )
 ```
 
@@ -127,6 +127,6 @@ Do not require a universal `version` field in every event envelope. For the supp
 
 ## Check the receiver before launch
 
-Verify the provided signature vector, a changed payload, a wrong API key, expired and future timestamps, duplicate delivery after a process restart, storage failure, and two distinct payloads sharing an ID. A re-timestamped replay of a previously signed payload demonstrates why the durable inbox is needed in addition to the timestamp check.
+Verify the provided signature vector, the rotation header with each signing secret, a changed payload, a wrong API key, expired and future timestamps, duplicate delivery after a process restart, storage failure, and two distinct payloads sharing an ID. A re-timestamped replay of a previously signed payload demonstrates why the durable inbox is needed in addition to the timestamp check.
 
-Use Bridge's console test webhook to validate the connection and configured credentials after deploying your receiver. A successful test demonstrates the callback path; it does not establish delivery or ordering guarantees for every business event.
+Use **Send a test event** in the console to validate the connection and your signing secret after deploying your receiver. A successful test demonstrates the callback path; it does not establish delivery or ordering guarantees for every business event.

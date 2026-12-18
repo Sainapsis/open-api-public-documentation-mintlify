@@ -11,6 +11,22 @@ keywords: ["histórico de alterações", "mudança incompatível", "descontinua�
 
 Mudanças que afetam as chamadas que você já faz, das mais recentes para as mais antigas. Alterações aditivas, como um novo endpoint ou campo opcional, não são listadas aqui, exceto quando substituem algo que será removido; elas aparecem na referência da [API REST](/pt-br/api-reference/health/verificar-integridade) quando são disponibilizadas.
 
+<a id="webhook-signing-secret-and-rotation"></a>
+
+## Segredo de assinatura de webhooks e rotação
+
+O Bridge agora gera o segredo de assinatura dos webhooks e permite rotacioná-lo no console administrativo.
+
+- **Mudou:** na primeira vez que você salva um destino, o Bridge gera o segredo de assinatura e o mostra uma única vez. Um destino configurado antes desta mudança mantém o segredo atual até você rotacioná-lo.
+- **Mudou:** durante as 24 horas após uma rotação, `X-Bridge-Signature` traz duas entradas separadas por vírgula, `sha256=<nova>,sha256=<anterior>`. Um verificador que aceita uma única entrada `sha256=` rejeita essas requisições: atualize-o antes de rotacionar o segredo de assinatura.
+- **Mudou:** `X-Bridge-API-Key` só é enviado aos destinos configurados com uma API key de webhook antes desta mudança. Os destinos novos não o recebem, então trate a verificação da API key como opcional.
+- **Mudou:** uma resposta `3xx` não é seguida e conta como tentativa com falha.
+- **Corrigido:** o body da requisição é exatamente a string assinada, então um HMAC do body bruto gera o mesmo digest que a serialização canônica.
+
+Veja [Rotação do segredo de assinatura](/pt-br/webhooks/verifying-signatures#signing-secret-rotation) e [Configure webhooks](/pt-br/webhooks/configuration).
+
+---
+
 <a id="playbooks-in-pipeline-records"></a>
 
 ## Playbooks nos registros de pipeline

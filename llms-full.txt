@@ -17,7 +17,7 @@ Read these public sources directly by HTTP; no MCP configuration or Bridge crede
 - For a complete workflow, start with the task guides: /guides/first-conversation, /guides/send-attachments, /guides/send-template, /guides/agent-outbound, /guides/pagination, /guides/pipeline-records, /guides/identifiers and /guides/responses. Read the endpoint contract as well as the recipe. Outbound requires an existing Contact, but does not require creating a separate Conversation first.
 - Pipeline records are created only for an existing Contact (never upserted). POST /records, /move and /reopen require Idempotency-Key; PATCH, move and reopen take an optional expectedRevision in the body. Stage actions run every time a record enters a stage, including records created in bulk. Use /guides/pipeline-records and /webhooks/pipeline-records.
 - forceSend=true permits reuse of an existing active conversation; it does not create a fresh one by ignoring it and it is not idempotency. Recovery of a released recoverable conversation can occur even with false. The LeadScout and Agents outbound routes have different line-selection and controller checks; use /guides/agent-outbound.
-- For webhook HMAC, follow /webhooks/verifying-signatures exactly: the Python JSON serialization with sorted keys is signed; X-Bridge-Timestamp is not included in that signature. Do not claim a signed timestamp, raw-body signing, exactly-once delivery or a global event order. Use /webhooks/receive-events for durable acceptance and duplicates.
+- For webhook HMAC, follow /webhooks/verifying-signatures exactly: the Python JSON serialization with sorted keys is signed, and the request body is exactly that string; X-Bridge-Timestamp is not included in that signature. For 24 hours after a signing secret rotation X-Bridge-Signature carries two comma-separated entries, the new one first; a receiver accepts either. X-Bridge-API-Key is sent only to destinations configured with a webhook API key before Bridge generated the signing secret. Do not claim a signed timestamp, exactly-once delivery or a global event order. Use /webhooks/receive-events for durable acceptance and duplicates.
 - A 201 message response, 202 handoff or 202 Custom Connections response is not a provider delivery receipt. Do not invent a polling endpoint from messageId, trackingId or requestId. REST validation parsing must tolerate the compatibility difference explained in /error-codes.
 - The documentation is available in English (existing root URLs), Spanish (/es/) and Brazilian Portuguese (/pt-br/). Prefer the reader's language when a localized page exists, but preserve the API's exact field names, enums, routes, authentication and examples. Translations describe the same API; they do not introduce regional API hosts or behaviors.
 - For coding-assistant setup, use /connect-your-agent, /es/connect-your-agent or /pt-br/connect-your-agent. The Bridge documentation MCP server reads published documentation and has a separate optional feedback tool. Connecting it does not connect the coding assistant to a customer workspace or authorize live business requests.
@@ -349,7 +349,7 @@ Every request to the **REST Integrations API** at `https://api-connect-us.bridge
 | Integration surface | Credential handling |
 | --- | --- |
 | REST Integrations API | Server-side `x-api-key` sent to `https://api-connect-us.bridge.new`. |
-| Webhooks | Your receiver checks the configured webhook API key, HMAC signature and freshness policy. Follow [Verify signatures](https://docs.bridge.new/webhooks/verifying-signatures.md). |
+| Webhooks | Your receiver checks the HMAC signature with the signing secret and the freshness policy, plus the webhook API key on destinations configured with one. Follow [Verify signatures](https://docs.bridge.new/webhooks/verifying-signatures.md). |
 | Custom Connections | Browser-side public `captureKey` and reCAPTCHA; no authentication header. Follow its [integration guide](https://docs.bridge.new/lead-capture/integration.md). |
 
 **Note**
@@ -2550,6 +2550,20 @@ Changes to the Bridge API that affect your integration, newest first.
 
 Changes that affect the calls you already make, newest first. Additive changes — a new endpoint, a new optional field — are not listed here unless they replace something being removed; they appear in the [REST API](https://docs.bridge.new/api-reference/health/health-check.md) reference when they ship.
 
+## Webhook signing secret and rotation
+
+Bridge now generates the webhook signing secret and lets you rotate it in the Admin Console.
+
+- **Changed:** the first time you save a destination, Bridge generates its signing secret and shows it once. A destination configured before this change keeps its current secret until you rotate it.
+- **Changed:** for 24 hours after a rotation, `X-Bridge-Signature` carries two comma-separated entries, `sha256=<new>,sha256=<previous>`. A verifier that accepts a single `sha256=` entry only rejects those requests: update it before you rotate the signing secret.
+- **Changed:** `X-Bridge-API-Key` is sent only to destinations configured with a webhook API key before this change. New destinations do not receive it, so treat the API key check as optional.
+- **Changed:** a `3xx` answer is not followed and counts as a failed attempt.
+- **Fixed:** the request body is exactly the signed string, so an HMAC of the raw body gives the same digest as the canonical serialization.
+
+See [Signing secret rotation](https://docs.bridge.new/webhooks/verifying-signatures.md#signing-secret-rotation) and [Configure webhooks](https://docs.bridge.new/webhooks/configuration.md).
+
+---
+
 ## Playbooks in pipeline records
 
 A stage can now have a playbook: the steps Bridge Users follow while a record is in that stage. In `pipeline_records` webhooks (`v1`) and in the pipeline records API, Bridge reports how each cycle of a playbook ends.
@@ -2730,7 +2744,7 @@ Use the [REST Integrations API](https://docs.bridge.new/credentials.md) when you
 
 ### Configure and test the callback
 
-    Enter the URL, webhook API key and client secret in the [Bridge Admin Console](https://docs.bridge.new/webhooks/configuration.md). Check the test callback before enabling your business workflow.
+    Enter the HTTPS destination in the [Bridge Admin Console](https://docs.bridge.new/webhooks/configuration.md) and store the signing secret Bridge generates. Send a test event before enabling your business workflow.
   
 
 ```mermaid
@@ -2740,7 +2754,7 @@ sequenceDiagram
     participant I as Durable inbox
     participant W as Your worker
     B->>R: POST JSON event and authentication headers
-    R->>R: Verify API key, HMAC and freshness policy
+    R->>R: Verify HMAC and freshness policy
     R->>I: Commit verified event or confirm exact duplicate
     I-->>R: Durable acceptance
     R-->>B: 2xx acknowledgement
@@ -2752,11 +2766,11 @@ sequenceDiagram
 
 | Header | Purpose |
 | --- | --- |
-| `X-Bridge-API-Key` | Webhook API key configured for this callback. Compare it with your expected value. |
-| `X-Bridge-Signature` | `sha256=` plus HMAC-SHA256 of Bridge's canonical event representation, using your webhook client secret. |
+| `X-Bridge-Signature` | `sha256=` plus HMAC-SHA256 of Bridge's canonical event representation, using your signing secret. During the 24 hours after a rotation it carries two comma-separated entries, the new one first. |
 | `X-Bridge-Timestamp` | Unix seconds for a receiver freshness check. The HMAC does **not** include this header. |
+| `X-Bridge-API-Key` | Only for destinations configured with a webhook API key before Bridge generated the signing secret. Compare it with your expected value. |
 
-These webhook credentials are separate from the REST API's `x-api-key` and the browser's Custom Connections `captureKey`. Keep the webhook client secret on your server.
+These webhook credentials are separate from the REST API's `x-api-key` and the browser's Custom Connections `captureKey`. Keep the signing secret on your server.
 
 ## What an acknowledgement means
 
@@ -2772,17 +2786,17 @@ Do not assume exactly-once delivery, a global event order, or a public replay en
 
 Source: https://docs.bridge.new/webhooks/verifying-signatures
 
-Verify the webhook API key and the exact HMAC representation used by Bridge, then deduplicate accepted events.
+Verify the HMAC signature Bridge sends with every webhook, accept both signatures during a secret rotation, then deduplicate accepted events.
 
-Verify each request before accepting it into your system. Use the **webhook** API key and client secret configured for this callback; these are separate from your REST Integrations API key.
+Verify each request before accepting it into your system. Use the **signing secret** of this callback; it is separate from your REST Integrations API key. Bridge generates the signing secret and shows it once in the console. Destinations configured before Bridge generated the secret call it the client secret; it works the same way.
 
 ## Authentication headers
 
 | Header | Check |
 | --- | --- |
-| `X-Bridge-API-Key` | Constant-time comparison with the webhook API key you configured |
-| `X-Bridge-Signature` | `sha256=` followed by the lowercase HMAC-SHA256 hex digest |
+| `X-Bridge-Signature` | One or two `sha256=` entries separated by a comma, each followed by a lowercase HMAC-SHA256 hex digest. Accept the request when any entry matches. |
 | `X-Bridge-Timestamp` | Unix seconds within your accepted freshness window; the example allows five minutes in either direction |
+| `X-Bridge-API-Key` | Sent only to destinations configured with a webhook API key before Bridge generated the signing secret. If you configured one, compare it in constant time. Destinations created with a generated signing secret do not receive this header. |
 
 Header names are case-insensitive.
 
@@ -2794,17 +2808,31 @@ Bridge builds the HMAC input from the JSON event using the Python expression bel
 json.dumps(event, sort_keys=True).encode("utf-8")
 ```
 
-This sorts object keys recursively, preserves array order, escapes non-ASCII characters, and uses Python's default spaces after commas and colons. It does not append a newline. The key is the client secret encoded as UTF-8. This is a Python JSON serialization convention, not RFC 8785 / JCS.
+This sorts object keys recursively, preserves array order, escapes non-ASCII characters, and uses Python's default spaces after commas and colons. It does not append a newline. The key is the signing secret encoded as UTF-8. This is a Python JSON serialization convention, not RFC 8785 / JCS.
 
-Do not replace it with a digest of arbitrary raw request bytes, compact JSON, a generic JavaScript `JSON.stringify`, or a timestamp-prefixed string. Whitespace, Unicode escaping and number formatting can change the HMAC input even when the parsed object looks equivalent. Use the Python verifier below or test another implementation against the vector before connecting it.
+The request body is exactly this string. An HMAC of the raw request bytes therefore gives the same digest, as long as nothing between Bridge and your code rewrites the body. Rebuilding the string from the parsed object, as the verifier below does, gives the same result even when a proxy reformats the JSON. Do not use compact JSON, a generic JavaScript `JSON.stringify`, or a timestamp-prefixed string: whitespace, Unicode escaping and number formatting change the HMAC input even when the parsed object looks equivalent. Use the Python verifier below or test another implementation against the vector before connecting it.
 
 **Warning**
 
-  The current HMAC input contains the event JSON only. **`X-Bridge-Timestamp` is not included in the signature.** Check freshness, but do not treat the timestamp alone as cryptographic replay protection: a previously valid payload and signature can be presented with a different timestamp. Authenticate the webhook API key and use a durable inbox and idempotent business processing as described in [Receive events](https://docs.bridge.new/webhooks/receive-events.md).
+  The current HMAC input contains the event JSON only. **`X-Bridge-Timestamp` is not included in the signature.** Check freshness, but do not treat the timestamp alone as cryptographic replay protection: a previously valid payload and signature can be presented with a different timestamp. Use a durable inbox and idempotent business processing as described in [Receive events](https://docs.bridge.new/webhooks/receive-events.md).
+
+## Signing secret rotation
+
+When the signing secret is rotated in the console, Bridge shows the new secret once and keeps the previous one valid for **24 hours**. During that window `X-Bridge-Signature` carries one signature per secret, the new one first:
+
+```http
+X-Bridge-Signature: sha256=<signature with the new secret>,sha256=<signature with the previous secret>
+```
+
+Split the header on commas and accept the request when any entry matches the secret your receiver holds. Your receiver keeps working with the previous secret until you install the new one; after the window only the new signature is sent. Rotating again before the window ends replaces the previous secret immediately, so a receiver still holding the oldest secret fails from that moment. Do not compare the whole header as a single string.
+
+**Warning**
+
+  A verifier copied from an earlier version of this page accepts a single `sha256=` entry only and rejects the request while two signatures are sent. Update it before you rotate the signing secret, or deliveries to your endpoint fail until the 24-hour window ends.
 
 ## Python verifier
 
-Save this as `bridge_webhooks.py`. It returns the verified parsed object so downstream code uses the same interpretation that was authenticated. Secrets should come from server-side environment variables or your secret store.
+Save this as `bridge_webhooks.py`. It returns the verified parsed object so downstream code uses the same interpretation that was authenticated. Secrets should come from server-side environment variables or your secret store. Pass `None` as `webhook_api_key` when your destination has no webhook API key.
 
 ```python
 import hashlib
@@ -2834,17 +2862,27 @@ def _unique_object(pairs):
     return result
 
 
-def verify_webhook(raw_body, headers, webhook_api_key, client_secret, *, now=None, tolerance=300):
-    headers = {key.lower(): value for key, value in headers.items()}
-    received_key = headers.get("x-bridge-api-key", "")
-    if not received_key or not webhook_api_key or not client_secret:
-        raise VerificationError("Missing webhook credentials")
-    if not hmac.compare_digest(received_key.encode("utf-8"), webhook_api_key.encode("utf-8")):
-        raise VerificationError("Invalid webhook API key")
-
-    received_signature = headers.get("x-bridge-signature", "")
-    if not re.fullmatch(r"sha256=[0-9a-f]{64}", received_signature):
+def _received_signatures(header_value):
+    # One entry, or two while a rotated signing secret is still valid.
+    entries = header_value.split(",")
+    if not 1 <= len(entries) <= 2:
         raise VerificationError("Invalid signature format")
+    for entry in entries:
+        if not re.fullmatch(r"sha256=[0-9a-f]{64}", entry):
+            raise VerificationError("Invalid signature format")
+    return entries
+
+
+def verify_webhook(raw_body, headers, webhook_api_key, signing_secret, *, now=None, tolerance=300):
+    headers = {key.lower(): value for key, value in headers.items()}
+    if not signing_secret:
+        raise VerificationError("Missing signing secret")
+    if webhook_api_key:
+        received_key = headers.get("x-bridge-api-key", "")
+        if not hmac.compare_digest(received_key.encode("utf-8"), webhook_api_key.encode("utf-8")):
+            raise VerificationError("Invalid webhook API key")
+
+    received_signatures = _received_signatures(headers.get("x-bridge-signature", ""))
     timestamp = headers.get("x-bridge-timestamp", "")
     if not re.fullmatch(r"[0-9]+", timestamp):
         raise VerificationError("Invalid timestamp")
@@ -2859,15 +2897,16 @@ def verify_webhook(raw_body, headers, webhook_api_key, client_secret, *, now=Non
     if not isinstance(event, dict):
         raise VerificationError("Expected a JSON object")
     expected = "sha256=" + hmac.new(
-        client_secret.encode("utf-8"), canonical_payload(event), hashlib.sha256
+        signing_secret.encode("utf-8"), canonical_payload(event), hashlib.sha256
     ).hexdigest()
-    if not hmac.compare_digest(expected, received_signature):
+    matches = [hmac.compare_digest(expected, received) for received in received_signatures]
+    if not any(matches):
         raise VerificationError("Invalid webhook signature")
     return event
 
 ```
 
-The five-minute window is receiver policy; keep your server clock synchronized. The verifier also rejects ambiguous duplicate JSON keys. Do not disable authentication when debugging a mismatch: check the configured webhook credentials and compare the canonical input against the fixture below.
+The five-minute window is receiver policy; keep your server clock synchronized. The verifier also rejects ambiguous duplicate JSON keys. Do not disable authentication when debugging a mismatch: check the configured signing secret and compare the canonical input against the fixture below.
 
 ## Reproducible signature vector
 
@@ -2875,10 +2914,12 @@ These values are synthetic fixtures, not live credentials or an event to send to
 
 | Value | Fixture |
 | --- | --- |
-| Client secret | `bridge-docs-test-secret` |
-| Webhook API key | `bridge-docs-test-key` |
+| Signing secret | `bridge-docs-test-secret` |
+| Previous signing secret, during a rotation | `bridge-docs-previous-test-secret` |
+| Webhook API key, legacy destinations only | `bridge-docs-test-key` |
 | Timestamp header | `1800000000` |
 | Expected signature | `sha256=5536c29fd98baab6ffe46dd9517adb185b32202864cbb5a76146172fc0b39423` |
+| Expected header during a rotation | `sha256=5536c29fd98baab6ffe46dd9517adb185b32202864cbb5a76146172fc0b39423,sha256=92dee2a13edf52bb563649b2135bb3996144593f50af57bb9451cb7eb4128515` |
 
 Event object:
 
@@ -2907,7 +2948,7 @@ Exact signed JSON string (the `\u` sequences below are literal ASCII backslashes
 {"entity": "contact", "eventId": "evt_docs_001", "eventType": "contact.updated", "payload": {"active": true, "count": 2, "name": "Jos\u00e9", "tags": ["caf\u00e9", "one"]}, "timestamp": "2026-01-01T00:00:00Z", "workspaceId": "ws_docs"}
 ```
 
-Changing a field must fail verification. Changing only input key order or sending literal Unicode instead of JSON Unicode escapes must still verify after parsing and rebuilding the same canonical representation.
+Changing a field must fail verification. Changing only input key order or sending literal Unicode instead of JSON Unicode escapes must still verify after parsing and rebuilding the same canonical representation. The rotation header must verify with either signing secret.
 
 ## After verification
 
@@ -2926,7 +2967,7 @@ A webhook receiver has two jobs: accept an authenticated event quickly, then pro
 ## Receive → verify → persist → acknowledge
 
 1. Read the request body and headers.
-2. Verify the webhook API key, canonical HMAC and timestamp policy with [the verifier](https://docs.bridge.new/webhooks/verifying-signatures.md).
+2. Verify the canonical HMAC, the timestamp policy and, for destinations that have one, the webhook API key with [the verifier](https://docs.bridge.new/webhooks/verifying-signatures.md).
 3. Atomically store the verified event in a durable inbox, or confirm that this exact event is already there.
 4. Return a `2xx` response promptly. Process stored events in a worker and make each business action idempotent.
 
@@ -2934,7 +2975,7 @@ Return success only after durable acceptance. If storage is unavailable, return 
 
 ## Retry behavior
 
-The current sender makes up to **three HTTP attempts** for one delivery operation. It waits **one second**, then **two seconds**, before the remaining attempts. Any `2xx` response stops those attempts. A non-`2xx` response, a connection failure or a request exception can trigger the next attempt. The default socket timeout is **10 seconds** per attempt; acknowledge in a few seconds rather than relying on a 30-second allowance.
+The current sender makes up to **three HTTP attempts** for one delivery operation. It waits **one second**, then **two seconds**, before the remaining attempts. Any `2xx` response stops those attempts. A non-`2xx` response, a connection failure or a request exception can trigger the next attempt. Bridge does not follow redirects: a `3xx` response counts as a failed attempt, so configure the final HTTPS address. The default socket timeout is **10 seconds** per attempt; acknowledge in a few seconds rather than relying on a 30-second allowance.
 
 The payload, signature and timestamp headers are reused within that delivery operation. These three attempts bound one send operation. The same event can arrive more than once, for example when an upstream event is delivered again: deduplicate it as described in [Duplicates and event identity](https://docs.bridge.new/webhooks/receive-events.md#duplicates-and-event-identity). Do not rely on a `Retry-After` response header to set Bridge's retry timing.
 
@@ -2986,7 +3027,7 @@ class SQLiteInbox:
         return inserted
 
 
-def make_wsgi_app(inbox, webhook_api_key, client_secret):
+def make_wsgi_app(inbox, webhook_api_key, signing_secret):
     """Verify, commit an inbox record, then acknowledge; workers process it later."""
     def app(environ, start_response):
         if environ.get("REQUEST_METHOD") != "POST":
@@ -3002,7 +3043,7 @@ def make_wsgi_app(inbox, webhook_api_key, client_secret):
                 "x-bridge-signature": environ.get("HTTP_X_BRIDGE_SIGNATURE", ""),
                 "x-bridge-timestamp": environ.get("HTTP_X_BRIDGE_TIMESTAMP", ""),
             }
-            event = verify_webhook(raw_body, headers, webhook_api_key, client_secret)
+            event = verify_webhook(raw_body, headers, webhook_api_key, signing_secret)
             inbox.accept(event)  # A duplicate exact event is also acknowledged.
         except (VerificationError, ValueError):
             status, body = "400 Bad Request", b'{"accepted":false}'
@@ -3016,7 +3057,7 @@ def make_wsgi_app(inbox, webhook_api_key, client_secret):
 
 ```
 
-Create the WSGI application in your server configuration:
+Create the WSGI application in your server configuration. Set `BRIDGE_WEBHOOK_API_KEY` only when your destination has a webhook API key:
 
 ```python
 import os
@@ -3025,8 +3066,8 @@ from bridge_webhooks import SQLiteInbox, make_wsgi_app
 
 application = make_wsgi_app(
     SQLiteInbox(os.environ["WEBHOOK_INBOX_PATH"]),
-    os.environ["BRIDGE_WEBHOOK_API_KEY"],
-    os.environ["BRIDGE_WEBHOOK_CLIENT_SECRET"],
+    os.environ.get("BRIDGE_WEBHOOK_API_KEY"),
+    os.environ["BRIDGE_WEBHOOK_SIGNING_SECRET"],
 )
 ```
 
@@ -3044,9 +3085,9 @@ Do not require a universal `version` field in every event envelope. For the supp
 
 ## Check the receiver before launch
 
-Verify the provided signature vector, a changed payload, a wrong API key, expired and future timestamps, duplicate delivery after a process restart, storage failure, and two distinct payloads sharing an ID. A re-timestamped replay of a previously signed payload demonstrates why the durable inbox is needed in addition to the timestamp check.
+Verify the provided signature vector, the rotation header with each signing secret, a changed payload, a wrong API key, expired and future timestamps, duplicate delivery after a process restart, storage failure, and two distinct payloads sharing an ID. A re-timestamped replay of a previously signed payload demonstrates why the durable inbox is needed in addition to the timestamp check.
 
-Use Bridge's console test webhook to validate the connection and configured credentials after deploying your receiver. A successful test demonstrates the callback path; it does not establish delivery or ordering guarantees for every business event.
+Use **Send a test event** in the console to validate the connection and your signing secret after deploying your receiver. A successful test demonstrates the callback path; it does not establish delivery or ordering guarantees for every business event.
 
 ---
 
@@ -3054,10 +3095,10 @@ Use Bridge's console test webhook to validate the connection and configured cred
 
 Source: https://docs.bridge.new/webhooks/configuration
 
-Configure a callback URL, webhook credentials and event subscriptions in the Bridge Admin Console.
+Configure an HTTPS destination, store its signing secret and choose event subscriptions in the Bridge Admin Console.
 
 You can manage all webhook settings directly from the [Bridge Admin Console](https://admin.bridge.new).  
-This includes defining your webhook endpoint, authentication keys, and choosing which features (event families) to subscribe to. You subscribe to a whole feature at a chosen version, and receive every event type of that feature; you cannot pick individual event types.
+This includes defining your webhook endpoint, storing the signing secret Bridge generates for it, and choosing which features (event families) to subscribe to. You subscribe to a whole feature and receive every event type of that feature; you cannot pick individual event types.
 
 ---
 
@@ -3067,13 +3108,16 @@ Follow these steps to configure your webhook in the Bridge Admin Console:
 
 1. **Log in** to your Bridge Admin Console.
 2. Navigate to **Developers → Webhooks**.
-3. Provide the following details and click **Verify and save**:
-   - **Callback URL:** The full HTTPS URL of your endpoint.
-   - **Bridge-API-Key:** Sent in the `X-Bridge-API-Key` header of every webhook, so your receiver can check that the request comes from your configuration.
-   - **Client Secret:** Used to generate and verify webhook signatures (HMAC-SHA256).
+3. Under **Where events are sent**, enter the **Destination endpoint**: the full HTTPS URL of your endpoint. The payload version is `v1`.
+4. Under **Which events**, turn on each feature you need; at least one must stay on. Each feature delivers all of its event types, listed below. To stop every event, use **Remove destination**.
+5. Click **Save configuration**. Bridge validates the address on the server: it must use `https://`, must not include a user or a password, and its host must resolve only to public internet addresses. Private, loopback and link-local addresses are rejected. Enter an internationalized domain in its punycode form (`xn--…`).
+6. The first time you save a destination, Bridge generates its **signing secret** and shows it once. Copy or download it, store it in your secret manager, then click **I have stored it**. Bridge cannot show it again; if it is lost, rotate it.
 
-   Bridge sends a [verification request](https://docs.bridge.new/webhooks/configuration.md#verifying-your-configuration) to the URL first, and saves these details only if your endpoint accepts it.
-4. Find each feature you need in the **CRM Connected Features** or the **Custom Integration Features** section, choose its **Version** and set its **Subscribe** to **Custom Webhook**, then click **Save changes**. Each subscribed feature delivers all of its event types, listed below.
+Your receiver uses the signing secret to [verify the signature](https://docs.bridge.new/webhooks/verifying-signatures.md) of every request. Bridge does not send a verification request when you save; use [Send a test event](https://docs.bridge.new/webhooks/configuration.md#verifying-your-configuration) once your receiver is deployed.
+
+**Note**
+
+  Destinations configured before Bridge generated the signing secret keep their client secret and their webhook API key. Bridge keeps sending the `X-Bridge-API-Key` header to them, including after you change the address or the events, until the destination is removed. New destinations do not receive that header.
 
 ---
 
@@ -3192,27 +3236,13 @@ Receive notifications when LeadScout sessions are created, change stage or are d
 
 ## Verifying Your Configuration
 
-When you click **Verify and save**, Bridge sends a **verification request** to your endpoint **before** saving anything. If your endpoint does not answer with a `2xx` status, the configuration is not saved and the console shows an error.
+After saving, use **Send a test event**: choose the **Event type**, review the example payload and click **Send test event**. The test event is signed and carries the same headers as any other webhook. Its payload contains sample data only, and its `eventId` starts with `test_`, so your receiver can recognise it and acknowledge it with `2xx` without running your business processing.
 
-The verification request is signed and carries the same headers as any other webhook. Its body uses the common envelope with `eventType` `webhook.verification`, `eventId` `test_verification` and `entity` `webhook_config`. Recognise it by its `eventType` and acknowledge it with `2xx` without running your business processing:
-
-```json
-{
-  "eventId": "test_verification",
-  "eventType": "webhook.verification",
-  "entity": "webhook_config",
-  "workspaceId": "ws_123",
-  "timestamp": "2026-01-15T10:30:00.000000+00:00",
-  "payload": {
-    "message": "This is a test webhook to verify your configuration",
-    "verificationType": "initial_setup"
-  }
-}
-```
+The button is available once the destination is saved and while there are no unsaved changes.
 
 Your endpoint must respond with:
 
-- **HTTP Status Code:** `200–299`
+- **HTTP Status Code:** `200–299`. Redirects are not followed: a `3xx` response fails the test.
 - **Content-Type:** `application/json` (optional)
 - **Response Time:** acknowledge promptly after durable acceptance. The sender uses a default 10-second socket timeout per HTTP attempt; do not rely on a 30-second allowance. See [retry behavior](https://docs.bridge.new/webhooks/receive-events.md#retry-behavior).
 
@@ -3222,11 +3252,12 @@ Your endpoint must respond with:
 
 You can manage your webhook configuration anytime from the console:
 
-| Action             | Description                                                         |
-| ------------------ | ------------------------------------------------------------------- |
-| **Edit**           | Change the Callback URL, Bridge-API-Key or Client Secret and click **Verify and save**. Saving replaces all three with the values in the form, client secret included, after a new verification request |
-| Stop a feature     | Set the feature's **Subscribe** column to **Unsubscribed** and click **Save changes**. It stops every event type of that feature; the rest of the configuration stays |
-| **Remove subscription** | Permanently remove the webhook configuration: URL, credentials and subscriptions |
+| Action | Description |
+| --- | --- |
+| **Change the address or the events** | Edit the **Destination endpoint** or the feature toggles and click **Save configuration**. The signing secret does not change. |
+| **Rotate signing secret** | Bridge generates a new signing secret and shows it once. The previous one stays valid for 24 hours, and every request carries [both signatures](https://docs.bridge.new/webhooks/verifying-signatures.md#signing-secret-rotation) until then. Rotating again within that window ends the previous secret immediately. |
+| **Discard changes** | Return the form to the saved configuration. |
+| **Remove destination** | Bridge stops sending events. The selected events, the signing secret and any webhook API key are removed. Saving a destination again generates a new signing secret. |
 
 ---
 
@@ -7233,7 +7264,7 @@ Toda solicitud a la **API REST de integraciones** en `https://api-connect-us.bri
 | Tipo de integración | Manejo de credenciales |
 | --- | --- |
 | API REST de integraciones | `x-api-key` desde el servidor, enviada a `https://api-connect-us.bridge.new`. |
-| Webhooks | Tu receptor comprueba la clave de API del webhook configurada, la firma HMAC y la política de vigencia. Sigue la guía para [verificar firmas](https://docs.bridge.new/es/webhooks/verifying-signatures.md). |
+| Webhooks | Tu receptor comprueba la firma HMAC con el secreto de firma y la política de vigencia, y la clave de API del webhook en los destinos configurados con una. Sigue la guía para [verificar firmas](https://docs.bridge.new/es/webhooks/verifying-signatures.md). |
 | Custom Connections | `captureKey` pública y reCAPTCHA desde el navegador; sin encabezado de autenticación. Sigue su [guía de integración](https://docs.bridge.new/es/lead-capture/integration.md). |
 
 **Nota**
@@ -9442,6 +9473,20 @@ Cambios de la API de Bridge que afectan tu integración, del más reciente al m�
 
 Aquí se muestran los cambios que afectan las llamadas que ya haces, del más reciente al más antiguo. Los cambios aditivos —un endpoint nuevo o un campo opcional nuevo— no se incluyen salvo que reemplacen algo que se retirará; aparecen en la [referencia de la API REST](https://docs.bridge.new/es/api-reference/health/comprobar-estado.md) cuando se publican.
 
+## Secreto de firma de webhooks y rotación
+
+Bridge ahora genera el secreto de firma de los webhooks y permite rotarlo en la consola de administración.
+
+- **Cambió:** la primera vez que guardas un destino, Bridge genera su secreto de firma y lo muestra una sola vez. Un destino configurado antes de este cambio conserva su secreto actual hasta que lo rotes.
+- **Cambió:** durante las 24 horas posteriores a una rotación, `X-Bridge-Signature` lleva dos entradas separadas por coma, `sha256=<nueva>,sha256=<anterior>`. Un verificador que acepta una sola entrada `sha256=` rechaza esas solicitudes: actualízalo antes de rotar el secreto de firma.
+- **Cambió:** `X-Bridge-API-Key` solo se envía a los destinos configurados con un API key de webhook antes de este cambio. Los destinos nuevos no lo reciben, así que trata la comprobación del API key como opcional.
+- **Cambió:** una respuesta `3xx` no se sigue y cuenta como un intento fallido.
+- **Corregido:** el body de la solicitud es exactamente la cadena firmada, así que un HMAC del body crudo da el mismo digest que la serialización canónica.
+
+Consulta [Rotación del secreto de firma](https://docs.bridge.new/es/webhooks/verifying-signatures.md#signing-secret-rotation) y [Configura los webhooks](https://docs.bridge.new/es/webhooks/configuration.md).
+
+---
+
 ## Playbooks en los registros de pipeline
 
 Ahora una etapa puede tener un playbook: los pasos que siguen los Usuarios de Bridge mientras un registro está en esa etapa. En los webhooks `pipeline_records` (`v1`) y en la API de registros de pipeline, Bridge informa cómo termina cada ciclo de un playbook.
@@ -9622,7 +9667,7 @@ Usa la [API REST de integraciones](https://docs.bridge.new/es/credentials.md) cu
 
 ### Configura y prueba la recepción
 
-    Introduce la URL, la clave de API del webhook y el secreto de cliente en la [consola de administración de Bridge](https://docs.bridge.new/es/webhooks/configuration.md). Comprueba el webhook de prueba antes de habilitar el flujo de negocio.
+    Introduce el destino HTTPS en la [consola de administración de Bridge](https://docs.bridge.new/es/webhooks/configuration.md) y guarda el secreto de firma que genera Bridge. Envía un evento de prueba antes de habilitar el flujo de negocio.
   
 
 ```mermaid
@@ -9632,7 +9677,7 @@ sequenceDiagram
     participant I as Bandeja de entrada duradera
     participant W as Tu proceso de trabajo
     B->>R: POST de un evento JSON y encabezados de autenticación
-    R->>R: Verifica la clave de API, el HMAC y la política de vigencia
+    R->>R: Verifica el HMAC y la política de vigencia
     R->>I: Guarda el evento verificado o confirma el duplicado exacto
     I-->>R: Aceptación duradera
     R-->>B: Confirmación 2xx
@@ -9645,11 +9690,11 @@ sequenceDiagram
 
 | Encabezado | Finalidad |
 | --- | --- |
-| `X-Bridge-API-Key` | Clave de API del webhook configurada para esta URL de recepción. Compárala con el valor esperado. |
-| `X-Bridge-Signature` | `sha256=` seguido del HMAC-SHA256 de la representación canónica del evento de Bridge, calculado con tu secreto de cliente del webhook. |
+| `X-Bridge-Signature` | `sha256=` seguido del HMAC-SHA256 de la representación canónica del evento de Bridge, calculado con tu secreto de firma. Durante las 24 horas siguientes a una rotación lleva dos entradas separadas por coma, primero la nueva. |
 | `X-Bridge-Timestamp` | Segundos Unix para comprobar la vigencia en el receptor. El HMAC **no** incluye este encabezado. |
+| `X-Bridge-API-Key` | Solo para destinos configurados con una clave de API del webhook antes de que Bridge generara el secreto de firma. Compárala con el valor esperado. |
 
-Estas credenciales de webhook son distintas de la `x-api-key` de la API REST y de la `captureKey` de Custom Connections usada en el navegador. Guarda el secreto de cliente del webhook en tu servidor.
+Estas credenciales de webhook son distintas de la `x-api-key` de la API REST y de la `captureKey` de Custom Connections usada en el navegador. Guarda el secreto de firma en tu servidor.
 
 ## Qué significa la confirmación de recepción
 
@@ -9665,17 +9710,17 @@ No asumas entrega exactamente una vez, un orden global de eventos ni un endpoint
 
 Source: https://docs.bridge.new/es/webhooks/verifying-signatures
 
-Verifica la clave de API del webhook y la representación HMAC exacta que usa Bridge; luego deduplica los eventos aceptados.
+Verifica la firma HMAC que Bridge envía con cada webhook, acepta las dos firmas durante una rotación del secreto y luego deduplica los eventos aceptados.
 
-Verifica cada solicitud antes de aceptarla en tu sistema. Usa la clave de API del **webhook** y el secreto de cliente configurados para esta URL de recepción: son distintos de la clave de la API REST de integraciones.
+Verifica cada solicitud antes de aceptarla en tu sistema. Usa el **secreto de firma** de esta URL de recepción: es distinto de la clave de la API REST de integraciones. Bridge genera el secreto de firma y lo muestra una sola vez en la consola. Los destinos configurados antes de que Bridge generara el secreto lo llaman secreto de cliente; funciona igual.
 
 ## Encabezados de autenticación
 
 | Encabezado | Comprobación |
 | --- | --- |
-| `X-Bridge-API-Key` | Comparación en tiempo constante con la clave de API del webhook que configuraste |
-| `X-Bridge-Signature` | `sha256=` seguido del resumen hexadecimal HMAC-SHA256 en minúsculas |
+| `X-Bridge-Signature` | Una o dos entradas `sha256=` separadas por coma, cada una seguida del resumen hexadecimal HMAC-SHA256 en minúsculas. Acepta la solicitud si cualquiera coincide. |
 | `X-Bridge-Timestamp` | Segundos Unix dentro de la ventana de vigencia aceptada; el ejemplo admite cinco minutos en ambas direcciones |
+| `X-Bridge-API-Key` | Solo se envía a los destinos configurados con una clave de API del webhook antes de que Bridge generara el secreto de firma. Si configuraste una, compárala en tiempo constante. Los destinos creados con un secreto de firma generado no reciben este encabezado. |
 
 Los nombres de los encabezados no distinguen mayúsculas y minúsculas.
 
@@ -9687,17 +9732,31 @@ Bridge construye la entrada del HMAC a partir del evento JSON con esta expresió
 json.dumps(event, sort_keys=True).encode("utf-8")
 ```
 
-Esto ordena recursivamente las claves de los objetos, conserva el orden de los arrays, escapa los caracteres no ASCII y usa los espacios predeterminados de Python después de comas y dos puntos. No agrega un salto de línea final. La clave es el secreto de cliente codificado en UTF-8. Es una convención de serialización JSON de Python, no RFC 8785 / JCS.
+Esto ordena recursivamente las claves de los objetos, conserva el orden de los arrays, escapa los caracteres no ASCII y usa los espacios predeterminados de Python después de comas y dos puntos. No agrega un salto de línea final. La clave es el secreto de firma codificado en UTF-8. Es una convención de serialización JSON de Python, no RFC 8785 / JCS.
 
-No la reemplaces por un resumen de los bytes crudos arbitrarios de la solicitud, JSON compacto, un `JSON.stringify` genérico de JavaScript ni una cadena con una marca de tiempo como prefijo. Los espacios, los escapes Unicode y el formato de números pueden cambiar la entrada HMAC aunque el objeto interpretado parezca equivalente. Usa el verificador de Python de abajo o prueba otra implementación contra el vector antes de conectarla.
+El cuerpo de la solicitud es exactamente esta cadena. Por eso un HMAC de los bytes crudos de la solicitud da el mismo resumen, siempre que nada entre Bridge y tu código reescriba el cuerpo. Reconstruir la cadena a partir del objeto interpretado, como hace el verificador de abajo, da el mismo resultado aunque un proxy reformatee el JSON. No uses JSON compacto, un `JSON.stringify` genérico de JavaScript ni una cadena con una marca de tiempo como prefijo: los espacios, los escapes Unicode y el formato de números cambian la entrada HMAC aunque el objeto interpretado parezca equivalente. Usa el verificador de Python de abajo o prueba otra implementación contra el vector antes de conectarla.
 
 **Advertencia**
 
-  La entrada HMAC actual contiene únicamente el JSON del evento. **`X-Bridge-Timestamp` no está incluido en la firma.** Comprueba la vigencia, pero no consideres que la marca de tiempo por sí sola ofrece protección criptográfica contra reenvíos: un cuerpo y una firma válidos anteriores pueden presentarse con otra marca de tiempo. Autentica la clave de API del webhook y usa una bandeja de entrada duradera y procesamiento idempotente, como explica [Recepción de eventos](https://docs.bridge.new/es/webhooks/receive-events.md).
+  La entrada HMAC actual contiene únicamente el JSON del evento. **`X-Bridge-Timestamp` no está incluido en la firma.** Comprueba la vigencia, pero no consideres que la marca de tiempo por sí sola ofrece protección criptográfica contra reenvíos: un cuerpo y una firma válidos anteriores pueden presentarse con otra marca de tiempo. Usa una bandeja de entrada duradera y procesamiento idempotente, como explica [Recepción de eventos](https://docs.bridge.new/es/webhooks/receive-events.md).
+
+## Rotación del secreto de firma
+
+Cuando se rota el secreto de firma en la consola, Bridge muestra el secreto nuevo una sola vez y mantiene válido el anterior durante **24 horas**. En esa ventana `X-Bridge-Signature` lleva una firma por cada secreto, primero la nueva:
+
+```http
+X-Bridge-Signature: sha256=<signature with the new secret>,sha256=<signature with the previous secret>
+```
+
+Separa el encabezado por comas y acepta la solicitud si cualquier entrada coincide con el secreto que tiene tu receptor. Tu receptor sigue funcionando con el secreto anterior hasta que instales el nuevo; pasada la ventana solo se envía la firma nueva. Rotar de nuevo antes de que termine la ventana reemplaza el secreto anterior de inmediato, así que un receptor que todavía tenga el secreto más antiguo falla desde ese momento. No compares el encabezado completo como una sola cadena.
+
+**Advertencia**
+
+  Un verificador copiado de una versión anterior de esta página acepta una sola entrada `sha256=` y rechaza la solicitud mientras se envían dos firmas. Actualízalo antes de rotar el secreto de firma, o las entregas a tu endpoint fallan hasta que termine la ventana de 24 horas.
 
 ## Verificador de Python
 
-Guárdalo como `bridge_webhooks.py`. Devuelve el objeto interpretado y verificado para que el código posterior use la misma interpretación que se autenticó. Obtén los secretos de variables de entorno del servidor o de tu almacén de secretos.
+Guárdalo como `bridge_webhooks.py`. Devuelve el objeto interpretado y verificado para que el código posterior use la misma interpretación que se autenticó. Obtén los secretos de variables de entorno del servidor o de tu almacén de secretos. Pasa `None` como `webhook_api_key` cuando tu destino no tenga clave de API del webhook.
 
 ```python
 import hashlib
@@ -9727,17 +9786,27 @@ def _unique_object(pairs):
     return result
 
 
-def verify_webhook(raw_body, headers, webhook_api_key, client_secret, *, now=None, tolerance=300):
-    headers = {key.lower(): value for key, value in headers.items()}
-    received_key = headers.get("x-bridge-api-key", "")
-    if not received_key or not webhook_api_key or not client_secret:
-        raise VerificationError("Missing webhook credentials")
-    if not hmac.compare_digest(received_key.encode("utf-8"), webhook_api_key.encode("utf-8")):
-        raise VerificationError("Invalid webhook API key")
-
-    received_signature = headers.get("x-bridge-signature", "")
-    if not re.fullmatch(r"sha256=[0-9a-f]{64}", received_signature):
+def _received_signatures(header_value):
+    # One entry, or two while a rotated signing secret is still valid.
+    entries = header_value.split(",")
+    if not 1 <= len(entries) <= 2:
         raise VerificationError("Invalid signature format")
+    for entry in entries:
+        if not re.fullmatch(r"sha256=[0-9a-f]{64}", entry):
+            raise VerificationError("Invalid signature format")
+    return entries
+
+
+def verify_webhook(raw_body, headers, webhook_api_key, signing_secret, *, now=None, tolerance=300):
+    headers = {key.lower(): value for key, value in headers.items()}
+    if not signing_secret:
+        raise VerificationError("Missing signing secret")
+    if webhook_api_key:
+        received_key = headers.get("x-bridge-api-key", "")
+        if not hmac.compare_digest(received_key.encode("utf-8"), webhook_api_key.encode("utf-8")):
+            raise VerificationError("Invalid webhook API key")
+
+    received_signatures = _received_signatures(headers.get("x-bridge-signature", ""))
     timestamp = headers.get("x-bridge-timestamp", "")
     if not re.fullmatch(r"[0-9]+", timestamp):
         raise VerificationError("Invalid timestamp")
@@ -9752,15 +9821,16 @@ def verify_webhook(raw_body, headers, webhook_api_key, client_secret, *, now=Non
     if not isinstance(event, dict):
         raise VerificationError("Expected a JSON object")
     expected = "sha256=" + hmac.new(
-        client_secret.encode("utf-8"), canonical_payload(event), hashlib.sha256
+        signing_secret.encode("utf-8"), canonical_payload(event), hashlib.sha256
     ).hexdigest()
-    if not hmac.compare_digest(expected, received_signature):
+    matches = [hmac.compare_digest(expected, received) for received in received_signatures]
+    if not any(matches):
         raise VerificationError("Invalid webhook signature")
     return event
 
 ```
 
-La ventana de cinco minutos es una política del receptor; mantén sincronizado el reloj de tu servidor. El verificador también rechaza claves JSON duplicadas y ambiguas. No desactives la autenticación para depurar una discrepancia: revisa las credenciales configuradas y compara la entrada canónica con los datos de prueba siguientes.
+La ventana de cinco minutos es una política del receptor; mantén sincronizado el reloj de tu servidor. El verificador también rechaza claves JSON duplicadas y ambiguas. No desactives la autenticación para depurar una discrepancia: revisa el secreto de firma configurado y compara la entrada canónica con los datos de prueba siguientes.
 
 ## Vector de firma reproducible
 
@@ -9768,10 +9838,12 @@ Estos valores son datos sintéticos de prueba, no credenciales reales ni un even
 
 | Valor | Dato de prueba |
 | --- | --- |
-| Secreto de cliente | `bridge-docs-test-secret` |
-| Clave de API del webhook | `bridge-docs-test-key` |
+| Secreto de firma | `bridge-docs-test-secret` |
+| Secreto de firma anterior, durante una rotación | `bridge-docs-previous-test-secret` |
+| Clave de API del webhook, solo destinos anteriores | `bridge-docs-test-key` |
 | Encabezado de marca de tiempo | `1800000000` |
 | Firma esperada | `sha256=5536c29fd98baab6ffe46dd9517adb185b32202864cbb5a76146172fc0b39423` |
+| Encabezado esperado durante una rotación | `sha256=5536c29fd98baab6ffe46dd9517adb185b32202864cbb5a76146172fc0b39423,sha256=92dee2a13edf52bb563649b2135bb3996144593f50af57bb9451cb7eb4128515` |
 
 Objeto de evento:
 
@@ -9800,7 +9872,7 @@ Cadena JSON exacta que se firma: las secuencias `\u` siguientes contienen barras
 {"entity": "contact", "eventId": "evt_docs_001", "eventType": "contact.updated", "payload": {"active": true, "count": 2, "name": "Jos\u00e9", "tags": ["caf\u00e9", "one"]}, "timestamp": "2026-01-01T00:00:00Z", "workspaceId": "ws_docs"}
 ```
 
-Cambiar un campo debe hacer fallar la verificación. Cambiar solo el orden de las claves de entrada o enviar Unicode literal en lugar de escapes Unicode JSON debe seguir verificando después de interpretar el JSON y reconstruir la misma representación canónica.
+Cambiar un campo debe hacer fallar la verificación. Cambiar solo el orden de las claves de entrada o enviar Unicode literal en lugar de escapes Unicode JSON debe seguir verificando después de interpretar el JSON y reconstruir la misma representación canónica. El encabezado de rotación debe verificar con cualquiera de los dos secretos de firma.
 
 ## Después de verificar
 
@@ -9819,7 +9891,7 @@ Un receptor de webhooks tiene dos tareas: aceptar rápidamente un evento autenti
 ## Recibe → verifica → guarda → confirma
 
 1. Lee el cuerpo y los encabezados de la solicitud.
-2. Verifica la clave de API del webhook, el HMAC canónico y la política de marcas de tiempo con [el verificador](https://docs.bridge.new/es/webhooks/verifying-signatures.md).
+2. Verifica el HMAC canónico, la política de marcas de tiempo y, en los destinos que la tienen, la clave de API del webhook con [el verificador](https://docs.bridge.new/es/webhooks/verifying-signatures.md).
 3. Guarda atómicamente el evento verificado en una bandeja de entrada duradera o confirma que ese evento exacto ya esté almacenado.
 4. Devuelve una respuesta `2xx` rápidamente. Procesa los eventos almacenados en un proceso de trabajo y haz que cada acción de negocio sea idempotente.
 
@@ -9827,7 +9899,7 @@ Devuelve éxito solo después de la aceptación duradera. Si el almacenamiento n
 
 ## Comportamiento de reintentos
 
-El emisor actual hace hasta **tres intentos HTTP** para una operación de entrega. Espera **un segundo** y luego **dos segundos** antes de los intentos restantes. Cualquier respuesta `2xx` detiene esos intentos. Una respuesta distinta de `2xx`, un fallo de conexión o una excepción de solicitud pueden activar el siguiente intento. El tiempo de espera de socket predeterminado es de **10 segundos** por intento: confirma la recepción en pocos segundos en lugar de depender de un margen de 30 segundos.
+El emisor actual hace hasta **tres intentos HTTP** para una operación de entrega. Espera **un segundo** y luego **dos segundos** antes de los intentos restantes. Cualquier respuesta `2xx` detiene esos intentos. Una respuesta distinta de `2xx`, un fallo de conexión o una excepción de solicitud pueden activar el siguiente intento. Bridge no sigue redirecciones: una respuesta `3xx` cuenta como intento fallido, así que configura la dirección HTTPS final. El tiempo de espera de socket predeterminado es de **10 segundos** por intento: confirma la recepción en pocos segundos en lugar de depender de un margen de 30 segundos.
 
 El cuerpo y los encabezados de firma y marca de tiempo se reutilizan dentro de esa operación de entrega. Esos tres intentos limitan una operación de envío. El mismo evento puede llegar más de una vez, por ejemplo cuando se vuelve a entregar en una etapa anterior: deduplícalo como se explica en [Duplicados e identidad del evento](https://docs.bridge.new/es/webhooks/receive-events.md#duplicates-and-event-identity). No dependas de un encabezado de respuesta `Retry-After` para establecer los tiempos de reintento de Bridge.
 
@@ -9879,7 +9951,7 @@ class SQLiteInbox:
         return inserted
 
 
-def make_wsgi_app(inbox, webhook_api_key, client_secret):
+def make_wsgi_app(inbox, webhook_api_key, signing_secret):
     """Verify, commit an inbox record, then acknowledge; workers process it later."""
     def app(environ, start_response):
         if environ.get("REQUEST_METHOD") != "POST":
@@ -9895,7 +9967,7 @@ def make_wsgi_app(inbox, webhook_api_key, client_secret):
                 "x-bridge-signature": environ.get("HTTP_X_BRIDGE_SIGNATURE", ""),
                 "x-bridge-timestamp": environ.get("HTTP_X_BRIDGE_TIMESTAMP", ""),
             }
-            event = verify_webhook(raw_body, headers, webhook_api_key, client_secret)
+            event = verify_webhook(raw_body, headers, webhook_api_key, signing_secret)
             inbox.accept(event)  # A duplicate exact event is also acknowledged.
         except (VerificationError, ValueError):
             status, body = "400 Bad Request", b'{"accepted":false}'
@@ -9909,7 +9981,7 @@ def make_wsgi_app(inbox, webhook_api_key, client_secret):
 
 ```
 
-Crea la aplicación WSGI en la configuración de tu servidor:
+Crea la aplicación WSGI en la configuración de tu servidor. Define `BRIDGE_WEBHOOK_API_KEY` solo si tu destino tiene clave de API del webhook:
 
 ```python
 import os
@@ -9918,8 +9990,8 @@ from bridge_webhooks import SQLiteInbox, make_wsgi_app
 
 application = make_wsgi_app(
     SQLiteInbox(os.environ["WEBHOOK_INBOX_PATH"]),
-    os.environ["BRIDGE_WEBHOOK_API_KEY"],
-    os.environ["BRIDGE_WEBHOOK_CLIENT_SECRET"],
+    os.environ.get("BRIDGE_WEBHOOK_API_KEY"),
+    os.environ["BRIDGE_WEBHOOK_SIGNING_SECRET"],
 )
 ```
 
@@ -9937,9 +10009,9 @@ No exijas un campo `version` universal en todos los sobres de evento. Para las f
 
 ## Comprueba el receptor antes de pasar a producción
 
-Prueba el vector de firma proporcionado, un cuerpo modificado, una clave de API incorrecta, marcas de tiempo vencidas y futuras, una entrega duplicada después de reiniciar el proceso, un fallo de almacenamiento y dos cuerpos distintos con el mismo ID. Reenviar un cuerpo firmado anteriormente con una nueva marca de tiempo demuestra por qué necesitas una bandeja duradera además de la comprobación de vigencia.
+Prueba el vector de firma proporcionado, el encabezado de rotación con cada secreto de firma, un cuerpo modificado, una clave de API incorrecta, marcas de tiempo vencidas y futuras, una entrega duplicada después de reiniciar el proceso, un fallo de almacenamiento y dos cuerpos distintos con el mismo ID. Reenviar un cuerpo firmado anteriormente con una nueva marca de tiempo demuestra por qué necesitas una bandeja duradera además de la comprobación de vigencia.
 
-Usa el webhook de prueba de la consola de Bridge para validar la conexión y las credenciales configuradas después de desplegar el receptor. Una prueba exitosa demuestra que funciona la ruta de recepción; no establece garantías de entrega u orden para todos los eventos de negocio.
+Usa **Send a test event** en la consola para validar la conexión y tu secreto de firma después de desplegar el receptor. Una prueba exitosa demuestra que funciona la ruta de recepción; no establece garantías de entrega u orden para todos los eventos de negocio.
 
 ---
 
@@ -9947,9 +10019,9 @@ Usa el webhook de prueba de la consola de Bridge para validar la conexión y las
 
 Source: https://docs.bridge.new/es/webhooks/configuration
 
-Configura una URL de recepción, las credenciales del webhook y las suscripciones de eventos en la consola de administración de Bridge.
+Configura un destino HTTPS, guarda su secreto de firma y elige las suscripciones de eventos en la consola de administración de Bridge.
 
-Puedes administrar toda la configuración de webhooks desde la [consola de administración de Bridge](https://admin.bridge.new). Esto incluye el endpoint receptor, las claves de autenticación y las funciones (familias de eventos) a las que quieres suscribirte. Te suscribes a una función completa en la versión que elijas y recibes todos sus tipos de evento; no puedes elegir tipos de evento individuales.
+Puedes administrar toda la configuración de webhooks desde la [consola de administración de Bridge](https://admin.bridge.new). Esto incluye el endpoint receptor, el secreto de firma que Bridge genera para él y las funciones (familias de eventos) a las que quieres suscribirte. Te suscribes a una función completa y recibes todos sus tipos de evento; no puedes elegir tipos de evento individuales.
 
 ---
 
@@ -9959,13 +10031,16 @@ Sigue estos pasos en la consola de administración de Bridge:
 
 1. **Inicia sesión** en la consola de administración de Bridge.
 2. Ve a **Developers → Webhooks**.
-3. Proporciona estos datos y haz clic en **Verify and save**:
-   - **Callback URL:** URL HTTPS completa de tu endpoint.
-   - **Bridge-API-Key:** se envía en el encabezado `X-Bridge-API-Key` de cada webhook, para que tu receptor compruebe que la solicitud viene de tu configuración.
-   - **Client Secret:** secreto usado para generar y verificar firmas HMAC-SHA256 de los webhooks.
+3. En **Where events are sent**, escribe el **Destination endpoint**: la URL HTTPS completa de tu endpoint. La versión del payload es `v1`.
+4. En **Which events**, activa cada función que necesites; al menos una debe quedar activa. Cada función entrega todos sus tipos de evento, listados abajo. Para dejar de recibir todos los eventos, usa **Remove destination**.
+5. Haz clic en **Save configuration**. Bridge valida la dirección en el servidor: debe usar `https://`, no puede incluir usuario ni contraseña y su host debe resolver solo a direcciones públicas de internet. Se rechazan las direcciones privadas, de loopback y link-local. Escribe un dominio internacionalizado en su forma punycode (`xn--…`).
+6. La primera vez que guardas un destino, Bridge genera su **secreto de firma** y lo muestra una sola vez. Cópialo o descárgalo, guárdalo en tu gestor de secretos y haz clic en **I have stored it**. Bridge no puede volver a mostrarlo; si se pierde, rótalo.
 
-   Bridge envía primero una [solicitud de verificación](https://docs.bridge.new/es/webhooks/configuration.md#verifying-your-configuration) a la URL y guarda estos datos solo si tu endpoint la acepta.
-4. Busca cada función que necesites en la sección **CRM Connected Features** o **Custom Integration Features**, elige su **Version**, pon su **Subscribe** en **Custom Webhook** y haz clic en **Save changes**. Cada función suscrita entrega todos sus tipos de evento, listados abajo.
+Tu receptor usa el secreto de firma para [verificar la firma](https://docs.bridge.new/es/webhooks/verifying-signatures.md) de cada solicitud. Bridge no envía una solicitud de verificación al guardar; usa [Send a test event](https://docs.bridge.new/es/webhooks/configuration.md#verifying-your-configuration) cuando tu receptor esté desplegado.
+
+**Nota**
+
+  Los destinos configurados antes de que Bridge generara el secreto de firma conservan su secreto de cliente y su clave de API del webhook. Bridge les sigue enviando el encabezado `X-Bridge-API-Key`, también después de cambiar la dirección o los eventos, hasta que se elimine el destino. Los destinos nuevos no reciben ese encabezado.
 
 ---
 
@@ -10084,27 +10159,13 @@ Recibe notificaciones cuando se crean sesiones de LeadScout, cambian de etapa o 
 
 ## Verifica la configuración
 
-Cuando haces clic en **Verify and save**, Bridge envía una **solicitud de verificación** a tu endpoint **antes** de guardar nada. Si tu endpoint no responde con un estado `2xx`, la configuración no se guarda y la consola muestra un error.
+Después de guardar, usa **Send a test event**: elige el **Event type**, revisa el payload de ejemplo y haz clic en **Send test event**. El evento de prueba va firmado y lleva los mismos encabezados que cualquier otro webhook. Su payload solo contiene datos de muestra y su `eventId` empieza por `test_`, así que tu receptor puede reconocerlo y confirmarlo con `2xx` sin ejecutar tu procesamiento de negocio.
 
-La solicitud de verificación va firmada y lleva los mismos encabezados que cualquier otro webhook. Su cuerpo usa la estructura común con `eventType` `webhook.verification`, `eventId` `test_verification` y `entity` `webhook_config`. Reconócela por su `eventType` y confírmala con `2xx` sin ejecutar tu procesamiento de negocio:
-
-```json
-{
-  "eventId": "test_verification",
-  "eventType": "webhook.verification",
-  "entity": "webhook_config",
-  "workspaceId": "ws_123",
-  "timestamp": "2026-01-15T10:30:00.000000+00:00",
-  "payload": {
-    "message": "This is a test webhook to verify your configuration",
-    "verificationType": "initial_setup"
-  }
-}
-```
+El botón está disponible cuando el destino ya está guardado y no hay cambios sin guardar.
 
 Tu endpoint debe responder con:
 
-- **Código de estado HTTP:** `200–299`.
+- **Código de estado HTTP:** `200–299`. No se siguen redirecciones: una respuesta `3xx` hace fallar la prueba.
 - **Content-Type:** `application/json` (opcional).
 - **Tiempo de respuesta:** confirma rápidamente después de guardar el evento de forma duradera. El emisor usa un tiempo de espera de socket predeterminado de 10 segundos por intento HTTP; no dependas de un margen de 30 segundos. Consulta el [comportamiento de reintentos](https://docs.bridge.new/es/webhooks/receive-events.md#retry-behavior).
 
@@ -10116,9 +10177,10 @@ Puedes administrar su configuración en cualquier momento desde la consola:
 
 | Acción | Descripción |
 | --- | --- |
-| **Edit** | Cambia la Callback URL, la Bridge-API-Key o el Client Secret y haz clic en **Verify and save**. Al guardar, los tres se reemplazan por los valores del formulario, incluido el client secret, después de una nueva solicitud de verificación |
-| Detener una función | Pon la columna **Subscribe** de la función en **Unsubscribed** y haz clic en **Save changes**. Se detienen todos los tipos de evento de esa función; el resto de la configuración se mantiene |
-| **Remove subscription** | Elimina permanentemente la configuración del webhook: URL, credenciales y suscripciones |
+| **Cambiar la dirección o los eventos** | Edita el **Destination endpoint** o los interruptores de las funciones y haz clic en **Save configuration**. El secreto de firma no cambia. |
+| **Rotate signing secret** | Bridge genera un secreto de firma nuevo y lo muestra una sola vez. El anterior sigue siendo válido durante 24 horas y hasta entonces cada solicitud lleva [las dos firmas](https://docs.bridge.new/es/webhooks/verifying-signatures.md#signing-secret-rotation). Rotar de nuevo dentro de esa ventana termina el secreto anterior de inmediato. |
+| **Discard changes** | Devuelve el formulario a la configuración guardada. |
+| **Remove destination** | Bridge deja de enviar eventos. Se eliminan los eventos seleccionados, el secreto de firma y la clave de API del webhook, si existe. Guardar un destino de nuevo genera un secreto de firma nuevo. |
 
 ---
 
@@ -14028,7 +14090,7 @@ Toda requisição à **API REST de integrações** em `https://api-connect-us.br
 | Tipo de integração | Uso das credenciais |
 | --- | --- |
 | API REST de integrações | `x-api-key` no servidor, enviada para `https://api-connect-us.bridge.new`. |
-| Webhooks | Seu receptor verifica a chave de API configurada para o webhook, a assinatura HMAC e a política de validade do timestamp. Siga o guia de [verificação de assinaturas](https://docs.bridge.new/pt-br/webhooks/verifying-signatures.md). |
+| Webhooks | Seu receptor verifica a assinatura HMAC com o segredo de assinatura e a política de validade do timestamp, além da chave de API do webhook nos destinos configurados com uma. Siga o guia de [verificação de assinaturas](https://docs.bridge.new/pt-br/webhooks/verifying-signatures.md). |
 | Custom Connections | `captureKey` pública e reCAPTCHA no navegador; sem cabeçalho de autenticação. Siga o [guia de integração](https://docs.bridge.new/pt-br/lead-capture/integration.md). |
 
 **Nota**
@@ -16237,6 +16299,20 @@ Mudanças da API Bridge que afetam sua integração, das mais recentes para as m
 
 Mudanças que afetam as chamadas que você já faz, das mais recentes para as mais antigas. Alterações aditivas, como um novo endpoint ou campo opcional, não são listadas aqui, exceto quando substituem algo que será removido; elas aparecem na referência da [API REST](https://docs.bridge.new/pt-br/api-reference/health/verificar-integridade.md) quando são disponibilizadas.
 
+## Segredo de assinatura de webhooks e rotação
+
+O Bridge agora gera o segredo de assinatura dos webhooks e permite rotacioná-lo no console administrativo.
+
+- **Mudou:** na primeira vez que você salva um destino, o Bridge gera o segredo de assinatura e o mostra uma única vez. Um destino configurado antes desta mudança mantém o segredo atual até você rotacioná-lo.
+- **Mudou:** durante as 24 horas após uma rotação, `X-Bridge-Signature` traz duas entradas separadas por vírgula, `sha256=<nova>,sha256=<anterior>`. Um verificador que aceita uma única entrada `sha256=` rejeita essas requisições: atualize-o antes de rotacionar o segredo de assinatura.
+- **Mudou:** `X-Bridge-API-Key` só é enviado aos destinos configurados com uma API key de webhook antes desta mudança. Os destinos novos não o recebem, então trate a verificação da API key como opcional.
+- **Mudou:** uma resposta `3xx` não é seguida e conta como tentativa com falha.
+- **Corrigido:** o body da requisição é exatamente a string assinada, então um HMAC do body bruto gera o mesmo digest que a serialização canônica.
+
+Veja [Rotação do segredo de assinatura](https://docs.bridge.new/pt-br/webhooks/verifying-signatures.md#signing-secret-rotation) e [Configure webhooks](https://docs.bridge.new/pt-br/webhooks/configuration.md).
+
+---
+
 ## Playbooks nos registros de pipeline
 
 Agora uma etapa pode ter um playbook: os passos que os Usuários do Bridge seguem enquanto um registro está nessa etapa. Nos webhooks `pipeline_records` (`v1`) e na API de registros de pipeline, o Bridge informa como termina cada ciclo de um playbook.
@@ -16417,7 +16493,7 @@ Use a [API REST de integrações](https://docs.bridge.new/pt-br/credentials.md) 
 
 ### Configure e teste o callback
 
-    Informe a URL, a chave de API do webhook e o segredo do cliente no [console administrativo do Bridge](https://docs.bridge.new/pt-br/webhooks/configuration.md). Verifique o callback de teste antes de ativar seu fluxo de negócio.
+    Informe o destino HTTPS no [console administrativo do Bridge](https://docs.bridge.new/pt-br/webhooks/configuration.md) e guarde o segredo de assinatura que o Bridge gera. Envie um evento de teste antes de ativar seu fluxo de negócio.
   
 
 ```mermaid
@@ -16427,7 +16503,7 @@ sequenceDiagram
     participant I as Caixa de entrada persistente
     participant W as Seu processador
     B->>R: POST do evento JSON e cabeçalhos de autenticação
-    R->>R: Verifica a chave de API, o HMAC e a política de validade
+    R->>R: Verifica o HMAC e a política de validade
     R->>I: Grava o evento verificado ou confirma a duplicata exata
     I-->>R: Aceitação persistente
     R-->>B: Confirmação 2xx
@@ -16440,11 +16516,11 @@ sequenceDiagram
 
 | Cabeçalho | Finalidade |
 | --- | --- |
-| `X-Bridge-API-Key` | Chave de API do webhook configurada para esse callback. Compare-a com o valor esperado. |
-| `X-Bridge-Signature` | `sha256=` seguido do HMAC-SHA256 da representação canônica do evento do Bridge, usando o segredo do cliente do webhook. |
+| `X-Bridge-Signature` | `sha256=` seguido do HMAC-SHA256 da representação canônica do evento do Bridge, usando o segredo de assinatura. Nas 24 horas seguintes a uma rotação, traz duas entradas separadas por vírgula, a nova primeiro. |
 | `X-Bridge-Timestamp` | Segundos Unix usados na verificação de validade temporal pelo receptor. O HMAC **não** inclui esse cabeçalho. |
+| `X-Bridge-API-Key` | Somente para destinos configurados com uma chave de API do webhook antes de o Bridge gerar o segredo de assinatura. Compare-a com o valor esperado. |
 
-Essas credenciais de webhook são separadas da `x-api-key` da API REST e da `captureKey` de Custom Connections usada no navegador. Mantenha o segredo do cliente do webhook no servidor.
+Essas credenciais de webhook são separadas da `x-api-key` da API REST e da `captureKey` de Custom Connections usada no navegador. Mantenha o segredo de assinatura no servidor.
 
 ## O que a confirmação de recebimento significa
 
@@ -16460,17 +16536,17 @@ Não presuma entrega exatamente uma vez, ordem global de eventos ou um endpoint 
 
 Source: https://docs.bridge.new/pt-br/webhooks/verifying-signatures
 
-Verifique a chave de API do webhook e a representação HMAC exata usada pelo Bridge e elimine eventos aceitos repetidos.
+Verifique a assinatura HMAC que o Bridge envia em cada webhook, aceite as duas assinaturas durante uma rotação do segredo e elimine eventos aceitos repetidos.
 
-Verifique cada requisição antes de aceitá-la no seu sistema. Use a chave de API e o segredo do cliente do **webhook** configurados para esse callback; eles são separados da chave da API REST de integrações.
+Verifique cada requisição antes de aceitá-la no seu sistema. Use o **segredo de assinatura** desse callback; ele é separado da chave da API REST de integrações. O Bridge gera o segredo de assinatura e o mostra uma única vez no console. Destinos configurados antes de o Bridge gerar o segredo o chamam de segredo do cliente; ele funciona da mesma forma.
 
 ## Cabeçalhos de autenticação
 
 | Cabeçalho | Verificação |
 | --- | --- |
-| `X-Bridge-API-Key` | Comparação em tempo constante com a chave de API do webhook configurada |
-| `X-Bridge-Signature` | `sha256=` seguido do digest hexadecimal HMAC-SHA256 em letras minúsculas |
-| `X-Bridge-Timestamp` | Segundos Unix dentro da janela temporal aceita; o exemplo permite cinco minutos para o passado ou para o futuro |
+| `X-Bridge-Signature` | Uma ou duas entradas `sha256=` separadas por vírgula, cada uma seguida do resumo hexadecimal HMAC-SHA256 em minúsculas. Aceite a requisição se qualquer uma coincidir. |
+| `X-Bridge-Timestamp` | Segundos Unix dentro da janela de validade aceita; o exemplo permite cinco minutos em qualquer direção |
+| `X-Bridge-API-Key` | Enviado somente a destinos configurados com uma chave de API do webhook antes de o Bridge gerar o segredo de assinatura. Se você configurou uma, compare-a em tempo constante. Destinos criados com um segredo de assinatura gerado não recebem esse cabeçalho. |
 
 Os nomes dos cabeçalhos não diferenciam maiúsculas de minúsculas.
 
@@ -16482,17 +16558,31 @@ O Bridge constrói a entrada do HMAC a partir do evento JSON usando a expressão
 json.dumps(event, sort_keys=True).encode("utf-8")
 ```
 
-Ela ordena recursivamente as chaves dos objetos, preserva a ordem dos arrays, aplica escapes a caracteres não ASCII e usa os espaços padrão do Python após vírgulas e dois-pontos. Não acrescenta uma quebra de linha. A chave é o segredo do cliente codificado em UTF-8. Essa é uma convenção de serialização JSON do Python, não RFC 8785 / JCS.
+Ela ordena recursivamente as chaves dos objetos, preserva a ordem dos arrays, aplica escapes a caracteres não ASCII e usa os espaços padrão do Python após vírgulas e dois-pontos. Não acrescenta uma quebra de linha. A chave é o segredo de assinatura codificado em UTF-8. Essa é uma convenção de serialização JSON do Python, não RFC 8785 / JCS.
 
-Não a substitua por um digest dos bytes brutos arbitrários da requisição, JSON compacto, um `JSON.stringify` genérico do JavaScript ou uma string prefixada pelo timestamp. Espaços, escapes Unicode e formatação de números podem mudar a entrada do HMAC mesmo quando o objeto interpretado parece equivalente. Use o verificador Python abaixo ou teste outra implementação com o vetor antes de conectá-la.
+O corpo da requisição é exatamente essa string. Por isso um HMAC dos bytes brutos da requisição gera o mesmo resumo, desde que nada entre o Bridge e o seu código reescreva o corpo. Reconstruir a string a partir do objeto interpretado, como faz o verificador abaixo, gera o mesmo resultado mesmo quando um proxy reformata o JSON. Não use JSON compacto, um `JSON.stringify` genérico de JavaScript nem uma string com um timestamp como prefixo: espaços, escapes Unicode e formatação de números mudam a entrada do HMAC mesmo quando o objeto interpretado parece equivalente. Use o verificador Python abaixo ou teste outra implementação com o vetor antes de conectá-la.
 
 **Aviso**
 
-  A entrada atual do HMAC contém apenas o JSON do evento. **`X-Bridge-Timestamp` não está incluído na assinatura.** Verifique a validade temporal, mas não trate o timestamp sozinho como proteção criptográfica contra reenvio: um payload e uma assinatura anteriormente válidos podem ser apresentados com outro timestamp. Autentique a chave de API do webhook e use uma caixa de entrada persistente e processamento idempotente de negócio, conforme o guia de [recebimento de eventos](https://docs.bridge.new/pt-br/webhooks/receive-events.md).
+  A entrada atual do HMAC contém apenas o JSON do evento. **`X-Bridge-Timestamp` não está incluído na assinatura.** Verifique a validade temporal, mas não trate o timestamp sozinho como proteção criptográfica contra reenvio: um payload e uma assinatura anteriormente válidos podem ser apresentados com outro timestamp. Use uma caixa de entrada persistente e processamento idempotente de negócio, conforme o guia de [recebimento de eventos](https://docs.bridge.new/pt-br/webhooks/receive-events.md).
+
+## Rotação do segredo de assinatura
+
+Quando o segredo de assinatura é rotacionado no console, o Bridge mostra o novo segredo uma única vez e mantém o anterior válido por **24 horas**. Durante essa janela, `X-Bridge-Signature` traz uma assinatura por segredo, a nova primeiro:
+
+```http
+X-Bridge-Signature: sha256=<signature with the new secret>,sha256=<signature with the previous secret>
+```
+
+Separe o cabeçalho pelas vírgulas e aceite a requisição se qualquer entrada coincidir com o segredo que o seu receptor tem. O receptor continua funcionando com o segredo anterior até você instalar o novo; depois da janela, só a assinatura nova é enviada. Rotacionar de novo antes do fim da janela substitui o segredo anterior imediatamente, então um receptor que ainda tenha o segredo mais antigo falha a partir desse momento. Não compare o cabeçalho inteiro como uma única string.
+
+**Aviso**
+
+  Um verificador copiado de uma versão anterior desta página aceita uma única entrada `sha256=` e rejeita a requisição enquanto duas assinaturas são enviadas. Atualize-o antes de rotacionar o segredo de assinatura, ou as entregas ao seu endpoint falham até o fim da janela de 24 horas.
 
 ## Verificador Python
 
-Salve como `bridge_webhooks.py`. Ele retorna o objeto interpretado e verificado para que o código posterior use a mesma interpretação que foi autenticada. Obtenha os segredos de variáveis de ambiente do servidor ou do seu armazenamento de segredos.
+Salve como `bridge_webhooks.py`. Ele retorna o objeto interpretado e verificado para que o código posterior use a mesma interpretação que foi autenticada. Obtenha os segredos de variáveis de ambiente do servidor ou do seu armazenamento de segredos. Passe `None` como `webhook_api_key` quando o seu destino não tiver chave de API do webhook.
 
 ```python
 import hashlib
@@ -16522,17 +16612,27 @@ def _unique_object(pairs):
     return result
 
 
-def verify_webhook(raw_body, headers, webhook_api_key, client_secret, *, now=None, tolerance=300):
-    headers = {key.lower(): value for key, value in headers.items()}
-    received_key = headers.get("x-bridge-api-key", "")
-    if not received_key or not webhook_api_key or not client_secret:
-        raise VerificationError("Missing webhook credentials")
-    if not hmac.compare_digest(received_key.encode("utf-8"), webhook_api_key.encode("utf-8")):
-        raise VerificationError("Invalid webhook API key")
-
-    received_signature = headers.get("x-bridge-signature", "")
-    if not re.fullmatch(r"sha256=[0-9a-f]{64}", received_signature):
+def _received_signatures(header_value):
+    # One entry, or two while a rotated signing secret is still valid.
+    entries = header_value.split(",")
+    if not 1 <= len(entries) <= 2:
         raise VerificationError("Invalid signature format")
+    for entry in entries:
+        if not re.fullmatch(r"sha256=[0-9a-f]{64}", entry):
+            raise VerificationError("Invalid signature format")
+    return entries
+
+
+def verify_webhook(raw_body, headers, webhook_api_key, signing_secret, *, now=None, tolerance=300):
+    headers = {key.lower(): value for key, value in headers.items()}
+    if not signing_secret:
+        raise VerificationError("Missing signing secret")
+    if webhook_api_key:
+        received_key = headers.get("x-bridge-api-key", "")
+        if not hmac.compare_digest(received_key.encode("utf-8"), webhook_api_key.encode("utf-8")):
+            raise VerificationError("Invalid webhook API key")
+
+    received_signatures = _received_signatures(headers.get("x-bridge-signature", ""))
     timestamp = headers.get("x-bridge-timestamp", "")
     if not re.fullmatch(r"[0-9]+", timestamp):
         raise VerificationError("Invalid timestamp")
@@ -16547,15 +16647,16 @@ def verify_webhook(raw_body, headers, webhook_api_key, client_secret, *, now=Non
     if not isinstance(event, dict):
         raise VerificationError("Expected a JSON object")
     expected = "sha256=" + hmac.new(
-        client_secret.encode("utf-8"), canonical_payload(event), hashlib.sha256
+        signing_secret.encode("utf-8"), canonical_payload(event), hashlib.sha256
     ).hexdigest()
-    if not hmac.compare_digest(expected, received_signature):
+    matches = [hmac.compare_digest(expected, received) for received in received_signatures]
+    if not any(matches):
         raise VerificationError("Invalid webhook signature")
     return event
 
 ```
 
-A janela de cinco minutos é uma política do receptor; mantenha o relógio do servidor sincronizado. O verificador também rejeita chaves JSON duplicadas e ambíguas. Não desative a autenticação ao investigar uma divergência: confira as credenciais configuradas e compare a entrada canônica com os dados de teste abaixo.
+A janela de cinco minutos é uma política do receptor; mantenha o relógio do servidor sincronizado. O verificador também rejeita chaves JSON duplicadas e ambíguas. Não desative a autenticação ao investigar uma divergência: confira o segredo de assinatura configurado e compare a entrada canônica com os dados de teste abaixo.
 
 ## Vetor de assinatura reproduzível
 
@@ -16563,10 +16664,12 @@ Estes valores são dados de teste sintéticos, não credenciais reais nem um eve
 
 | Valor | Dado de teste |
 | --- | --- |
-| Segredo do cliente | `bridge-docs-test-secret` |
-| Chave de API do webhook | `bridge-docs-test-key` |
+| Segredo de assinatura | `bridge-docs-test-secret` |
+| Segredo de assinatura anterior, durante uma rotação | `bridge-docs-previous-test-secret` |
+| Chave de API do webhook, somente destinos anteriores | `bridge-docs-test-key` |
 | Cabeçalho de timestamp | `1800000000` |
 | Assinatura esperada | `sha256=5536c29fd98baab6ffe46dd9517adb185b32202864cbb5a76146172fc0b39423` |
+| Cabeçalho esperado durante uma rotação | `sha256=5536c29fd98baab6ffe46dd9517adb185b32202864cbb5a76146172fc0b39423,sha256=92dee2a13edf52bb563649b2135bb3996144593f50af57bb9451cb7eb4128515` |
 
 Objeto do evento:
 
@@ -16595,7 +16698,7 @@ String JSON exata assinada (as sequências `\u` abaixo são barras invertidas AS
 {"entity": "contact", "eventId": "evt_docs_001", "eventType": "contact.updated", "payload": {"active": true, "count": 2, "name": "Jos\u00e9", "tags": ["caf\u00e9", "one"]}, "timestamp": "2026-01-01T00:00:00Z", "workspaceId": "ws_docs"}
 ```
 
-Alterar um campo deve fazer a verificação falhar. Mudar apenas a ordem das chaves de entrada ou enviar Unicode literal em vez de escapes Unicode JSON ainda deve ser validado após interpretar e reconstruir a mesma representação canônica.
+Alterar um campo deve fazer a verificação falhar. Mudar apenas a ordem das chaves de entrada ou enviar Unicode literal em vez de escapes Unicode JSON ainda deve ser validado após interpretar e reconstruir a mesma representação canônica. O cabeçalho de rotação deve verificar com qualquer um dos dois segredos de assinatura.
 
 ## Após a verificação
 
@@ -16614,7 +16717,7 @@ Um receptor de webhooks tem duas responsabilidades: aceitar rapidamente um event
 ## Receba → verifique → persista → confirme
 
 1. Leia o corpo e os cabeçalhos da requisição.
-2. Verifique a chave de API do webhook, o HMAC canônico e a política de timestamp com o [verificador](https://docs.bridge.new/pt-br/webhooks/verifying-signatures.md).
+2. Verifique o HMAC canônico, a política de timestamp e, nos destinos que a têm, a chave de API do webhook com o [verificador](https://docs.bridge.new/pt-br/webhooks/verifying-signatures.md).
 3. Armazene atomicamente o evento verificado em uma caixa de entrada persistente ou confirme que esse evento exato já está armazenado.
 4. Retorne uma resposta `2xx` prontamente. Processe os eventos armazenados em um worker e torne cada ação de negócio idempotente.
 
@@ -16622,7 +16725,7 @@ Retorne sucesso somente após a aceitação persistente. Se o armazenamento esti
 
 ## Regras de novas tentativas
 
-O emissor atual faz até **três tentativas HTTP** para uma operação de entrega. Ele espera **um segundo** e depois **dois segundos** antes das tentativas restantes. Qualquer resposta `2xx` encerra essas tentativas. Uma resposta diferente de `2xx`, uma falha de conexão ou uma exceção na requisição pode acionar a próxima tentativa. O timeout padrão do socket é de **10 segundos** por tentativa; confirme em poucos segundos, em vez de contar com uma tolerância de 30 segundos.
+O emissor atual faz até **três tentativas HTTP** para uma operação de entrega. Ele espera **um segundo** e depois **dois segundos** antes das tentativas restantes. Qualquer resposta `2xx` encerra essas tentativas. Uma resposta diferente de `2xx`, uma falha de conexão ou uma exceção na requisição pode acionar a próxima tentativa. O Bridge não segue redirecionamentos: uma resposta `3xx` conta como tentativa com falha, então configure o endereço HTTPS final. O timeout padrão do socket é de **10 segundos** por tentativa; confirme em poucos segundos, em vez de contar com uma tolerância de 30 segundos.
 
 O payload, a assinatura e os cabeçalhos de timestamp são reutilizados nessa operação de entrega. Essas três tentativas limitam uma operação de envio. O mesmo evento pode chegar mais de uma vez, por exemplo quando é entregue novamente em uma etapa anterior: desduplique-o como explicado em [Duplicatas e identidade do evento](https://docs.bridge.new/pt-br/webhooks/receive-events.md#duplicates-and-event-identity). Não conte com o cabeçalho de resposta `Retry-After` para definir o intervalo das tentativas do Bridge.
 
@@ -16674,7 +16777,7 @@ class SQLiteInbox:
         return inserted
 
 
-def make_wsgi_app(inbox, webhook_api_key, client_secret):
+def make_wsgi_app(inbox, webhook_api_key, signing_secret):
     """Verify, commit an inbox record, then acknowledge; workers process it later."""
     def app(environ, start_response):
         if environ.get("REQUEST_METHOD") != "POST":
@@ -16690,7 +16793,7 @@ def make_wsgi_app(inbox, webhook_api_key, client_secret):
                 "x-bridge-signature": environ.get("HTTP_X_BRIDGE_SIGNATURE", ""),
                 "x-bridge-timestamp": environ.get("HTTP_X_BRIDGE_TIMESTAMP", ""),
             }
-            event = verify_webhook(raw_body, headers, webhook_api_key, client_secret)
+            event = verify_webhook(raw_body, headers, webhook_api_key, signing_secret)
             inbox.accept(event)  # A duplicate exact event is also acknowledged.
         except (VerificationError, ValueError):
             status, body = "400 Bad Request", b'{"accepted":false}'
@@ -16704,7 +16807,7 @@ def make_wsgi_app(inbox, webhook_api_key, client_secret):
 
 ```
 
-Crie a aplicação WSGI na configuração do servidor:
+Crie a aplicação WSGI na configuração do servidor. Defina `BRIDGE_WEBHOOK_API_KEY` somente se o seu destino tiver chave de API do webhook:
 
 ```python
 import os
@@ -16713,8 +16816,8 @@ from bridge_webhooks import SQLiteInbox, make_wsgi_app
 
 application = make_wsgi_app(
     SQLiteInbox(os.environ["WEBHOOK_INBOX_PATH"]),
-    os.environ["BRIDGE_WEBHOOK_API_KEY"],
-    os.environ["BRIDGE_WEBHOOK_CLIENT_SECRET"],
+    os.environ.get("BRIDGE_WEBHOOK_API_KEY"),
+    os.environ["BRIDGE_WEBHOOK_SIGNING_SECRET"],
 )
 ```
 
@@ -16732,9 +16835,9 @@ Não exija um campo universal `version` em todos os envelopes. Para as famílias
 
 ## Teste o receptor antes de colocar em produção
 
-Verifique o vetor de assinatura fornecido, payload alterado, chave de API incorreta, timestamps expirados e futuros, entrega duplicada após reiniciar o processo, falha de armazenamento e dois payloads diferentes com o mesmo ID. O reenvio de um payload previamente assinado com um novo timestamp demonstra por que a caixa de entrada persistente é necessária além da verificação temporal.
+Verifique o vetor de assinatura fornecido, o cabeçalho de rotação com cada segredo de assinatura, payload alterado, chave de API incorreta, timestamps expirados e futuros, entrega duplicada após reiniciar o processo, falha de armazenamento e dois payloads diferentes com o mesmo ID. O reenvio de um payload previamente assinado com um novo timestamp demonstra por que a caixa de entrada persistente é necessária além da verificação temporal.
 
-Use o webhook de teste do console do Bridge para validar a conexão e as credenciais configuradas depois de implantar o receptor. Um teste bem-sucedido demonstra que o caminho de callback funciona; não estabelece garantias de entrega ou ordem para todos os eventos de negócio.
+Use **Send a test event** no console para validar a conexão e o seu segredo de assinatura depois de implantar o receptor. Um teste bem-sucedido demonstra que o caminho de callback funciona; não estabelece garantias de entrega ou ordem para todos os eventos de negócio.
 
 ---
 
@@ -16742,9 +16845,9 @@ Use o webhook de teste do console do Bridge para validar a conexão e as credenc
 
 Source: https://docs.bridge.new/pt-br/webhooks/configuration
 
-Configure a URL de callback, as credenciais de webhook e as assinaturas de eventos no console administrativo do Bridge.
+Configure um destino HTTPS, guarde o segredo de assinatura e escolha as assinaturas de eventos no console administrativo do Bridge.
 
-Você pode gerenciar todas as configurações de webhook diretamente no [console administrativo do Bridge](https://admin.bridge.new). Isso inclui definir o endpoint, as chaves de autenticação e escolher quais funcionalidades (famílias de eventos) assinar. Você assina uma funcionalidade inteira em uma versão escolhida e recebe todos os tipos de evento dessa funcionalidade; não é possível escolher tipos de evento individuais.
+Você pode gerenciar todas as configurações de webhook diretamente no [console administrativo do Bridge](https://admin.bridge.new). Isso inclui definir o endpoint, guardar o segredo de assinatura que o Bridge gera para ele e escolher quais funcionalidades (famílias de eventos) assinar. Você assina uma funcionalidade inteira e recebe todos os tipos de evento dessa funcionalidade; não é possível escolher tipos de evento individuais.
 
 ---
 
@@ -16754,13 +16857,16 @@ Siga estas etapas no console administrativo do Bridge:
 
 1. **Entre** no console administrativo do Bridge.
 2. Acesse **Developers → Webhooks**.
-3. Preencha os seguintes dados e clique em **Verify and save**:
-   - **Callback URL:** a URL HTTPS completa do seu endpoint.
-   - **Bridge-API-Key:** enviada no cabeçalho `X-Bridge-API-Key` de cada webhook, para que o seu receptor possa confirmar que a requisição vem da sua configuração.
-   - **Client Secret:** usado para gerar e verificar assinaturas de webhook (HMAC-SHA256).
+3. Em **Where events are sent**, informe o **Destination endpoint**: a URL HTTPS completa do seu endpoint. A versão do payload é `v1`.
+4. Em **Which events**, ative cada funcionalidade de que você precisa; pelo menos uma deve ficar ativa. Cada funcionalidade entrega todos os seus tipos de evento, listados abaixo. Para parar de receber todos os eventos, use **Remove destination**.
+5. Clique em **Save configuration**. O Bridge valida o endereço no servidor: ele deve usar `https://`, não pode incluir usuário nem senha e o host deve resolver somente para endereços públicos da internet. Endereços privados, de loopback e link-local são rejeitados. Informe um domínio internacionalizado na forma punycode (`xn--…`).
+6. Na primeira vez que você salva um destino, o Bridge gera o **segredo de assinatura** e o mostra uma única vez. Copie ou baixe o valor, guarde-o no seu gerenciador de segredos e clique em **I have stored it**. O Bridge não consegue mostrá-lo de novo; se ele se perder, rotacione-o.
 
-   Primeiro, o Bridge envia uma [requisição de verificação](https://docs.bridge.new/pt-br/webhooks/configuration.md#verifying-your-configuration) para a URL e só salva esses dados se o seu endpoint a aceitar.
-4. Encontre cada funcionalidade de que você precisa na seção **CRM Connected Features** ou **Custom Integration Features**, escolha a sua **Version**, defina o seu **Subscribe** como **Custom Webhook** e clique em **Save changes**. Cada funcionalidade assinada entrega todos os seus tipos de evento, listados abaixo.
+O seu receptor usa o segredo de assinatura para [verificar a assinatura](https://docs.bridge.new/pt-br/webhooks/verifying-signatures.md) de cada requisição. O Bridge não envia uma requisição de verificação ao salvar; use [Send a test event](https://docs.bridge.new/pt-br/webhooks/configuration.md#verifying-your-configuration) depois de implantar o receptor.
+
+**Nota**
+
+  Destinos configurados antes de o Bridge gerar o segredo de assinatura mantêm o segredo do cliente e a chave de API do webhook. O Bridge continua enviando o cabeçalho `X-Bridge-API-Key` para eles, inclusive depois de alterar o endereço ou os eventos, até que o destino seja removido. Destinos novos não recebem esse cabeçalho.
 
 ---
 
@@ -16879,29 +16985,15 @@ Receba notificações quando sessões LeadScout forem criadas, mudarem de etapa 
 
 ## Verifique sua configuração
 
-Quando você clica em **Verify and save**, o Bridge envia uma **requisição de verificação** ao endpoint **antes** de salvar qualquer coisa. Se o endpoint não responder com um status `2xx`, a configuração não é salva e o console mostra um erro.
+Depois de salvar, use **Send a test event**: escolha o **Event type**, revise o payload de exemplo e clique em **Send test event**. O evento de teste é assinado e traz os mesmos cabeçalhos de qualquer outro webhook. O payload contém somente dados de exemplo e o `eventId` começa com `test_`, então o seu receptor pode reconhecê-lo e confirmá-lo com `2xx` sem executar o processamento de negócio.
 
-A requisição de verificação é assinada e traz os mesmos cabeçalhos de qualquer outro webhook. O corpo usa o envelope comum com `eventType` `webhook.verification`, `eventId` `test_verification` e `entity` `webhook_config`. Identifique-a pelo `eventType` e confirme-a com `2xx` sem executar o seu processamento de negócio:
+O botão fica disponível quando o destino já está salvo e não há alterações pendentes.
 
-```json
-{
-  "eventId": "test_verification",
-  "eventType": "webhook.verification",
-  "entity": "webhook_config",
-  "workspaceId": "ws_123",
-  "timestamp": "2026-01-15T10:30:00.000000+00:00",
-  "payload": {
-    "message": "This is a test webhook to verify your configuration",
-    "verificationType": "initial_setup"
-  }
-}
-```
+O seu endpoint deve responder com:
 
-O endpoint deve responder com:
-
-- **Código de status HTTP:** `200–299`
-- **Content-Type:** `application/json` (opcional)
-- **Tempo de resposta:** confirme prontamente após a aceitação persistente. O emissor usa timeout padrão de dez segundos no socket por tentativa HTTP; não conte com uma tolerância de 30 segundos. Veja as [regras de novas tentativas](https://docs.bridge.new/pt-br/webhooks/receive-events.md#retry-behavior).
+- **Código de status HTTP:** `200–299`. Redirecionamentos não são seguidos: uma resposta `3xx` faz o teste falhar.
+- **Content-Type:** `application/json` (opcional).
+- **Tempo de resposta:** confirme rapidamente depois da gravação durável. O emissor usa um timeout de socket padrão de 10 segundos por tentativa HTTP; não conte com uma tolerância de 30 segundos. Veja o [comportamento de novas tentativas](https://docs.bridge.new/pt-br/webhooks/receive-events.md#retry-behavior).
 
 ---
 
@@ -16910,10 +17002,11 @@ O endpoint deve responder com:
 Você pode gerenciar a configuração a qualquer momento no console:
 
 | Ação | Descrição |
-| ------------------ | ------------------------------------------------------------------- |
-| **Edit** | Altere a Callback URL, a Bridge-API-Key ou o Client Secret e clique em **Verify and save**. Salvar substitui os três pelos valores do formulário, incluindo o client secret, depois de uma nova requisição de verificação |
-| Interromper uma funcionalidade | Defina a coluna **Subscribe** da funcionalidade como **Unsubscribed** e clique em **Save changes**. Isso interrompe todos os tipos de evento dessa funcionalidade; o restante da configuração permanece |
-| **Remove subscription** | Remova permanentemente a configuração de webhook: URL, credenciais e assinaturas |
+| --- | --- |
+| **Alterar o endereço ou os eventos** | Edite o **Destination endpoint** ou os seletores das funcionalidades e clique em **Save configuration**. O segredo de assinatura não muda. |
+| **Rotate signing secret** | O Bridge gera um novo segredo de assinatura e o mostra uma única vez. O anterior continua válido por 24 horas e, até lá, cada requisição traz [as duas assinaturas](https://docs.bridge.new/pt-br/webhooks/verifying-signatures.md#signing-secret-rotation). Rotacionar de novo dentro dessa janela encerra o segredo anterior imediatamente. |
+| **Discard changes** | Volta o formulário para a configuração salva. |
+| **Remove destination** | O Bridge para de enviar eventos. Os eventos selecionados, o segredo de assinatura e a chave de API do webhook, se houver, são removidos. Salvar um destino de novo gera um novo segredo de assinatura. |
 
 ---
 

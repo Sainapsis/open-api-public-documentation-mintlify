@@ -1,10 +1,10 @@
 ---
 title: "Configure webhooks"
 sidebarTitle: "Configuração"
-description: "Configure a URL de callback, as credenciais de webhook e as assinaturas de eventos no console administrativo do Bridge."
+description: "Configure um destino HTTPS, guarde o segredo de assinatura e escolha as assinaturas de eventos no console administrativo do Bridge."
 ---
 
-Você pode gerenciar todas as configurações de webhook diretamente no [console administrativo do Bridge](https://admin.bridge.new). Isso inclui definir o endpoint, as chaves de autenticação e escolher quais funcionalidades (famílias de eventos) assinar. Você assina uma funcionalidade inteira em uma versão escolhida e recebe todos os tipos de evento dessa funcionalidade; não é possível escolher tipos de evento individuais.
+Você pode gerenciar todas as configurações de webhook diretamente no [console administrativo do Bridge](https://admin.bridge.new). Isso inclui definir o endpoint, guardar o segredo de assinatura que o Bridge gera para ele e escolher quais funcionalidades (famílias de eventos) assinar. Você assina uma funcionalidade inteira e recebe todos os tipos de evento dessa funcionalidade; não é possível escolher tipos de evento individuais.
 
 ---
 
@@ -16,13 +16,16 @@ Siga estas etapas no console administrativo do Bridge:
 
 1. **Entre** no console administrativo do Bridge.
 2. Acesse **Developers → Webhooks**.
-3. Preencha os seguintes dados e clique em **Verify and save**:
-   - **Callback URL:** a URL HTTPS completa do seu endpoint.
-   - **Bridge-API-Key:** enviada no cabeçalho `X-Bridge-API-Key` de cada webhook, para que o seu receptor possa confirmar que a requisição vem da sua configuração.
-   - **Client Secret:** usado para gerar e verificar assinaturas de webhook (HMAC-SHA256).
+3. Em **Where events are sent**, informe o **Destination endpoint**: a URL HTTPS completa do seu endpoint. A versão do payload é `v1`.
+4. Em **Which events**, ative cada funcionalidade de que você precisa; pelo menos uma deve ficar ativa. Cada funcionalidade entrega todos os seus tipos de evento, listados abaixo. Para parar de receber todos os eventos, use **Remove destination**.
+5. Clique em **Save configuration**. O Bridge valida o endereço no servidor: ele deve usar `https://`, não pode incluir usuário nem senha e o host deve resolver somente para endereços públicos da internet. Endereços privados, de loopback e link-local são rejeitados. Informe um domínio internacionalizado na forma punycode (`xn--…`).
+6. Na primeira vez que você salva um destino, o Bridge gera o **segredo de assinatura** e o mostra uma única vez. Copie ou baixe o valor, guarde-o no seu gerenciador de segredos e clique em **I have stored it**. O Bridge não consegue mostrá-lo de novo; se ele se perder, rotacione-o.
 
-   Primeiro, o Bridge envia uma [requisição de verificação](#verifying-your-configuration) para a URL e só salva esses dados se o seu endpoint a aceitar.
-4. Encontre cada funcionalidade de que você precisa na seção **CRM Connected Features** ou **Custom Integration Features**, escolha a sua **Version**, defina o seu **Subscribe** como **Custom Webhook** e clique em **Save changes**. Cada funcionalidade assinada entrega todos os seus tipos de evento, listados abaixo.
+O seu receptor usa o segredo de assinatura para [verificar a assinatura](/pt-br/webhooks/verifying-signatures) de cada requisição. O Bridge não envia uma requisição de verificação ao salvar; use [Send a test event](#verifying-your-configuration) depois de implantar o receptor.
+
+<Note>
+  Destinos configurados antes de o Bridge gerar o segredo de assinatura mantêm o segredo do cliente e a chave de API do webhook. O Bridge continua enviando o cabeçalho `X-Bridge-API-Key` para eles, inclusive depois de alterar o endereço ou os eventos, até que o destino seja removido. Destinos novos não recebem esse cabeçalho.
+</Note>
 
 ---
 
@@ -165,29 +168,15 @@ Receba notificações quando sessões LeadScout forem criadas, mudarem de etapa 
 
 ## Verifique sua configuração
 
-Quando você clica em **Verify and save**, o Bridge envia uma **requisição de verificação** ao endpoint **antes** de salvar qualquer coisa. Se o endpoint não responder com um status `2xx`, a configuração não é salva e o console mostra um erro.
+Depois de salvar, use **Send a test event**: escolha o **Event type**, revise o payload de exemplo e clique em **Send test event**. O evento de teste é assinado e traz os mesmos cabeçalhos de qualquer outro webhook. O payload contém somente dados de exemplo e o `eventId` começa com `test_`, então o seu receptor pode reconhecê-lo e confirmá-lo com `2xx` sem executar o processamento de negócio.
 
-A requisição de verificação é assinada e traz os mesmos cabeçalhos de qualquer outro webhook. O corpo usa o envelope comum com `eventType` `webhook.verification`, `eventId` `test_verification` e `entity` `webhook_config`. Identifique-a pelo `eventType` e confirme-a com `2xx` sem executar o seu processamento de negócio:
+O botão fica disponível quando o destino já está salvo e não há alterações pendentes.
 
-```json
-{
-  "eventId": "test_verification",
-  "eventType": "webhook.verification",
-  "entity": "webhook_config",
-  "workspaceId": "ws_123",
-  "timestamp": "2026-01-15T10:30:00.000000+00:00",
-  "payload": {
-    "message": "This is a test webhook to verify your configuration",
-    "verificationType": "initial_setup"
-  }
-}
-```
+O seu endpoint deve responder com:
 
-O endpoint deve responder com:
-
-- **Código de status HTTP:** `200–299`
-- **Content-Type:** `application/json` (opcional)
-- **Tempo de resposta:** confirme prontamente após a aceitação persistente. O emissor usa timeout padrão de dez segundos no socket por tentativa HTTP; não conte com uma tolerância de 30 segundos. Veja as [regras de novas tentativas](/pt-br/webhooks/receive-events#retry-behavior).
+- **Código de status HTTP:** `200–299`. Redirecionamentos não são seguidos: uma resposta `3xx` faz o teste falhar.
+- **Content-Type:** `application/json` (opcional).
+- **Tempo de resposta:** confirme rapidamente depois da gravação durável. O emissor usa um timeout de socket padrão de 10 segundos por tentativa HTTP; não conte com uma tolerância de 30 segundos. Veja o [comportamento de novas tentativas](/pt-br/webhooks/receive-events#retry-behavior).
 
 ---
 
@@ -198,10 +187,11 @@ O endpoint deve responder com:
 Você pode gerenciar a configuração a qualquer momento no console:
 
 | Ação | Descrição |
-| ------------------ | ------------------------------------------------------------------- |
-| **Edit** | Altere a Callback URL, a Bridge-API-Key ou o Client Secret e clique em **Verify and save**. Salvar substitui os três pelos valores do formulário, incluindo o client secret, depois de uma nova requisição de verificação |
-| Interromper uma funcionalidade | Defina a coluna **Subscribe** da funcionalidade como **Unsubscribed** e clique em **Save changes**. Isso interrompe todos os tipos de evento dessa funcionalidade; o restante da configuração permanece |
-| **Remove subscription** | Remova permanentemente a configuração de webhook: URL, credenciais e assinaturas |
+| --- | --- |
+| **Alterar o endereço ou os eventos** | Edite o **Destination endpoint** ou os seletores das funcionalidades e clique em **Save configuration**. O segredo de assinatura não muda. |
+| **Rotate signing secret** | O Bridge gera um novo segredo de assinatura e o mostra uma única vez. O anterior continua válido por 24 horas e, até lá, cada requisição traz [as duas assinaturas](/pt-br/webhooks/verifying-signatures#signing-secret-rotation). Rotacionar de novo dentro dessa janela encerra o segredo anterior imediatamente. |
+| **Discard changes** | Volta o formulário para a configuração salva. |
+| **Remove destination** | O Bridge para de enviar eventos. Os eventos selecionados, o segredo de assinatura e a chave de API do webhook, se houver, são removidos. Salvar um destino de novo gera um novo segredo de assinatura. |
 
 ---
 

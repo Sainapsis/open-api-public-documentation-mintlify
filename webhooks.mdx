@@ -19,7 +19,7 @@ Use the [REST Integrations API](/credentials) when your system needs to read or 
     Follow [Verify signatures](/webhooks/verifying-signatures) for the exact HMAC serialization and [Receive events](/webhooks/receive-events) for a durable inbox example.
   </Step>
   <Step title="Configure and test the callback">
-    Enter the URL, webhook API key and client secret in the [Bridge Admin Console](/webhooks/configuration). Check the test callback before enabling your business workflow.
+    Enter the HTTPS destination in the [Bridge Admin Console](/webhooks/configuration) and store the signing secret Bridge generates. Send a test event before enabling your business workflow.
   </Step>
 </Steps>
 
@@ -30,7 +30,7 @@ sequenceDiagram
     participant I as Durable inbox
     participant W as Your worker
     B->>R: POST JSON event and authentication headers
-    R->>R: Verify API key, HMAC and freshness policy
+    R->>R: Verify HMAC and freshness policy
     R->>I: Commit verified event or confirm exact duplicate
     I-->>R: Durable acceptance
     R-->>B: 2xx acknowledgement
@@ -42,11 +42,11 @@ sequenceDiagram
 
 | Header | Purpose |
 | --- | --- |
-| `X-Bridge-API-Key` | Webhook API key configured for this callback. Compare it with your expected value. |
-| `X-Bridge-Signature` | `sha256=` plus HMAC-SHA256 of Bridge's canonical event representation, using your webhook client secret. |
+| `X-Bridge-Signature` | `sha256=` plus HMAC-SHA256 of Bridge's canonical event representation, using your signing secret. During the 24 hours after a rotation it carries two comma-separated entries, the new one first. |
 | `X-Bridge-Timestamp` | Unix seconds for a receiver freshness check. The HMAC does **not** include this header. |
+| `X-Bridge-API-Key` | Only for destinations configured with a webhook API key before Bridge generated the signing secret. Compare it with your expected value. |
 
-These webhook credentials are separate from the REST API's `x-api-key` and the browser's Custom Connections `captureKey`. Keep the webhook client secret on your server.
+These webhook credentials are separate from the REST API's `x-api-key` and the browser's Custom Connections `captureKey`. Keep the signing secret on your server.
 
 ## What an acknowledgement means
 

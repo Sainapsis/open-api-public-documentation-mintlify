@@ -11,6 +11,22 @@ keywords: ["registro de cambios", "cambio incompatible", "obsolescencia", "migra
 
 Aquí se muestran los cambios que afectan las llamadas que ya haces, del más reciente al más antiguo. Los cambios aditivos —un endpoint nuevo o un campo opcional nuevo— no se incluyen salvo que reemplacen algo que se retirará; aparecen en la [referencia de la API REST](/es/api-reference/health/comprobar-estado) cuando se publican.
 
+<a id="webhook-signing-secret-and-rotation"></a>
+
+## Secreto de firma de webhooks y rotación
+
+Bridge ahora genera el secreto de firma de los webhooks y permite rotarlo en la consola de administración.
+
+- **Cambió:** la primera vez que guardas un destino, Bridge genera su secreto de firma y lo muestra una sola vez. Un destino configurado antes de este cambio conserva su secreto actual hasta que lo rotes.
+- **Cambió:** durante las 24 horas posteriores a una rotación, `X-Bridge-Signature` lleva dos entradas separadas por coma, `sha256=<nueva>,sha256=<anterior>`. Un verificador que acepta una sola entrada `sha256=` rechaza esas solicitudes: actualízalo antes de rotar el secreto de firma.
+- **Cambió:** `X-Bridge-API-Key` solo se envía a los destinos configurados con un API key de webhook antes de este cambio. Los destinos nuevos no lo reciben, así que trata la comprobación del API key como opcional.
+- **Cambió:** una respuesta `3xx` no se sigue y cuenta como un intento fallido.
+- **Corregido:** el body de la solicitud es exactamente la cadena firmada, así que un HMAC del body crudo da el mismo digest que la serialización canónica.
+
+Consulta [Rotación del secreto de firma](/es/webhooks/verifying-signatures#signing-secret-rotation) y [Configura los webhooks](/es/webhooks/configuration).
+
+---
+
 <a id="playbooks-in-pipeline-records"></a>
 
 ## Playbooks en los registros de pipeline
