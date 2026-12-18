@@ -1,8 +1,8 @@
 ---
 title: "Eventos de registros de pipeline"
 sidebarTitle: "Registros de pipeline"
-description: "Eventos de webhook de registros de pipeline, ações de etapa, regras de tempo e playbooks: tipos de evento, campos do payload, triggers, motivos de fechamento, etapas e pipelines excluídos, e códigos de resultado das ações."
-keywords: ["webhook", "pipeline", "registro de pipeline", "etapa", "ação de etapa", "regra de tempo", "playbook", "motivo de fechamento", "RELOCATION", "PLAYBOOK_ACTIVITY", "skipReason", "failureReason", "CRM"]
+description: "Eventos de webhook de registros de pipeline, ações de etapa, regras de tempo e playbooks: tipos de evento, campos do payload, valores do registro por tipo de atributo, triggers, motivos de fechamento, etapas e pipelines excluídos, e códigos de resultado das ações."
+keywords: ["webhook", "pipeline", "registro de pipeline", "etapa", "atributo", "optionId", "currency", "ação de etapa", "regra de tempo", "playbook", "motivo de fechamento", "RELOCATION", "PLAYBOOK_ACTIVITY", "skipReason", "failureReason", "CRM"]
 ---
 
 <span className="bridge-version-badge">v1</span>
@@ -22,7 +22,7 @@ Use o [guia de registros de pipeline](/pt-br/guides/pipeline-records) quando o s
 | `pipeline_record.created` | `pipeline_record` | Um registro foi criado |
 | `pipeline_record.stage_changed` | `pipeline_record` | Um registro passou para outra etapa |
 | `pipeline_record.closed` | `pipeline_record` | A movimentação terminou em uma etapa final. Enviado logo depois do seu `pipeline_record.stage_changed`, com o mesmo payload |
-| `pipeline_record.updated` | `pipeline_record` | Os valores do registro mudaram, ou o registro foi fechado porque seu pipeline foi excluído |
+| `pipeline_record.updated` | `pipeline_record` | Os valores do registro mudaram, também quando outro registro se vinculou a ele ou removeu o seu vínculo por um atributo `RECORD` de mão dupla, ou o registro foi fechado porque seu pipeline foi excluído |
 | `pipeline_record.reopened` | `pipeline_record` | Um registro fechado voltou para uma etapa aberta |
 | `pipeline_record.linked` | `pipeline_record` | Uma conversa foi vinculada ao registro |
 | `pipeline_record.unlinked` | `pipeline_record` | Uma conversa foi desvinculada do registro |
@@ -82,15 +82,94 @@ Os campos sem valor não aparecem no payload, exceto `record.values`, que está 
 
 ### Valores do registro
 
-`record.values` é uma lista com um item para cada valor armazenado no registro, incluindo os vazios: `{ "id", "label", "type", "value" }`. Um atributo que foi limpo pode chegar com um `value` vazio (`""`, ou `[]` para `MULTI`), então trate um `value` vazio como "sem valor". O `id` de um atributo nunca muda, então um atributo renomeado mantém o seu `id`. Leia os valores pelo `id` quando os armazenar.
+`record.values` é uma lista com um item para cada valor armazenado no registro, incluindo os vazios: `{ "id", "label", "type", "value" }`, mais `optionId`, `optionIds` ou `currency` nos tipos que os têm. Um atributo que foi limpo pode chegar com um `value` vazio (`""`, `[]` ou `null`), então trate um `value` vazio como "sem valor". O `id` de um atributo nunca muda, então um atributo renomeado mantém o seu `id`. Leia os valores pelo `id` quando os armazenar.
 
-| `type` | `value` |
-| --- | --- |
-| `NUMBER`, `PERCENT`, `CURRENCY` | Número. `PERCENT` vai de 0 a 100. `CURRENCY` é um valor sem código de moeda |
-| `DATE` | Texto `YYYY-MM-DD` |
-| `TEXT` | Texto |
-| `LIST` | Texto, uma das opções do atributo |
-| `MULTI` | Lista de textos distintos, cada um uma das opções do atributo |
+| `type` | `value` | Campos adicionais |
+| --- | --- | --- |
+| `TEXT` | Texto de até 2.000 caracteres | |
+| `LONGTEXT` | Texto de até 10.000 caracteres | |
+| `EMAIL` | Texto: o endereço de e-mail, sem espaços no início nem no fim e em minúsculas | |
+| `PHONE` | Texto no formato E.164, como `+573001234567` | |
+| `URL` | Texto que começa com `http://` ou `https://` | |
+| `ADDRESS` | Objeto só com as chaves preenchidas entre `line1`, `line2`, `city`, `state`, `postalCode` e `country`, um código de país de duas letras em maiúsculas | |
+| `BOOL` | `true` ou `false` | |
+| `DATE` | Texto `YYYY-MM-DD` | |
+| `DATETIME` | Texto `YYYY-MM-DDTHH:MM:SSZ`, em UTC | |
+| `NUMBER`, `PERCENT` | Número. `PERCENT` vai de 0 a 100 | |
+| `CURRENCY` | Número: o valor | `currency`: o código ISO 4217 do atributo, como `COP` ou `USD`, ou `null` quando o atributo não tem |
+| `LIST` | Texto: o rótulo da opção escolhida | `optionId`: o id da opção |
+| `MULTI` | Lista dos rótulos das opções escolhidas, na ordem em que foram escolhidas | `optionIds`: os ids delas, na mesma ordem |
+| `RATING` | Número inteiro de 1 a 5 | |
+| `AUTO` | Texto: o número ou código que o Bridge deu ao registro, como `CASE-1000`. Nunca muda | |
+| `CONTACT`, `USER`, `TEAM` | Lista de ids de contatos, Usuários do Bridge ou equipes do workspace, como foram armazenados: um contato mesclado depois de ser escolhido mantém o id anterior | |
+| `RECORD` | Lista de ids dos registros a que ele se vincula. Em um atributo de mão dupla, também lista os registros que se vinculam a este pelo atributo pareado | |
+| `FILE` | Lista com um arquivo: `fileId`, `name`, `mimeType` e `size` em bytes. Nunca um link: [leia o registro](/pt-br/guides/pipeline-records#files) pela API para baixar o arquivo | |
+
+Um valor `LIST` ou `MULTI` traz o rótulo que cada opção tem na versão do pipeline do registro, incluindo uma opção arquivada, e `optionId` ou `optionIds` trazem os ids. Armazene os ids: eles se mantêm quando uma opção é renomeada. Um valor que não corresponde a nenhuma opção dessa versão chega como está armazenado, com `optionId` em `null`, ou um item `null` em `optionIds`. `optionId`, `optionIds` e `currency` são novos; consulte o [registro de mudanças](/pt-br/changelog#attribute-types-and-option-ids-in-pipelines).
+
+Novos tipos podem ser adicionados. `type` chega como o Bridge o armazena, então trate um tipo que você não reconhece; o seu `value` chega como está armazenado.
+
+Quando um registro se vincula a outro por um atributo `RECORD` de mão dupla, ou remove esse vínculo, o outro registro também envia `pipeline_record.updated`, com o mesmo `trigger`, `author` e `timestamp`.
+
+```json record.values
+[
+  {
+    "id": "8d3f1a6c-2e7b-4c95-a1d4-6f0b9e3c7a28",
+    "label": "Amount",
+    "type": "CURRENCY",
+    "value": 12500000,
+    "currency": "COP"
+  },
+  {
+    "id": "e6b3a9d2-5f1c-4e78-9a04-3c8d1f7b2e65",
+    "label": "Segment",
+    "type": "LIST",
+    "value": "Enterprise",
+    "optionId": "2a7d5e1f-9c3b-5f84-b6e0-4d1a8c3f7b92"
+  },
+  {
+    "id": "0c5f8b3e-7a2d-4c19-8e63-9b4f1d6a2c07",
+    "label": "Products",
+    "type": "MULTI",
+    "value": ["Licenses", "Support"],
+    "optionIds": ["6d4a2f9c-1b7e-5c38-a0d5-9e3f7b1c8a26", "c7a1e5d3-4b9f-5e20-8d6c-0f2b7a9e4c18"]
+  },
+  {
+    "id": "4e9a2c7f-3d1b-4f86-a5e0-7c2b9d4f1a38",
+    "label": "Case number",
+    "type": "AUTO",
+    "value": "CASE-1042"
+  },
+  {
+    "id": "9b1e6d4a-2c8f-4a73-b0d5-5e7c3a1f9d26",
+    "label": "Billing address",
+    "type": "ADDRESS",
+    "value": {
+      "city": "Bogotá",
+      "country": "CO"
+    }
+  },
+  {
+    "id": "1f7c3a9e-6b2d-4e05-8c41-2a9d5f8b3e17",
+    "label": "Related deals",
+    "type": "RECORD",
+    "value": ["5a2e8c4f-9d1b-4f36-a7e0-3b6c1d9f4a82"]
+  },
+  {
+    "id": "7c3e9a1d-4f6b-4d28-9e05-8a2c5f1b7d43",
+    "label": "Contract",
+    "type": "FILE",
+    "value": [
+      {
+        "fileId": "5b9d1c3e-2f4a-4e8b-9c7d-1a2b3c4d5e6f",
+        "name": "contract.pdf",
+        "mimeType": "application/pdf",
+        "size": 2048576
+      }
+    ]
+  }
+]
+```
 
 Os valores registrados antes de o Bridge descrever os atributos chegam com `label` e `type` em `null`, depois dos descritos.
 
@@ -163,7 +242,7 @@ O objeto `action` de um evento `pipeline_action.*`:
 
 ### Regras de tempo
 
-Uma etapa também pode ter regras de tempo, que agem enquanto um registro espera na etapa: depois de um número de dias na etapa, ou, às 07:00 no fuso horário do workspace, um número de dias antes ou depois de uma data do registro. Uma regra é executada no máximo uma vez cada vez que um registro entra na etapa, e só para os registros que entraram na etapa depois que a regra foi adicionada. Se o registro sair da etapa antes, a regra não é executada e nenhum evento é enviado.
+Uma etapa também pode ter regras de tempo, que agem enquanto um registro espera na etapa: depois de um número de dias na etapa, ou, às 07:00 no fuso horário do workspace, um número de dias antes ou depois de uma data do registro: um valor `DATE`, ou o dia de um valor `DATETIME` no fuso horário do workspace. Uma regra é executada no máximo uma vez cada vez que um registro entra na etapa, e só para os registros que entraram na etapa depois que a regra foi adicionada. Se o registro sair da etapa antes, a regra não é executada e nenhum evento é enviado.
 
 O resultado de uma regra chega como `pipeline_action.executed`, `pipeline_action.failed` ou `pipeline_action.skipped` com `trigger` `TIME_RULE`. `action.id` é o id da regra, e `action.type` diz o que a regra faz:
 
@@ -288,7 +367,7 @@ Uma etapa ou um pipeline pode ser excluído no Bridge enquanto ainda tem registr
 | Uma etapa | `pipeline_record.stage_changed`. `record.stage` é a etapa escolhida ao excluir a etapa, nunca uma etapa final, então nenhum `pipeline_record.closed` vem depois. `previousStage.id` é a etapa excluída, e `record.pipeline.version` é a versão do pipeline que o registro segue agora |
 | Um pipeline | `pipeline_record.updated` do registro, fechado onde estava: `record.stage` continua sendo a etapa em que estava, `record.stage.state` é `FINAL`, e não há `reason` nem `pipeline_record.closed`. E `pipeline_record.created` de um registro novo na primeira etapa do pipeline escolhido ao excluir o pipeline |
 
-Um registro movido mantém cada valor cujo atributo tem o mesmo `id` e o mesmo `type` na versão que segue agora e que continua válido ali, por exemplo um valor `LIST` que continua sendo uma das opções; os outros valores são descartados. O registro novo de um pipeline excluído tem o mesmo contato e o mesmo nome do registro fechado, e o mesmo responsável, a menos que esse usuário do Bridge tenha saído do workspace. Ele mantém os valores do registro fechado com a mesma regra e não tem `externalId`. Os eventos ligam os dois registros: o `record.successorRecordId` do registro fechado é o `id` do registro novo, e o `record.fromRecordId` do registro novo é o `id` do fechado. Eles pertencem a registros diferentes, então podem chegar em qualquer ordem.
+Um registro movido mantém, como está armazenado, cada valor cujo atributo tem o mesmo `id` e o mesmo `type` na versão que segue agora, incluindo uma opção arquivada; os outros valores são descartados. O registro novo de um pipeline excluído tem o mesmo contato e o mesmo nome do registro fechado, e o mesmo responsável, a menos que esse usuário do Bridge tenha saído do workspace. Ele mantém os valores do registro fechado com a mesma regra e não tem `externalId`. Os eventos ligam os dois registros: o `record.successorRecordId` do registro fechado é o `id` do registro novo, e o `record.fromRecordId` do registro novo é o `id` do fechado. Eles pertencem a registros diferentes, então podem chegar em qualquer ordem.
 
 ```json pipeline_record.updated
 {
@@ -366,13 +445,21 @@ Nenhuma ação de etapa nem regra de tempo é executada por essas movimentaçõe
           "id": "8d3f1a6c-2e7b-4c95-a1d4-6f0b9e3c7a28",
           "label": "Amount",
           "type": "CURRENCY",
-          "value": 12500000
+          "value": 12500000,
+          "currency": "COP"
         },
         {
           "id": "b5e9c2a7-4d1f-4b83-9e60-1c7a3f8d5b42",
           "label": "Probability",
           "type": "PERCENT",
           "value": 62.5
+        },
+        {
+          "id": "e6b3a9d2-5f1c-4e78-9a04-3c8d1f7b2e65",
+          "label": "Segment",
+          "type": "LIST",
+          "value": "Enterprise",
+          "optionId": "2a7d5e1f-9c3b-5f84-b6e0-4d1a8c3f7b92"
         }
       ]
     },
@@ -416,13 +503,21 @@ Nenhuma ação de etapa nem regra de tempo é executada por essas movimentaçõe
           "id": "8d3f1a6c-2e7b-4c95-a1d4-6f0b9e3c7a28",
           "label": "Amount",
           "type": "CURRENCY",
-          "value": 12500000
+          "value": 12500000,
+          "currency": "COP"
         },
         {
           "id": "b5e9c2a7-4d1f-4b83-9e60-1c7a3f8d5b42",
           "label": "Probability",
           "type": "PERCENT",
           "value": 62.5
+        },
+        {
+          "id": "e6b3a9d2-5f1c-4e78-9a04-3c8d1f7b2e65",
+          "label": "Segment",
+          "type": "LIST",
+          "value": "Enterprise",
+          "optionId": "2a7d5e1f-9c3b-5f84-b6e0-4d1a8c3f7b92"
         }
       ]
     },
@@ -469,13 +564,21 @@ Nenhuma ação de etapa nem regra de tempo é executada por essas movimentaçõe
           "id": "8d3f1a6c-2e7b-4c95-a1d4-6f0b9e3c7a28",
           "label": "Amount",
           "type": "CURRENCY",
-          "value": 12500000
+          "value": 12500000,
+          "currency": "COP"
         },
         {
           "id": "b5e9c2a7-4d1f-4b83-9e60-1c7a3f8d5b42",
           "label": "Probability",
           "type": "PERCENT",
           "value": 62.5
+        },
+        {
+          "id": "e6b3a9d2-5f1c-4e78-9a04-3c8d1f7b2e65",
+          "label": "Segment",
+          "type": "LIST",
+          "value": "Enterprise",
+          "optionId": "2a7d5e1f-9c3b-5f84-b6e0-4d1a8c3f7b92"
         }
       ]
     },
@@ -527,13 +630,21 @@ Nenhuma ação de etapa nem regra de tempo é executada por essas movimentaçõe
           "id": "8d3f1a6c-2e7b-4c95-a1d4-6f0b9e3c7a28",
           "label": "Amount",
           "type": "CURRENCY",
-          "value": 12500000
+          "value": 12500000,
+          "currency": "COP"
         },
         {
           "id": "b5e9c2a7-4d1f-4b83-9e60-1c7a3f8d5b42",
           "label": "Probability",
           "type": "PERCENT",
           "value": 62.5
+        },
+        {
+          "id": "e6b3a9d2-5f1c-4e78-9a04-3c8d1f7b2e65",
+          "label": "Segment",
+          "type": "LIST",
+          "value": "Enterprise",
+          "optionId": "2a7d5e1f-9c3b-5f84-b6e0-4d1a8c3f7b92"
         }
       ]
     },
@@ -585,13 +696,21 @@ Nenhuma ação de etapa nem regra de tempo é executada por essas movimentaçõe
           "id": "8d3f1a6c-2e7b-4c95-a1d4-6f0b9e3c7a28",
           "label": "Amount",
           "type": "CURRENCY",
-          "value": 12500000
+          "value": 12500000,
+          "currency": "COP"
         },
         {
           "id": "b5e9c2a7-4d1f-4b83-9e60-1c7a3f8d5b42",
           "label": "Probability",
           "type": "PERCENT",
           "value": 62.5
+        },
+        {
+          "id": "e6b3a9d2-5f1c-4e78-9a04-3c8d1f7b2e65",
+          "label": "Segment",
+          "type": "LIST",
+          "value": "Enterprise",
+          "optionId": "2a7d5e1f-9c3b-5f84-b6e0-4d1a8c3f7b92"
         }
       ]
     },
@@ -635,13 +754,21 @@ Nenhuma ação de etapa nem regra de tempo é executada por essas movimentaçõe
           "id": "8d3f1a6c-2e7b-4c95-a1d4-6f0b9e3c7a28",
           "label": "Amount",
           "type": "CURRENCY",
-          "value": 12500000
+          "value": 12500000,
+          "currency": "COP"
         },
         {
           "id": "b5e9c2a7-4d1f-4b83-9e60-1c7a3f8d5b42",
           "label": "Probability",
           "type": "PERCENT",
           "value": 62.5
+        },
+        {
+          "id": "e6b3a9d2-5f1c-4e78-9a04-3c8d1f7b2e65",
+          "label": "Segment",
+          "type": "LIST",
+          "value": "Enterprise",
+          "optionId": "2a7d5e1f-9c3b-5f84-b6e0-4d1a8c3f7b92"
         }
       ]
     },
@@ -688,13 +815,21 @@ Nenhuma ação de etapa nem regra de tempo é executada por essas movimentaçõe
           "id": "8d3f1a6c-2e7b-4c95-a1d4-6f0b9e3c7a28",
           "label": "Amount",
           "type": "CURRENCY",
-          "value": 12500000
+          "value": 12500000,
+          "currency": "COP"
         },
         {
           "id": "b5e9c2a7-4d1f-4b83-9e60-1c7a3f8d5b42",
           "label": "Probability",
           "type": "PERCENT",
           "value": 62.5
+        },
+        {
+          "id": "e6b3a9d2-5f1c-4e78-9a04-3c8d1f7b2e65",
+          "label": "Segment",
+          "type": "LIST",
+          "value": "Enterprise",
+          "optionId": "2a7d5e1f-9c3b-5f84-b6e0-4d1a8c3f7b92"
         }
       ]
     },
@@ -738,13 +873,21 @@ Nenhuma ação de etapa nem regra de tempo é executada por essas movimentaçõe
           "id": "8d3f1a6c-2e7b-4c95-a1d4-6f0b9e3c7a28",
           "label": "Amount",
           "type": "CURRENCY",
-          "value": 12500000
+          "value": 12500000,
+          "currency": "COP"
         },
         {
           "id": "b5e9c2a7-4d1f-4b83-9e60-1c7a3f8d5b42",
           "label": "Probability",
           "type": "PERCENT",
           "value": 62.5
+        },
+        {
+          "id": "e6b3a9d2-5f1c-4e78-9a04-3c8d1f7b2e65",
+          "label": "Segment",
+          "type": "LIST",
+          "value": "Enterprise",
+          "optionId": "2a7d5e1f-9c3b-5f84-b6e0-4d1a8c3f7b92"
         }
       ]
     },
@@ -796,13 +939,21 @@ Nenhuma ação de etapa nem regra de tempo é executada por essas movimentaçõe
           "id": "8d3f1a6c-2e7b-4c95-a1d4-6f0b9e3c7a28",
           "label": "Amount",
           "type": "CURRENCY",
-          "value": 12500000
+          "value": 12500000,
+          "currency": "COP"
         },
         {
           "id": "b5e9c2a7-4d1f-4b83-9e60-1c7a3f8d5b42",
           "label": "Probability",
           "type": "PERCENT",
           "value": 62.5
+        },
+        {
+          "id": "e6b3a9d2-5f1c-4e78-9a04-3c8d1f7b2e65",
+          "label": "Segment",
+          "type": "LIST",
+          "value": "Enterprise",
+          "optionId": "2a7d5e1f-9c3b-5f84-b6e0-4d1a8c3f7b92"
         }
       ]
     },
@@ -851,13 +1002,21 @@ Nenhuma ação de etapa nem regra de tempo é executada por essas movimentaçõe
           "id": "8d3f1a6c-2e7b-4c95-a1d4-6f0b9e3c7a28",
           "label": "Amount",
           "type": "CURRENCY",
-          "value": 12500000
+          "value": 12500000,
+          "currency": "COP"
         },
         {
           "id": "b5e9c2a7-4d1f-4b83-9e60-1c7a3f8d5b42",
           "label": "Probability",
           "type": "PERCENT",
           "value": 62.5
+        },
+        {
+          "id": "e6b3a9d2-5f1c-4e78-9a04-3c8d1f7b2e65",
+          "label": "Segment",
+          "type": "LIST",
+          "value": "Enterprise",
+          "optionId": "2a7d5e1f-9c3b-5f84-b6e0-4d1a8c3f7b92"
         }
       ]
     },
@@ -906,13 +1065,21 @@ Nenhuma ação de etapa nem regra de tempo é executada por essas movimentaçõe
           "id": "8d3f1a6c-2e7b-4c95-a1d4-6f0b9e3c7a28",
           "label": "Amount",
           "type": "CURRENCY",
-          "value": 12500000
+          "value": 12500000,
+          "currency": "COP"
         },
         {
           "id": "b5e9c2a7-4d1f-4b83-9e60-1c7a3f8d5b42",
           "label": "Probability",
           "type": "PERCENT",
           "value": 62.5
+        },
+        {
+          "id": "e6b3a9d2-5f1c-4e78-9a04-3c8d1f7b2e65",
+          "label": "Segment",
+          "type": "LIST",
+          "value": "Enterprise",
+          "optionId": "2a7d5e1f-9c3b-5f84-b6e0-4d1a8c3f7b92"
         }
       ]
     },
@@ -961,13 +1128,21 @@ Nenhuma ação de etapa nem regra de tempo é executada por essas movimentaçõe
           "id": "8d3f1a6c-2e7b-4c95-a1d4-6f0b9e3c7a28",
           "label": "Amount",
           "type": "CURRENCY",
-          "value": 12500000
+          "value": 12500000,
+          "currency": "COP"
         },
         {
           "id": "b5e9c2a7-4d1f-4b83-9e60-1c7a3f8d5b42",
           "label": "Probability",
           "type": "PERCENT",
           "value": 62.5
+        },
+        {
+          "id": "e6b3a9d2-5f1c-4e78-9a04-3c8d1f7b2e65",
+          "label": "Segment",
+          "type": "LIST",
+          "value": "Enterprise",
+          "optionId": "2a7d5e1f-9c3b-5f84-b6e0-4d1a8c3f7b92"
         }
       ]
     },
@@ -1022,7 +1197,8 @@ Nenhuma ação de etapa nem regra de tempo é executada por essas movimentaçõe
           "id": "8d3f1a6c-2e7b-4c95-a1d4-6f0b9e3c7a28",
           "label": "Amount",
           "type": "CURRENCY",
-          "value": 12500000
+          "value": 12500000,
+          "currency": "COP"
         }
       ]
     },
@@ -1072,7 +1248,8 @@ Nenhuma ação de etapa nem regra de tempo é executada por essas movimentaçõe
           "id": "8d3f1a6c-2e7b-4c95-a1d4-6f0b9e3c7a28",
           "label": "Amount",
           "type": "CURRENCY",
-          "value": 8300000
+          "value": 8300000,
+          "currency": "COP"
         }
       ]
     },
@@ -1140,7 +1317,8 @@ Nenhuma ação de etapa nem regra de tempo é executada por essas movimentaçõe
           "id": "8d3f1a6c-2e7b-4c95-a1d4-6f0b9e3c7a28",
           "label": "Amount",
           "type": "CURRENCY",
-          "value": 4800000
+          "value": 4800000,
+          "currency": "COP"
         }
       ]
     },
