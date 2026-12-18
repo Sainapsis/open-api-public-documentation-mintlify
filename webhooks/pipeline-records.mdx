@@ -1,8 +1,8 @@
 ---
 title: "Pipeline record events"
 sidebarTitle: "Pipeline records"
-description: "Webhook events for pipeline records, stage actions, time rules and playbooks: event types, payload fields, triggers, close reasons, deleted stages and pipelines, and action result codes."
-keywords: ["webhook", "pipeline", "pipeline record", "stage", "stage action", "time rule", "playbook", "close reason", "RELOCATION", "PLAYBOOK_ACTIVITY", "skipReason", "failureReason", "CRM"]
+description: "Webhook events for pipeline records, stage actions, time rules and playbooks: event types, payload fields, record values by attribute type, triggers, close reasons, deleted stages and pipelines, and action result codes."
+keywords: ["webhook", "pipeline", "pipeline record", "stage", "attribute", "optionId", "currency", "stage action", "time rule", "playbook", "close reason", "RELOCATION", "PLAYBOOK_ACTIVITY", "skipReason", "failureReason", "CRM"]
 ---
 
 <span className="bridge-version-badge">v1</span>
@@ -20,7 +20,7 @@ Use the [pipeline records guide](/guides/pipeline-records) when your system also
 | `pipeline_record.created` | `pipeline_record` | A record was created |
 | `pipeline_record.stage_changed` | `pipeline_record` | A record moved to another stage |
 | `pipeline_record.closed` | `pipeline_record` | The move landed in a final stage. Sent right after its `pipeline_record.stage_changed`, with the same payload |
-| `pipeline_record.updated` | `pipeline_record` | The record's values changed, or the record was closed because its pipeline was deleted |
+| `pipeline_record.updated` | `pipeline_record` | The record's values changed, also when another record linked to it or removed its link through a two-way `RECORD` attribute, or the record was closed because its pipeline was deleted |
 | `pipeline_record.reopened` | `pipeline_record` | A closed record went back to an open stage |
 | `pipeline_record.linked` | `pipeline_record` | A conversation was linked to the record |
 | `pipeline_record.unlinked` | `pipeline_record` | A conversation was unlinked from the record |
@@ -74,15 +74,94 @@ Fields without a value are left out of the payload, except `record.values`, whic
 
 ### Record values
 
-`record.values` is a list with one item per value stored on the record, empty ones included: `{ "id", "label", "type", "value" }`. An attribute that was cleared can arrive with an empty `value` (`""`, or `[]` for `MULTI`), so treat an empty `value` as "no value". The `id` of an attribute never changes, so a renamed attribute keeps its `id`. Read values by `id` when you store them.
+`record.values` is a list with one item per value stored on the record, empty ones included: `{ "id", "label", "type", "value" }`, plus `optionId`, `optionIds` or `currency` for the types that have them. An attribute that was cleared can arrive with an empty `value` (`""`, `[]` or `null`), so treat an empty `value` as "no value". The `id` of an attribute never changes, so a renamed attribute keeps its `id`. Read values by `id` when you store them.
 
-| `type` | `value` |
-| --- | --- |
-| `NUMBER`, `PERCENT`, `CURRENCY` | Number. `PERCENT` goes from 0 to 100. `CURRENCY` is an amount with no currency code |
-| `DATE` | String `YYYY-MM-DD` |
-| `TEXT` | String |
-| `LIST` | String, one of the attribute's options |
-| `MULTI` | List of distinct strings, each one of the attribute's options |
+| `type` | `value` | Extra fields |
+| --- | --- | --- |
+| `TEXT` | String of up to 2,000 characters | |
+| `LONGTEXT` | String of up to 10,000 characters | |
+| `EMAIL` | String: the email address, trimmed and in lower case | |
+| `PHONE` | String in E.164 format, such as `+573001234567` | |
+| `URL` | String that starts with `http://` or `https://` | |
+| `ADDRESS` | Object with only the filled keys among `line1`, `line2`, `city`, `state`, `postalCode` and `country`, a two-letter country code in capitals | |
+| `BOOL` | `true` or `false` | |
+| `DATE` | String `YYYY-MM-DD` | |
+| `DATETIME` | String `YYYY-MM-DDTHH:MM:SSZ`, in UTC | |
+| `NUMBER`, `PERCENT` | Number. `PERCENT` goes from 0 to 100 | |
+| `CURRENCY` | Number: the amount | `currency`: the attribute's ISO 4217 code, such as `COP` or `USD`, or `null` when the attribute has none |
+| `LIST` | String: the label of the chosen option | `optionId`: the id of the option |
+| `MULTI` | List of the labels of the chosen options, in the order they were chosen | `optionIds`: their ids, in the same order |
+| `RATING` | Whole number from 1 to 5 | |
+| `AUTO` | String: the number or code Bridge gave the record, such as `CASE-1000`. It never changes | |
+| `CONTACT`, `USER`, `TEAM` | List of ids of Contacts, Bridge Users or teams of the workspace, as they were stored: a Contact merged after it was chosen keeps its former id | |
+| `RECORD` | List of ids of the records it links to. On a two-way attribute, it also lists the records that link to this one through the paired attribute | |
+| `FILE` | List with one file: `fileId`, `name`, `mimeType` and `size` in bytes. Never a link: [read the record](/guides/pipeline-records#files) through the API to download the file | |
+
+A `LIST` or `MULTI` value carries the label each option has in the record's pipeline version, an archived option included, and `optionId` or `optionIds` carry the ids. Store the ids: they stay when an option is renamed. A value that matches no option of that version arrives as stored, with `optionId` `null`, or a `null` item in `optionIds`. `optionId`, `optionIds` and `currency` are new; see the [changelog](/changelog#attribute-types-and-option-ids-in-pipelines).
+
+New types can be added. `type` arrives as Bridge stores it, so handle a type you do not recognize; its `value` arrives as stored.
+
+When a record links to another one through a two-way `RECORD` attribute, or removes that link, the other record also sends `pipeline_record.updated`, with the same `trigger`, `author` and `timestamp`.
+
+```json record.values
+[
+  {
+    "id": "8d3f1a6c-2e7b-4c95-a1d4-6f0b9e3c7a28",
+    "label": "Amount",
+    "type": "CURRENCY",
+    "value": 12500000,
+    "currency": "COP"
+  },
+  {
+    "id": "e6b3a9d2-5f1c-4e78-9a04-3c8d1f7b2e65",
+    "label": "Segment",
+    "type": "LIST",
+    "value": "Enterprise",
+    "optionId": "2a7d5e1f-9c3b-5f84-b6e0-4d1a8c3f7b92"
+  },
+  {
+    "id": "0c5f8b3e-7a2d-4c19-8e63-9b4f1d6a2c07",
+    "label": "Products",
+    "type": "MULTI",
+    "value": ["Licenses", "Support"],
+    "optionIds": ["6d4a2f9c-1b7e-5c38-a0d5-9e3f7b1c8a26", "c7a1e5d3-4b9f-5e20-8d6c-0f2b7a9e4c18"]
+  },
+  {
+    "id": "4e9a2c7f-3d1b-4f86-a5e0-7c2b9d4f1a38",
+    "label": "Case number",
+    "type": "AUTO",
+    "value": "CASE-1042"
+  },
+  {
+    "id": "9b1e6d4a-2c8f-4a73-b0d5-5e7c3a1f9d26",
+    "label": "Billing address",
+    "type": "ADDRESS",
+    "value": {
+      "city": "Bogotá",
+      "country": "CO"
+    }
+  },
+  {
+    "id": "1f7c3a9e-6b2d-4e05-8c41-2a9d5f8b3e17",
+    "label": "Related deals",
+    "type": "RECORD",
+    "value": ["5a2e8c4f-9d1b-4f36-a7e0-3b6c1d9f4a82"]
+  },
+  {
+    "id": "7c3e9a1d-4f6b-4d28-9e05-8a2c5f1b7d43",
+    "label": "Contract",
+    "type": "FILE",
+    "value": [
+      {
+        "fileId": "5b9d1c3e-2f4a-4e8b-9c7d-1a2b3c4d5e6f",
+        "name": "contract.pdf",
+        "mimeType": "application/pdf",
+        "size": 2048576
+      }
+    ]
+  }
+]
+```
 
 Values recorded before Bridge described the attributes arrive with `label` and `type` set to `null`, after the described ones.
 
@@ -147,7 +226,7 @@ The `action` object of a `pipeline_action.*` event:
 
 ### Time rules
 
-A stage can also have time rules, which act while a record waits in the stage: after a number of days in the stage, or, at 07:00 in the workspace's time zone, a number of days before or after a date of the record. A rule runs at most once each time a record enters the stage, and only for records that entered the stage after the rule was added. If the record leaves the stage first, the rule does not run and no event is sent.
+A stage can also have time rules, which act while a record waits in the stage: after a number of days in the stage, or, at 07:00 in the workspace's time zone, a number of days before or after a date of the record: a `DATE` value, or the day of a `DATETIME` value in the workspace's time zone. A rule runs at most once each time a record enters the stage, and only for records that entered the stage after the rule was added. If the record leaves the stage first, the rule does not run and no event is sent.
 
 The result of a rule arrives as `pipeline_action.executed`, `pipeline_action.failed` or `pipeline_action.skipped` with `trigger` `TIME_RULE`. `action.id` is the id of the rule, and `action.type` says what the rule does:
 
@@ -262,7 +341,7 @@ A stage or a pipeline can be deleted in Bridge while it still has open records. 
 | A stage | `pipeline_record.stage_changed`. `record.stage` is the stage chosen when the stage was deleted, never a final stage, so no `pipeline_record.closed` follows. `previousStage.id` is the deleted stage, and `record.pipeline.version` is the version of the pipeline the record follows now |
 | A pipeline | `pipeline_record.updated` for the record, closed where it is: `record.stage` is still the stage it was in, `record.stage.state` is `FINAL`, and there is no `reason` and no `pipeline_record.closed`. And `pipeline_record.created` for a new record in the first stage of the pipeline chosen when the pipeline was deleted |
 
-A moved record keeps each value whose attribute has the same `id` and `type` in the version it follows now and that is still valid there, for example a `LIST` value that is still one of the options; the other values are dropped. The new record of a deleted pipeline has the same Contact and name as the closed one, and the same owner unless that Bridge User was removed from the workspace. It keeps the values of the closed record by the same rule, and it has no `externalId`. The events link the two records: `record.successorRecordId` of the closed record is the `id` of the new record, and `record.fromRecordId` of the new record is the `id` of the closed one. They belong to different records, so they can arrive in any order.
+A moved record keeps, as stored, each value whose attribute has the same `id` and `type` in the version it follows now, an archived option included; the other values are dropped. The new record of a deleted pipeline has the same Contact and name as the closed one, and the same owner unless that Bridge User was removed from the workspace. It keeps the values of the closed record by the same rule, and it has no `externalId`. The events link the two records: `record.successorRecordId` of the closed record is the `id` of the new record, and `record.fromRecordId` of the new record is the `id` of the closed one. They belong to different records, so they can arrive in any order.
 
 ```json pipeline_record.updated
 {
@@ -334,13 +413,21 @@ No stage action or time rule runs for these moves, so no `pipeline_action.*` eve
           "id": "8d3f1a6c-2e7b-4c95-a1d4-6f0b9e3c7a28",
           "label": "Amount",
           "type": "CURRENCY",
-          "value": 12500000
+          "value": 12500000,
+          "currency": "COP"
         },
         {
           "id": "b5e9c2a7-4d1f-4b83-9e60-1c7a3f8d5b42",
           "label": "Probability",
           "type": "PERCENT",
           "value": 62.5
+        },
+        {
+          "id": "e6b3a9d2-5f1c-4e78-9a04-3c8d1f7b2e65",
+          "label": "Segment",
+          "type": "LIST",
+          "value": "Enterprise",
+          "optionId": "2a7d5e1f-9c3b-5f84-b6e0-4d1a8c3f7b92"
         }
       ]
     },
@@ -384,13 +471,21 @@ No stage action or time rule runs for these moves, so no `pipeline_action.*` eve
           "id": "8d3f1a6c-2e7b-4c95-a1d4-6f0b9e3c7a28",
           "label": "Amount",
           "type": "CURRENCY",
-          "value": 12500000
+          "value": 12500000,
+          "currency": "COP"
         },
         {
           "id": "b5e9c2a7-4d1f-4b83-9e60-1c7a3f8d5b42",
           "label": "Probability",
           "type": "PERCENT",
           "value": 62.5
+        },
+        {
+          "id": "e6b3a9d2-5f1c-4e78-9a04-3c8d1f7b2e65",
+          "label": "Segment",
+          "type": "LIST",
+          "value": "Enterprise",
+          "optionId": "2a7d5e1f-9c3b-5f84-b6e0-4d1a8c3f7b92"
         }
       ]
     },
@@ -437,13 +532,21 @@ No stage action or time rule runs for these moves, so no `pipeline_action.*` eve
           "id": "8d3f1a6c-2e7b-4c95-a1d4-6f0b9e3c7a28",
           "label": "Amount",
           "type": "CURRENCY",
-          "value": 12500000
+          "value": 12500000,
+          "currency": "COP"
         },
         {
           "id": "b5e9c2a7-4d1f-4b83-9e60-1c7a3f8d5b42",
           "label": "Probability",
           "type": "PERCENT",
           "value": 62.5
+        },
+        {
+          "id": "e6b3a9d2-5f1c-4e78-9a04-3c8d1f7b2e65",
+          "label": "Segment",
+          "type": "LIST",
+          "value": "Enterprise",
+          "optionId": "2a7d5e1f-9c3b-5f84-b6e0-4d1a8c3f7b92"
         }
       ]
     },
@@ -495,13 +598,21 @@ No stage action or time rule runs for these moves, so no `pipeline_action.*` eve
           "id": "8d3f1a6c-2e7b-4c95-a1d4-6f0b9e3c7a28",
           "label": "Amount",
           "type": "CURRENCY",
-          "value": 12500000
+          "value": 12500000,
+          "currency": "COP"
         },
         {
           "id": "b5e9c2a7-4d1f-4b83-9e60-1c7a3f8d5b42",
           "label": "Probability",
           "type": "PERCENT",
           "value": 62.5
+        },
+        {
+          "id": "e6b3a9d2-5f1c-4e78-9a04-3c8d1f7b2e65",
+          "label": "Segment",
+          "type": "LIST",
+          "value": "Enterprise",
+          "optionId": "2a7d5e1f-9c3b-5f84-b6e0-4d1a8c3f7b92"
         }
       ]
     },
@@ -553,13 +664,21 @@ No stage action or time rule runs for these moves, so no `pipeline_action.*` eve
           "id": "8d3f1a6c-2e7b-4c95-a1d4-6f0b9e3c7a28",
           "label": "Amount",
           "type": "CURRENCY",
-          "value": 12500000
+          "value": 12500000,
+          "currency": "COP"
         },
         {
           "id": "b5e9c2a7-4d1f-4b83-9e60-1c7a3f8d5b42",
           "label": "Probability",
           "type": "PERCENT",
           "value": 62.5
+        },
+        {
+          "id": "e6b3a9d2-5f1c-4e78-9a04-3c8d1f7b2e65",
+          "label": "Segment",
+          "type": "LIST",
+          "value": "Enterprise",
+          "optionId": "2a7d5e1f-9c3b-5f84-b6e0-4d1a8c3f7b92"
         }
       ]
     },
@@ -603,13 +722,21 @@ No stage action or time rule runs for these moves, so no `pipeline_action.*` eve
           "id": "8d3f1a6c-2e7b-4c95-a1d4-6f0b9e3c7a28",
           "label": "Amount",
           "type": "CURRENCY",
-          "value": 12500000
+          "value": 12500000,
+          "currency": "COP"
         },
         {
           "id": "b5e9c2a7-4d1f-4b83-9e60-1c7a3f8d5b42",
           "label": "Probability",
           "type": "PERCENT",
           "value": 62.5
+        },
+        {
+          "id": "e6b3a9d2-5f1c-4e78-9a04-3c8d1f7b2e65",
+          "label": "Segment",
+          "type": "LIST",
+          "value": "Enterprise",
+          "optionId": "2a7d5e1f-9c3b-5f84-b6e0-4d1a8c3f7b92"
         }
       ]
     },
@@ -656,13 +783,21 @@ No stage action or time rule runs for these moves, so no `pipeline_action.*` eve
           "id": "8d3f1a6c-2e7b-4c95-a1d4-6f0b9e3c7a28",
           "label": "Amount",
           "type": "CURRENCY",
-          "value": 12500000
+          "value": 12500000,
+          "currency": "COP"
         },
         {
           "id": "b5e9c2a7-4d1f-4b83-9e60-1c7a3f8d5b42",
           "label": "Probability",
           "type": "PERCENT",
           "value": 62.5
+        },
+        {
+          "id": "e6b3a9d2-5f1c-4e78-9a04-3c8d1f7b2e65",
+          "label": "Segment",
+          "type": "LIST",
+          "value": "Enterprise",
+          "optionId": "2a7d5e1f-9c3b-5f84-b6e0-4d1a8c3f7b92"
         }
       ]
     },
@@ -706,13 +841,21 @@ No stage action or time rule runs for these moves, so no `pipeline_action.*` eve
           "id": "8d3f1a6c-2e7b-4c95-a1d4-6f0b9e3c7a28",
           "label": "Amount",
           "type": "CURRENCY",
-          "value": 12500000
+          "value": 12500000,
+          "currency": "COP"
         },
         {
           "id": "b5e9c2a7-4d1f-4b83-9e60-1c7a3f8d5b42",
           "label": "Probability",
           "type": "PERCENT",
           "value": 62.5
+        },
+        {
+          "id": "e6b3a9d2-5f1c-4e78-9a04-3c8d1f7b2e65",
+          "label": "Segment",
+          "type": "LIST",
+          "value": "Enterprise",
+          "optionId": "2a7d5e1f-9c3b-5f84-b6e0-4d1a8c3f7b92"
         }
       ]
     },
@@ -762,13 +905,21 @@ No stage action or time rule runs for these moves, so no `pipeline_action.*` eve
           "id": "8d3f1a6c-2e7b-4c95-a1d4-6f0b9e3c7a28",
           "label": "Amount",
           "type": "CURRENCY",
-          "value": 12500000
+          "value": 12500000,
+          "currency": "COP"
         },
         {
           "id": "b5e9c2a7-4d1f-4b83-9e60-1c7a3f8d5b42",
           "label": "Probability",
           "type": "PERCENT",
           "value": 62.5
+        },
+        {
+          "id": "e6b3a9d2-5f1c-4e78-9a04-3c8d1f7b2e65",
+          "label": "Segment",
+          "type": "LIST",
+          "value": "Enterprise",
+          "optionId": "2a7d5e1f-9c3b-5f84-b6e0-4d1a8c3f7b92"
         }
       ]
     },
@@ -817,13 +968,21 @@ No stage action or time rule runs for these moves, so no `pipeline_action.*` eve
           "id": "8d3f1a6c-2e7b-4c95-a1d4-6f0b9e3c7a28",
           "label": "Amount",
           "type": "CURRENCY",
-          "value": 12500000
+          "value": 12500000,
+          "currency": "COP"
         },
         {
           "id": "b5e9c2a7-4d1f-4b83-9e60-1c7a3f8d5b42",
           "label": "Probability",
           "type": "PERCENT",
           "value": 62.5
+        },
+        {
+          "id": "e6b3a9d2-5f1c-4e78-9a04-3c8d1f7b2e65",
+          "label": "Segment",
+          "type": "LIST",
+          "value": "Enterprise",
+          "optionId": "2a7d5e1f-9c3b-5f84-b6e0-4d1a8c3f7b92"
         }
       ]
     },
@@ -872,13 +1031,21 @@ No stage action or time rule runs for these moves, so no `pipeline_action.*` eve
           "id": "8d3f1a6c-2e7b-4c95-a1d4-6f0b9e3c7a28",
           "label": "Amount",
           "type": "CURRENCY",
-          "value": 12500000
+          "value": 12500000,
+          "currency": "COP"
         },
         {
           "id": "b5e9c2a7-4d1f-4b83-9e60-1c7a3f8d5b42",
           "label": "Probability",
           "type": "PERCENT",
           "value": 62.5
+        },
+        {
+          "id": "e6b3a9d2-5f1c-4e78-9a04-3c8d1f7b2e65",
+          "label": "Segment",
+          "type": "LIST",
+          "value": "Enterprise",
+          "optionId": "2a7d5e1f-9c3b-5f84-b6e0-4d1a8c3f7b92"
         }
       ]
     },
@@ -927,13 +1094,21 @@ No stage action or time rule runs for these moves, so no `pipeline_action.*` eve
           "id": "8d3f1a6c-2e7b-4c95-a1d4-6f0b9e3c7a28",
           "label": "Amount",
           "type": "CURRENCY",
-          "value": 12500000
+          "value": 12500000,
+          "currency": "COP"
         },
         {
           "id": "b5e9c2a7-4d1f-4b83-9e60-1c7a3f8d5b42",
           "label": "Probability",
           "type": "PERCENT",
           "value": 62.5
+        },
+        {
+          "id": "e6b3a9d2-5f1c-4e78-9a04-3c8d1f7b2e65",
+          "label": "Segment",
+          "type": "LIST",
+          "value": "Enterprise",
+          "optionId": "2a7d5e1f-9c3b-5f84-b6e0-4d1a8c3f7b92"
         }
       ]
     },
@@ -986,7 +1161,8 @@ No stage action or time rule runs for these moves, so no `pipeline_action.*` eve
           "id": "8d3f1a6c-2e7b-4c95-a1d4-6f0b9e3c7a28",
           "label": "Amount",
           "type": "CURRENCY",
-          "value": 12500000
+          "value": 12500000,
+          "currency": "COP"
         }
       ]
     },
@@ -1036,7 +1212,8 @@ No stage action or time rule runs for these moves, so no `pipeline_action.*` eve
           "id": "8d3f1a6c-2e7b-4c95-a1d4-6f0b9e3c7a28",
           "label": "Amount",
           "type": "CURRENCY",
-          "value": 8300000
+          "value": 8300000,
+          "currency": "COP"
         }
       ]
     },
@@ -1104,7 +1281,8 @@ No stage action or time rule runs for these moves, so no `pipeline_action.*` eve
           "id": "8d3f1a6c-2e7b-4c95-a1d4-6f0b9e3c7a28",
           "label": "Amount",
           "type": "CURRENCY",
-          "value": 4800000
+          "value": 4800000,
+          "currency": "COP"
         }
       ]
     },

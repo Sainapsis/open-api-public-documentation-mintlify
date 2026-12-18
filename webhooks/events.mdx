@@ -680,7 +680,7 @@ Fields with no value are left out of the payload. `recipientsCC` and `recipients
 
 <span className="bridge-version-badge">v1</span>
 
-Triggered when a pipeline record changes, when a stage action or a time rule runs, and when the cycle of a stage's playbook is completed, skipped or ended by a reply. [Pipeline record events](/webhooks/pipeline-records) describes every field, trigger, close reason and action result code, with an example for each event type.
+Triggered when a pipeline record changes, when a stage action or a time rule runs, and when the cycle of a stage's playbook is completed, skipped or ended by a reply. [Pipeline record events](/webhooks/pipeline-records) describes every field, trigger, close reason and action result code, the value of each attribute type, and an example for each event type.
 
 <Tabs>
   <Tab title="Event types">
@@ -689,7 +689,7 @@ Triggered when a pipeline record changes, when a stage action or a time rule run
     | `pipeline_record.created` | A record was created |
     | `pipeline_record.stage_changed` | A record moved to another stage |
     | `pipeline_record.closed` | A record moved into a final stage; sent right after its `pipeline_record.stage_changed` |
-    | `pipeline_record.updated` | The record's values changed, or the record was closed because its pipeline was deleted |
+    | `pipeline_record.updated` | The record's values changed, also when another record linked to it or removed its link through a two-way attribute, or the record was closed because its pipeline was deleted |
     | `pipeline_record.reopened` | A closed record went back to an open stage |
     | `pipeline_record.linked` | A conversation was linked to the record |
     | `pipeline_record.unlinked` | A conversation was unlinked from the record |
@@ -730,13 +730,21 @@ Triggered when a pipeline record changes, when a stage action or a time rule run
               "id": "8d3f1a6c-2e7b-4c95-a1d4-6f0b9e3c7a28",
               "label": "Amount",
               "type": "CURRENCY",
-              "value": 12500000
+              "value": 12500000,
+              "currency": "COP"
             },
             {
               "id": "b5e9c2a7-4d1f-4b83-9e60-1c7a3f8d5b42",
               "label": "Probability",
               "type": "PERCENT",
               "value": 62.5
+            },
+            {
+              "id": "e6b3a9d2-5f1c-4e78-9a04-3c8d1f7b2e65",
+              "label": "Segment",
+              "type": "LIST",
+              "value": "Enterprise",
+              "optionId": "2a7d5e1f-9c3b-5f84-b6e0-4d1a8c3f7b92"
             }
           ]
         },

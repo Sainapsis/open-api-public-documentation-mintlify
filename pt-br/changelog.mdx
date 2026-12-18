@@ -2,7 +2,7 @@
 title: "Histórico de alterações"
 sidebarTitle: "Histórico de alterações"
 description: "Mudanças da API Bridge que afetam sua integração, das mais recentes para as mais antigas."
-keywords: ["histórico de alterações", "mudança incompatível", "descontinuação", "migração", "consulta", "filtros de lista"]
+keywords: ["histórico de alterações", "mudança incompatível", "descontinuação", "migração", "consulta", "filtros de lista", "tipos de atributo", "opções"]
 ---
 
 <a id="overview"></a>
@@ -10,6 +10,24 @@ keywords: ["histórico de alterações", "mudança incompatível", "descontinua�
 ## Visão geral
 
 Mudanças que afetam as chamadas que você já faz, das mais recentes para as mais antigas. Alterações aditivas, como um novo endpoint ou campo opcional, não são listadas aqui, exceto quando substituem algo que será removido; elas aparecem na referência da [API REST](/pt-br/api-reference/health/verificar-integridade) quando são disponibilizadas.
+
+<a id="attribute-types-and-option-ids-in-pipelines"></a>
+
+## Tipos de atributo e ids de opção nos pipelines
+
+Os atributos dos pipelines têm 14 tipos novos, e as opções dos atributos `LIST` e `MULTI` têm ids. Isso muda a API de pipelines, a API de registros de pipeline e os webhooks `pipeline_records` (`v1`).
+
+- **Mudou:** em [`GET /pipelines/{pipelineId}`](/pt-br/api-reference/pipelines-api/obter-um-pipeline-com-suas-etapas-e-atributos), as `options` de um atributo `LIST` ou `MULTI` são objetos `{ "id", "label", "status" }` em vez de textos. Leia `label` onde você lia o texto, e armazene `id`: ele se mantém quando a opção é renomeada.
+- **Mudou:** uma opção removida de um atributo continua em `options` com `status: "ARCHIVED"`. Os registros que a têm a mantêm, também quando o Bridge os move para outra etapa ou outro pipeline, e uma escrita não pode escolhê-la. Ofereça só as opções `ACTIVE`.
+- **Mudou:** o `type` de um atributo também pode ser `LONGTEXT`, `EMAIL`, `PHONE`, `URL`, `ADDRESS`, `BOOL`, `DATETIME`, `RATING`, `AUTO`, `CONTACT`, `USER`, `TEAM`, `RECORD` ou `FILE`, cada um com a sua própria forma de valor. A API retorna um tipo que não reconhece como `UNKNOWN`, e os webhooks enviam `type` como está armazenado: trate os tipos que você não reconhece.
+- **Novo:** as configurações de atributo `currency`, `decimals`, `allowSeveral`, `targetPipelineId`, `pairAttributeId` e `autoNumber`.
+- **Novo:** `optionIds` em cada registro de pipeline da API. Os valores `LIST` e `MULTI` mantêm os seus rótulos, e uma escrita aceita o `id` de uma opção ou o seu `label` exato.
+- **Novo:** no `record.values` dos webhooks, `optionId` nos itens `LIST`, `optionIds` nos itens `MULTI` e `currency` nos itens `CURRENCY`.
+- **Novo:** uma escrita de um valor `AUTO` ou `FILE`, ou de uma equipe que o registro não tem, é recusada com `422` `BRIDGE_PIPELINE_0311` e `errRecordValueReadOnly`, e uma criação falha com `503` `BRIDGE_PIPELINE_0327` quando o Bridge não consegue dar o número ao registro: repita-a. As equipes são atribuídas no Bridge, e a API lê um valor `TEAM` apenas como ids de equipes. `extra.errors` também ganha `errRecordReference` e `errRecordValuesSize`.
+
+Consulte [Escreva e leia valores](/pt-br/guides/pipeline-records#write-and-read-values) e [Valores do registro](/pt-br/webhooks/pipeline-records#record-values).
+
+---
 
 <a id="playbooks-in-pipeline-records"></a>
 
