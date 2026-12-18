@@ -174,7 +174,7 @@
       "title": "Eventos de registros de pipeline",
       "source": "https://docs.bridge.new/es/webhooks/pipeline-records",
       "markdownUrl": "https://docs.bridge.new/es/webhooks/pipeline-records.md",
-      "description": "Eventos de webhook de registros de pipeline, acciones de etapa y reglas de tiempo: tipos de evento, campos del payload, triggers, motivos de cierre, etapas y pipelines eliminados, y códigos de resultado de las acciones.",
+      "description": "Eventos de webhook de registros de pipeline, acciones de etapa, reglas de tiempo y playbooks: tipos de evento, campos del payload, triggers, motivos de cierre, etapas y pipelines eliminados, y códigos de resultado de las acciones.",
       "kind": "page"
     },
     {

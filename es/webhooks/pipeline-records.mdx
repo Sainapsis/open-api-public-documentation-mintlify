@@ -1,13 +1,13 @@
 ---
 title: "Eventos de registros de pipeline"
 sidebarTitle: "Registros de pipeline"
-description: "Eventos de webhook de registros de pipeline, acciones de etapa y reglas de tiempo: tipos de evento, campos del payload, triggers, motivos de cierre, etapas y pipelines eliminados, y códigos de resultado de las acciones."
-keywords: ["webhook", "pipeline", "registro de pipeline", "etapa", "acción de etapa", "regla de tiempo", "motivo de cierre", "RELOCATION", "skipReason", "failureReason", "CRM"]
+description: "Eventos de webhook de registros de pipeline, acciones de etapa, reglas de tiempo y playbooks: tipos de evento, campos del payload, triggers, motivos de cierre, etapas y pipelines eliminados, y códigos de resultado de las acciones."
+keywords: ["webhook", "pipeline", "registro de pipeline", "etapa", "acción de etapa", "regla de tiempo", "playbook", "motivo de cierre", "RELOCATION", "PLAYBOOK_ACTIVITY", "skipReason", "failureReason", "CRM"]
 ---
 
 <span className="bridge-version-badge">v1</span>
 
-Suscríbete a los eventos de registros de pipeline para enterarte de cada cambio de un registro de pipeline de tu workspace y del resultado de cada acción de etapa. Cada evento usa la [estructura común](/es/webhooks/events#common-event-structure), y su `payload` trae el registro como queda después del cambio.
+Suscríbete a los eventos de registros de pipeline para enterarte de cada cambio de un registro de pipeline de tu workspace, del resultado de cada acción de etapa y de cómo termina el playbook de cada etapa. Cada evento usa la [estructura común](/es/webhooks/events#common-event-structure), y su `payload` trae el registro como queda después del cambio.
 
 Usa la [guía de registros de pipeline](/es/guides/pipeline-records) cuando tu sistema también crea o mueve registros con la API REST.
 
@@ -29,8 +29,11 @@ Usa la [guía de registros de pipeline](/es/guides/pipeline-records) cuando tu s
 | `pipeline_action.executed` | `pipeline_action` | Corrió una acción de etapa o una regla de tiempo |
 | `pipeline_action.failed` | `pipeline_action` | Falló una acción de etapa o una regla de tiempo. `action.failureReason` dice por qué |
 | `pipeline_action.skipped` | `pipeline_action` | Una acción de etapa o una regla de tiempo no aplicaba y no corrió. `action.skipReason` dice por qué |
+| `pipeline_playbook.completed` | `pipeline_playbook` | Se hicieron todos los pasos contados de un ciclo del playbook de la etapa |
+| `pipeline_playbook.skipped` | `pipeline_playbook` | El registro dejó una etapa cuyo playbook es `REQUIRED` con pasos contados todavía pendientes. `playbook.pendingSteps` los lista |
+| `pipeline_playbook.ended` | `pipeline_playbook` | El contacto respondió y el playbook de la etapa termina con una respuesta, así que su ciclo terminó como completado |
 
-Cada cambio produce un evento, salvo un movimiento a una etapa final, que produce dos: `pipeline_record.stage_changed` y luego `pipeline_record.closed`. Los dos traen el mismo `payload`; el `eventId` de `pipeline_record.closed` termina en `:closed`. Un registro que se cerró porque se eliminó su pipeline envía solo `pipeline_record.updated`; consulta [Etapas y pipelines eliminados](#deleted-stages-and-pipelines).
+Cada cambio produce un evento, salvo un movimiento a una etapa final, que produce dos: `pipeline_record.stage_changed` y luego `pipeline_record.closed`. Los dos traen el mismo `payload`; el `eventId` de `pipeline_record.closed` termina en `:closed`. Un registro que se cerró porque se eliminó su pipeline envía solo `pipeline_record.updated`; consulta [Etapas y pipelines eliminados](#deleted-stages-and-pipelines). Un movimiento que omite los pasos de un playbook también envía `pipeline_playbook.skipped`; consulta [Eventos de playbooks](#playbook-events).
 
 ---
 
@@ -42,7 +45,7 @@ Cada cambio produce un evento, salvo un movimiento a una etapa final, que produc
 | --- | --- |
 | `eventId` | Identificador del evento. Úsalo, junto con `workspaceId` y `eventType`, para descartar duplicados |
 | `eventType` | Uno de los tipos de evento de arriba |
-| `entity` | `pipeline_record` o `pipeline_action`, el prefijo de `eventType` |
+| `entity` | `pipeline_record`, `pipeline_action` o `pipeline_playbook`, el prefijo de `eventType` |
 | `workspaceId` | Tu workspace |
 | `timestamp` | Cuándo se registró el cambio, en UTC con milisegundos, por ejemplo `2026-11-09T14:03:12.345Z` |
 | `payload` | Los campos de abajo |
@@ -73,6 +76,7 @@ Los campos sin valor no aparecen en el payload, salvo `record.values`, que siemp
 | `trigger` | Todos | Qué causó el cambio. Consulta [Triggers](#triggers) |
 | `conversationId`, `sessionId` | Cuando el cambio ocurrió en una conversación | La conversación y su sesión |
 | `author` | Todos | `id` y `type` de quien hizo el cambio. Las acciones de etapa y las reglas de tiempo las hace el sistema |
+| `playbook` | `pipeline_playbook.*` | El playbook del que trata el evento y su avance. Consulta [Eventos de playbooks](#playbook-events) |
 
 <a id="record-values"></a>
 
@@ -104,6 +108,7 @@ Los valores registrados antes de que Bridge describiera los atributos llegan con
 | `CONTACT_MERGE` | Una fusión de dos contactos: el registro pasó al contacto que la fusión conservó, y `record.contactId` es ese contacto |
 | `TIME_RULE` | Una regla de tiempo de la etapa, que se ejecuta tras unos días en la etapa o alrededor de una fecha del registro. Sus eventos `pipeline_action.*` y los movimientos que hace tienen este trigger. Consulta [Reglas de tiempo](#time-rules) |
 | `RELOCATION` | La eliminación de la etapa o del pipeline en el que el registro estaba abierto: Bridge movió el registro a otra etapa, o lo cerró y lo continuó en otro pipeline. Consulta [Etapas y pipelines eliminados](#deleted-stages-and-pipelines) |
+| `PLAYBOOK_ACTIVITY` | Bridge, que contó una actividad de un Usuario de Bridge o una respuesta de un contacto para un playbook: `pipeline_playbook.completed` cuando la actividad terminó el ciclo, y `pipeline_playbook.ended`. Consulta [Eventos de playbooks](#playbook-events) |
 | `UNKNOWN` | Una causa que este payload todavía no nombra. Se pueden agregar triggers nuevos |
 
 <a id="close-reasons"></a>
@@ -239,6 +244,39 @@ Se pueden agregar códigos nuevos a las dos listas. El significado de un código
 
 ---
 
+<a id="playbook-events"></a>
+
+## Eventos de playbooks
+
+Una etapa regular puede tener un playbook: hasta 20 pasos que siguen los Usuarios de Bridge que trabajan los registros de esa etapa, como una llamada, un mensaje de WhatsApp, una plantilla de WhatsApp, un correo, una tarea o un ítem de checklist, cada uno con vencimiento a un número de días desde que el registro entró a la etapa. Un playbook es `REQUIRED`, cuando un Usuario de Bridge que mueve un registro hacia adelante con pasos pendientes debe dar un motivo, o `MEASURED`, cuando sus pasos solo se miden. Puede repetirse cada 1, 2, 3, 6 o 12 meses mientras el registro sigue en la etapa; cada repetición es un ciclo nuevo.
+
+Los pasos contados son los pasos marcados como obligatorios o, cuando ninguno lo es, todos los pasos. Un paso queda hecho cuando un Usuario de Bridge lo marca en la app de Bridge, o cuando Bridge cuenta para él la llamada, el mensaje, la plantilla, el correo o la tarea del propio Usuario de Bridge. Una llamada que hace el Usuario de Bridge cuenta aunque el contacto no conteste. Los mensajes de bots, de agentes de IA, de acciones de etapa y de envíos masivos no cuentan.
+
+Solo se envía cómo termina un ciclo:
+
+| Evento | Cuándo se envía | `trigger` y `author` |
+| --- | --- | --- |
+| `pipeline_playbook.completed` | Se hizo el último paso contado del ciclo | `ADVISOR` y el Usuario de Bridge cuando el paso se marcó en la app de Bridge; `PLAYBOOK_ACTIVITY` y el sistema cuando Bridge contó una actividad |
+| `pipeline_playbook.skipped` | El registro dejó la etapa con pasos contados pendientes, por un movimiento hacia adelante (a una etapa abierta posterior o a una etapa final cuyo resultado es favorable), o porque se eliminó la etapa o su pipeline | Los del movimiento, con su `previousStage`, salvo cuando se eliminó el pipeline (ver abajo). La app de Bridge pide un motivo al Usuario de Bridge cuando mueve el registro o libera su conversación; un movimiento de la API, de una acción de etapa, de una regla de tiempo o de un agente de IA nunca lo pide |
+| `pipeline_playbook.ended` | El contacto respondió después de que empezó el ciclo y el playbook termina con una respuesta. El ciclo cuenta como completado | `PLAYBOOK_ACTIVITY` y el sistema |
+
+El objeto `playbook`:
+
+| Campo | Eventos | Significado |
+| --- | --- | --- |
+| `playbook.stageId`, `playbook.stageLabel` | Todos | La etapa a la que pertenece el playbook. En `pipeline_playbook.skipped` es la etapa que dejó el registro, mientras que `record.stage` es a donde fue, salvo cuando se eliminó el pipeline (ver abajo) |
+| `playbook.cycle` | Todos | `1`, o mayor para un playbook que se repite |
+| `playbook.mode` | Todos | `REQUIRED` o `MEASURED`. Se pueden agregar valores nuevos |
+| `playbook.requiredDone`, `playbook.requiredTotal` | Todos | Pasos contados hechos y pasos contados en total, después del evento |
+| `playbook.reason` | `pipeline_playbook.skipped`, cuando se dio uno | El motivo que dio el Usuario de Bridge o tu llamada a la API para dejar los pasos pendientes |
+| `playbook.pendingSteps` | `pipeline_playbook.skipped` | Los pasos contados todavía pendientes: `id`, `title` y `day` |
+
+Cuando se elimina un pipeline, cada registro abierto se cierra en la etapa en la que estaba (ver [Etapas y pipelines eliminados](#deleted-stages-and-pipelines)). Su `pipeline_playbook.skipped` tiene entonces `trigger` `RELOCATION` y ningún `previousStage`, y `record.stage` es la etapa que dejó el registro, la misma que `playbook.stageId`, con `record.stage.state` `FINAL`. Relaciónalo con el `pipeline_record.updated` del registro, que tiene el mismo `timestamp`.
+
+Marcar o desmarcar un paso, que un paso se venza, que se agote un ciclo que se repite y dejar una etapa sin nada pendiente no envían ningún evento. Un `pipeline_playbook.skipped` se registra junto con su movimiento, así que también se envía el `pipeline_record.stage_changed` del movimiento (y `pipeline_record.closed`, `pipeline_record.updated` o `pipeline_record.created`), con el mismo `timestamp`.
+
+---
+
 <a id="deleted-stages-and-pipelines"></a>
 
 ## Etapas y pipelines eliminados
@@ -284,6 +322,7 @@ Ninguna acción de etapa ni regla de tiempo corre por estos movimientos, así qu
 - Los eventos `pipeline_action.*` llegan después del `pipeline_record.created`, `pipeline_record.stage_changed` o `pipeline_record.reopened` que corrió las acciones.
 - Los eventos `pipeline_action.*` de un mismo movimiento se envían en el orden en que corrieron las acciones. Una entrega reintentada puede llegar después de eventos posteriores, así que ordénalos por `timestamp`.
 - Los eventos `pipeline_action.*` de una regla de tiempo, y los de un mensaje que espera el horario de contacto, llegan cuando corren, lo que puede ser días después de que el registro entró a la etapa.
+- Un `pipeline_playbook.skipped` y los eventos de su movimiento tienen el mismo `timestamp` y pueden llegar en cualquier orden.
 - Los registros que existían antes de suscribirte aparecen con su siguiente cambio.
 
 ---
@@ -941,6 +980,182 @@ Ninguna acción de etapa ni regla de tiempo corre por estos movimientos, así qu
     "author": {
       "id": "pipelines-action-engine",
       "type": "CORE_SYSTEM"
+    }
+  }
+}
+```
+
+</CodeGroup>
+
+<a id="playbook-event-examples"></a>
+
+### Ejemplos de eventos de playbooks
+
+<CodeGroup>
+
+```json Playbook completed
+{
+  "eventId": "c4a7e2d9f1b3",
+  "eventType": "pipeline_playbook.completed",
+  "entity": "pipeline_playbook",
+  "workspaceId": "3b1f6c2e-9a4d-4e7b-8c21-5d0f7a9e1b42",
+  "timestamp": "2026-11-10T09:41:02.512Z",
+  "payload": {
+    "record": {
+      "id": "9c4e2a71-3f58-4b0d-a6e2-1d7b8c5f0e93",
+      "name": "ACME - Licenses 2027",
+      "pipeline": {
+        "id": "f2a8d1c4-6b3e-4f9a-b7d0-2c5e8a1f4d36",
+        "version": 3,
+        "label": "B2B Sales"
+      },
+      "stage": {
+        "id": "5e2b9d4a-8c1f-4a76-b3e0-7d4c2a9f1b65",
+        "label": "Proposal sent",
+        "state": "OPEN"
+      },
+      "contactId": "a71c5e3d-2b9f-4d08-8e46-0f3a9b7c1d52",
+      "ownerId": "d4b2f8a6-1e7c-4a39-b5d0-6c8e2f1a9b74",
+      "externalId": "CRM-88412",
+      "values": [
+        {
+          "id": "8d3f1a6c-2e7b-4c95-a1d4-6f0b9e3c7a28",
+          "label": "Amount",
+          "type": "CURRENCY",
+          "value": 12500000
+        }
+      ]
+    },
+    "trigger": "PLAYBOOK_ACTIVITY",
+    "author": {
+      "id": "bridge-core-pipelines-playbook-activity-worker",
+      "type": "CORE_SYSTEM"
+    },
+    "playbook": {
+      "stageId": "5e2b9d4a-8c1f-4a76-b3e0-7d4c2a9f1b65",
+      "stageLabel": "Proposal sent",
+      "cycle": 1,
+      "mode": "REQUIRED",
+      "requiredDone": 3,
+      "requiredTotal": 3
+    }
+  }
+}
+```
+
+```json Playbook skipped
+{
+  "eventId": "d8f3b1c6a2e9",
+  "eventType": "pipeline_playbook.skipped",
+  "entity": "pipeline_playbook",
+  "workspaceId": "3b1f6c2e-9a4d-4e7b-8c21-5d0f7a9e1b42",
+  "timestamp": "2026-11-10T15:20:47.208Z",
+  "payload": {
+    "record": {
+      "id": "7a3e9d1b-5c2f-4a68-9e04-6b1d8c3f5a27",
+      "name": "Initech - Renewal 2027",
+      "pipeline": {
+        "id": "f2a8d1c4-6b3e-4f9a-b7d0-2c5e8a1f4d36",
+        "version": 3,
+        "label": "B2B Sales"
+      },
+      "stage": {
+        "id": "1a6d9f3b-4c8e-4b27-9f05-3e7c1a8d6b40",
+        "label": "Negotiation",
+        "state": "OPEN"
+      },
+      "contactId": "e95a3c7f-2d6b-4f10-b8e3-1a4c9d6e2f85",
+      "ownerId": "d4b2f8a6-1e7c-4a39-b5d0-6c8e2f1a9b74",
+      "externalId": "CRM-91533",
+      "values": [
+        {
+          "id": "8d3f1a6c-2e7b-4c95-a1d4-6f0b9e3c7a28",
+          "label": "Amount",
+          "type": "CURRENCY",
+          "value": 8300000
+        }
+      ]
+    },
+    "previousStage": {
+      "id": "5e2b9d4a-8c1f-4a76-b3e0-7d4c2a9f1b65"
+    },
+    "trigger": "ADVISOR",
+    "conversationId": "4b9d2e6f-8a3c-4f17-b5e0-2c7a9d1f3e64",
+    "sessionId": "a2c7e5f9-3b1d-4e68-9f04-7d6b2a8c1e53",
+    "author": {
+      "id": "d4b2f8a6-1e7c-4a39-b5d0-6c8e2f1a9b74",
+      "type": "CORE_USER"
+    },
+    "playbook": {
+      "stageId": "5e2b9d4a-8c1f-4a76-b3e0-7d4c2a9f1b65",
+      "stageLabel": "Proposal sent",
+      "cycle": 1,
+      "mode": "REQUIRED",
+      "requiredDone": 1,
+      "requiredTotal": 3,
+      "reason": "The client signed by phone",
+      "pendingSteps": [
+        {
+          "id": "0b7e4c2a-9d1f-4e63-8a5b-2f6c9e1d7a34",
+          "title": "Send the price template",
+          "day": 2
+        },
+        {
+          "id": "6f1a8d3c-4b2e-4c97-9e05-1a7d3b8c5f62",
+          "title": "Follow-up call",
+          "day": 5
+        }
+      ]
+    }
+  }
+}
+```
+
+```json Playbook ended
+{
+  "eventId": "e2c9a5f7b4d1",
+  "eventType": "pipeline_playbook.ended",
+  "entity": "pipeline_playbook",
+  "workspaceId": "3b1f6c2e-9a4d-4e7b-8c21-5d0f7a9e1b42",
+  "timestamp": "2026-11-10T11:05:33.871Z",
+  "payload": {
+    "record": {
+      "id": "4f8b2c6e-1a9d-4e37-b5c0-8d3a7f1e2b69",
+      "name": "Globex - Support plan",
+      "pipeline": {
+        "id": "f2a8d1c4-6b3e-4f9a-b7d0-2c5e8a1f4d36",
+        "version": 3,
+        "label": "B2B Sales"
+      },
+      "stage": {
+        "id": "5e2b9d4a-8c1f-4a76-b3e0-7d4c2a9f1b65",
+        "label": "Proposal sent",
+        "state": "OPEN"
+      },
+      "contactId": "b62d4f1a-8e3c-4b97-a0d5-3c9e7b2f6a14",
+      "ownerId": "d4b2f8a6-1e7c-4a39-b5d0-6c8e2f1a9b74",
+      "externalId": "CRM-90127",
+      "values": [
+        {
+          "id": "8d3f1a6c-2e7b-4c95-a1d4-6f0b9e3c7a28",
+          "label": "Amount",
+          "type": "CURRENCY",
+          "value": 4800000
+        }
+      ]
+    },
+    "trigger": "PLAYBOOK_ACTIVITY",
+    "author": {
+      "id": "bridge-core-pipelines-playbook-activity-worker",
+      "type": "CORE_SYSTEM"
+    },
+    "playbook": {
+      "stageId": "5e2b9d4a-8c1f-4a76-b3e0-7d4c2a9f1b65",
+      "stageLabel": "Proposal sent",
+      "cycle": 1,
+      "mode": "REQUIRED",
+      "requiredDone": 1,
+      "requiredTotal": 3
     }
   }
 }

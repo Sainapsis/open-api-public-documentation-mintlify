@@ -680,7 +680,7 @@ Fields with no value are left out of the payload. `recipientsCC` and `recipients
 
 <span className="bridge-version-badge">v1</span>
 
-Triggered when a pipeline record changes and when a stage action or a time rule runs. [Pipeline record events](/webhooks/pipeline-records) describes every field, trigger, close reason and action result code, with an example for each event type.
+Triggered when a pipeline record changes, when a stage action or a time rule runs, and when the cycle of a stage's playbook is completed, skipped or ended by a reply. [Pipeline record events](/webhooks/pipeline-records) describes every field, trigger, close reason and action result code, with an example for each event type.
 
 <Tabs>
   <Tab title="Event types">
@@ -696,6 +696,9 @@ Triggered when a pipeline record changes and when a stage action or a time rule 
     | `pipeline_action.executed` | A stage action or a time rule ran |
     | `pipeline_action.failed` | A stage action or a time rule failed |
     | `pipeline_action.skipped` | A stage action or a time rule did not apply and did not run |
+    | `pipeline_playbook.completed` | Every counted step of a cycle of the stage's playbook was done |
+    | `pipeline_playbook.skipped` | The record left a stage whose playbook is `REQUIRED` with counted steps pending |
+    | `pipeline_playbook.ended` | The contact replied and the stage's playbook ends on a reply |
   </Tab>
   <Tab title="Example payload">
     ```json
