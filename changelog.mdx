@@ -2,12 +2,28 @@
 title: "Changelog"
 sidebarTitle: "Changelog"
 description: "Changes to the Bridge API that affect your integration, newest first."
-keywords: ["changelog", "breaking change", "deprecation", "migration", "lookup", "list filters"]
+keywords: ["changelog", "breaking change", "deprecation", "migration", "lookup", "list filters", "attribute types", "options"]
 ---
 
 ## Overview
 
 Changes that affect the calls you already make, newest first. Additive changes — a new endpoint, a new optional field — are not listed here unless they replace something being removed; they appear in the [REST API](/api-reference/health/health-check) reference when they ship.
+
+## Attribute types and option ids in pipelines
+
+Pipeline attributes have 14 new types, and the options of `LIST` and `MULTI` attributes have ids. This changes the pipelines API, the pipeline records API and `pipeline_records` webhooks (`v1`).
+
+- **Changed:** in [`GET /pipelines/{pipelineId}`](/api-reference/pipelines-api/retrieve-a-pipeline-with-its-stages-and-attributes), the `options` of a `LIST` or `MULTI` attribute are objects `{ "id", "label", "status" }` instead of strings. Read `label` where you read the string, and store `id`: it stays when the option is renamed.
+- **Changed:** an option removed from an attribute stays in `options` with `status: "ARCHIVED"`. The records that hold it keep it, also when Bridge moves them to another stage or pipeline, and a write cannot choose it. Offer only the `ACTIVE` options.
+- **Changed:** an attribute's `type` can also be `LONGTEXT`, `EMAIL`, `PHONE`, `URL`, `ADDRESS`, `BOOL`, `DATETIME`, `RATING`, `AUTO`, `CONTACT`, `USER`, `TEAM`, `RECORD` or `FILE`, each with its own value shape. The API returns a type it does not recognize as `UNKNOWN`, and webhooks send `type` as stored: handle the types you do not recognize.
+- **Added:** the attribute settings `currency`, `decimals`, `allowSeveral`, `targetPipelineId`, `pairAttributeId` and `autoNumber`.
+- **Added:** `optionIds` on every pipeline record of the API. `LIST` and `MULTI` values keep their labels, and a write accepts an option's `id` or its exact `label`.
+- **Added:** in the `record.values` of webhooks, `optionId` on `LIST` items, `optionIds` on `MULTI` items and `currency` on `CURRENCY` items.
+- **Added:** a write of an `AUTO` or `FILE` value, or of a team the record does not hold, is refused with `422` `BRIDGE_PIPELINE_0311` and `errRecordValueReadOnly`, and a create fails with `503` `BRIDGE_PIPELINE_0327` when Bridge cannot give the record its number: retry it. Teams are assigned in Bridge, and the API reads a `TEAM` value as team ids only. `extra.errors` also gains `errRecordReference` and `errRecordValuesSize`.
+
+See [Write and read values](/guides/pipeline-records#write-and-read-values) and [Record values](/webhooks/pipeline-records#record-values).
+
+---
 
 ## Playbooks in pipeline records
 
