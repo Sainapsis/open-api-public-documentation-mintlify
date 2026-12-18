@@ -373,24 +373,31 @@ Every request to the **REST Integrations API** at `https://api-connect-us.bridge
 
 ### Navigate to API Keys
 
-    In the left panel, go to **Developers → API Keys Management**.
+    In the left panel, go to **Developers → API and events**, tab **API keys**.
   
 
   
 
 ### Create a new key
 
-    Click **Generate New Key**. You can give it a descriptive name and set an expiration date.
+    Click **Create API key**. Give it a name, optionally what it is for and the sender name of the messages it sends, and choose an expiration date or **Does not expire**.
 
     
 
 **Warning**
 
       **Important:**\
-      Your API Key will only be displayed once upon creation. Copy it immediately and store it in a secure location — you will not be able to retrieve it later.
+      Your API Key will only be displayed once upon creation. Copy or download it before you select **I have stored it** — you will not be able to retrieve it later.
     
 
   
+
+### Rotating and revoking a key
+
+- **Rotate secret** issues a new value for the same key. The previous value stops working at once: deploy the new value right away. The name, what it is for and the expiration date do not change.
+- **Revoke** is permanent: every request with that key is refused from that moment, and the key cannot be restored.
+
+To change a key without downtime, create a second key, deploy it in your application, and then revoke the old one.
 
 ---
 
@@ -439,7 +446,7 @@ print(response.json())
 - **Never expose keys in client-side code** — API Keys should only be used in server-side applications. Never include them in frontend code, mobile apps, or public repositories.
 - **Set an expiration date** — Always configure an expiration when creating a key. Avoid using keys without a defined expiry.
 - **One key per application** — Use a separate API Key for each service or application that connects to Bridge. This limits the impact if a key is compromised.
-- **Rotate keys periodically** — Create a new key and update your applications before deactivating the old one. This ensures zero downtime during rotation.
+- **Rotate keys periodically** — Create a new key and update your applications before revoking the old one. This ensures zero downtime during rotation.
 
 ---
 
@@ -7257,24 +7264,31 @@ Toda solicitud a la **API REST de integraciones** en `https://api-connect-us.bri
 
 ### Ve a la administración de claves
 
-    En el panel izquierdo, abre **Developers → API Keys Management**.
+    En el panel izquierdo, abre **Developers → API and events**, pestaña **API keys**.
   
 
   
 
 ### Crea una clave
 
-    Haz clic en **Generate New Key**. Puedes asignarle un nombre descriptivo y una fecha de vencimiento.
+    Haz clic en **Create API key**. Asígnale un nombre y, si quieres, para qué es y el nombre de remitente de los mensajes que envíe; luego elige una fecha de vencimiento o **Does not expire**.
 
     
 
 **Advertencia**
 
       **Importante:**\
-      Tu clave de API se muestra una sola vez al crearla. Cópiala de inmediato y guárdala en un lugar seguro; no podrás volver a consultarla.
+      Tu clave de API se muestra una sola vez al crearla. Cópiala o descárgala antes de seleccionar **I have stored it**; no podrás volver a consultarla.
     
 
   
+
+### Rota y revoca una clave
+
+- **Rotate secret** emite un valor nuevo para la misma clave. El valor anterior deja de funcionar de inmediato: despliega el nuevo enseguida. El nombre, para qué es y la fecha de vencimiento no cambian.
+- **Revoke** es permanente: desde ese momento se rechaza toda solicitud con esa clave, y la clave no se puede restaurar.
+
+Para cambiar una clave sin interrupciones, crea una segunda clave, despliégala en tu aplicación y después revoca la anterior.
 
 ---
 
@@ -7323,7 +7337,7 @@ print(response.json())
 - **Nunca expongas las claves en código del cliente:** las claves de API solo deben usarse en aplicaciones del servidor. Nunca las incluyas en código frontend, aplicaciones móviles ni repositorios públicos.
 - **Configura un vencimiento:** establece siempre una fecha de vencimiento al crear la clave. Evita usar claves sin vencimiento definido.
 - **Una clave por aplicación:** usa una clave de API distinta para cada servicio o aplicación que se conecte a Bridge. Así limitas el impacto si una clave se filtra.
-- **Rota las claves periódicamente:** crea una nueva clave y actualiza tus aplicaciones antes de desactivar la anterior. Esto evita interrupciones durante la rotación.
+- **Rota las claves periódicamente:** crea una nueva clave y actualiza tus aplicaciones antes de revocar la anterior. Esto evita interrupciones durante la rotación.
 
 ---
 
@@ -14052,24 +14066,31 @@ Toda requisição à **API REST de integrações** em `https://api-connect-us.br
 
 ### Acesse as chaves de API
 
-    No painel esquerdo, acesse **Developers → API Keys Management**.
+    No painel esquerdo, acesse **Developers → API and events**, aba **API keys**.
   
 
   
 
 ### Crie uma nova chave
 
-    Clique em **Generate New Key**. Você pode definir um nome descritivo e uma data de expiração.
+    Clique em **Create API key**. Dê um nome a ela e, se quiser, informe para que serve e o nome de remetente das mensagens que ela enviar; depois escolha uma data de expiração ou **Does not expire**.
 
     
 
 **Aviso**
 
       **Importante:**\
-      A chave de API será exibida apenas uma vez, no momento da criação. Copie-a imediatamente e guarde-a em um local seguro: você não poderá consultá-la depois.
+      A chave de API será exibida apenas uma vez, no momento da criação. Copie-a ou baixe-a antes de selecionar **I have stored it**: você não poderá consultá-la depois.
     
 
   
+
+### Rotacione e revogue uma chave
+
+- **Rotate secret** emite um novo valor para a mesma chave. O valor anterior deixa de funcionar imediatamente: implante o novo valor logo em seguida. O nome, para que serve e a data de expiração não mudam.
+- **Revoke** é permanente: a partir desse momento, toda solicitação com essa chave é recusada, e a chave não pode ser restaurada.
+
+Para trocar uma chave sem interrupção, crie uma segunda chave, implante-a na sua aplicação e depois revogue a antiga.
 
 ---
 
@@ -14118,7 +14139,7 @@ print(response.json())
 - **Nunca exponha chaves no código do cliente** — As chaves de API devem ser usadas somente em aplicações no servidor. Nunca as inclua no frontend, em aplicativos móveis ou em repositórios públicos.
 - **Defina uma data de expiração** — Sempre configure a expiração ao criar uma chave. Evite chaves sem prazo definido.
 - **Use uma chave por aplicação** — Crie uma chave de API separada para cada serviço ou aplicação que se conecta ao Bridge. Isso limita o impacto de uma chave comprometida.
-- **Faça a rotação das chaves periodicamente** — Crie uma nova chave e atualize as aplicações antes de desativar a antiga. Assim, a rotação não interrompe o serviço.
+- **Faça a rotação das chaves periodicamente** — Crie uma nova chave e atualize as aplicações antes de revogar a antiga. Assim, a rotação não interrompe o serviço.
 
 ---
 
