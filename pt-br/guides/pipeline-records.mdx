@@ -1,8 +1,8 @@
 ---
 title: "Crie e mova registros de pipeline"
 sidebarTitle: "Registros de pipeline"
-description: "Crie registros de pipeline para contatos existentes, repita com segurança com Idempotency-Key, evite perder mudanças com expectedRevision e feche ou reabra registros."
-keywords: ["pipeline", "registro de pipeline", "oportunidade", "etapa", "Idempotency-Key", "expectedRevision", "externalId", "motivo de fechamento", "reasonId", "reabrir", "ações de etapa"]
+description: "Crie registros de pipeline para contatos existentes, escreva e leia os seus valores conforme o tipo de atributo, repita com segurança com Idempotency-Key, evite perder mudanças com expectedRevision e feche ou reabra registros."
+keywords: ["pipeline", "registro de pipeline", "oportunidade", "etapa", "atributo", "opção", "optionIds", "número automático", "vínculo entre registros", "arquivo", "Idempotency-Key", "expectedRevision", "externalId", "motivo de fechamento", "reasonId", "reabrir", "ações de etapa"]
 ---
 
 Um registro de pipeline acompanha um trabalho com um contato, como uma oportunidade de venda, pelas etapas de um pipeline. Use esta receita para levar os registros do seu sistema para um pipeline do Bridge: crie-os, mude os seus valores, mova-os entre etapas, feche-os com um motivo e reabra-os. Para receber as mudanças feitas no Bridge, assine os [eventos de registros de pipeline](/pt-br/webhooks/pipeline-records).
@@ -13,7 +13,7 @@ Um registro de pipeline acompanha um trabalho com um contato, como uma oportunid
 
 - Obtenha uma API Key de servidor em [Autenticação](/pt-br/credentials) e envie-a em `x-api-key`, como em qualquer outra operação. O `workspaceId` do caminho deve ser o workspace dessa key. Qualquer outro workspace é recusado com `403` `BRIDGE_CORE_0301`, e nada é lido nem escrito.
 - Os pipelines devem estar habilitados para o workspace. Caso contrário, todas as operações respondem `403` `BRIDGE_PIPELINE_0301`.
-- [Obtenha o pipeline](/pt-br/api-reference/pipelines-api/obter-um-pipeline-com-suas-etapas-e-atributos) em que você escreve. Ele lista os valores de `stageId`, os ids de atributo que você usa como chaves de `values` e, em cada etapa final, os motivos de fechamento que uma movimentação para ela aceita. [Liste os pipelines](/pt-br/api-reference/pipelines-api/listar-os-pipelines-de-um-workspace) para encontrar o id dele.
+- [Obtenha o pipeline](/pt-br/api-reference/pipelines-api/obter-um-pipeline-com-suas-etapas-e-atributos) em que você escreve. Ele lista os valores de `stageId`, os ids de atributo que você usa como chaves de `values`, com o `type` e as configurações de cada atributo, e, em cada etapa final, os motivos de fechamento que uma movimentação para ela aceita. [Liste os pipelines](/pt-br/api-reference/pipelines-api/listar-os-pipelines-de-um-workspace) para encontrar o id dele.
 
 ```json 403 BRIDGE_CORE_0301
 {
@@ -73,6 +73,7 @@ Um registro criado responde `201` com um header `Location` e o registro. Guarde 
   "values": {
     "budget": 1500
   },
+  "optionIds": {},
   "contact": {
     "id": "contact-1"
   },
@@ -142,6 +143,155 @@ Um pipeline pode ser configurado no Bridge para que um contato tenha um só regi
   }
 }
 ```
+
+<a id="write-and-read-values"></a>
+
+## Escreva e leia valores
+
+`values` guarda os valores dos atributos do registro, com o id de cada atributo como chave. [Obtenha o pipeline](/pt-br/api-reference/pipelines-api/obter-um-pipeline-com-suas-etapas-e-atributos) para conhecer o `type` de cada atributo e as configurações que esse tipo usa. Uma criação ou um `PATCH` recebe cada valor como diz a coluna "Você escreve", e cada resposta com um registro, incluindo as listas, o mostra como diz a coluna "Você lê".
+
+| `type` | Você escreve | Você lê |
+| --- | --- | --- |
+| `TEXT` | Um texto de até 2.000 caracteres | O texto |
+| `LONGTEXT` | Um texto de até 10.000 caracteres | O texto |
+| `EMAIL` | Um endereço de e-mail | O endereço, sem espaços no início nem no fim e em minúsculas |
+| `PHONE` | Um número de telefone. Sem o código do país, ele é lido no país padrão do workspace | O número no formato E.164, como `+573001234567` |
+| `URL` | Um link de até 2.000 caracteres que começa com `http://` ou `https://` | O link, sem espaços no início nem no fim |
+| `ADDRESS` | Um objeto com qualquer um de `line1`, `line2`, `city`, `state`, `postalCode` e `country`, e nenhuma outra chave, cada um sendo um texto de até 200 caracteres. `country` é um código de país de duas letras | Só as chaves preenchidas, com `country` em maiúsculas |
+| `BOOL` | `true` ou `false` | O mesmo. `false` é um valor, não um valor vazio |
+| `DATE` | `YYYY-MM-DD` | O mesmo |
+| `DATETIME` | Uma data e hora com o fuso horário, como `2026-11-28T10:00:00-05:00` | O mesmo momento em UTC, ao segundo: `2026-11-28T15:00:00Z` |
+| `NUMBER`, `CURRENCY` | Um número com até os `decimals` do atributo | O número. Um valor `CURRENCY` está na `currency` do atributo |
+| `PERCENT` | Um número de 0 a 100 com até os `decimals` do atributo | O número |
+| `LIST` | O `id` ou o `label` exato de uma opção `ACTIVE` | O rótulo da opção. O id dela está em `optionIds` |
+| `MULTI` | Uma lista de ids ou rótulos de opções distintas, cada uma de uma opção `ACTIVE` | Os rótulos, na ordem em que foram escritos. Os ids deles estão em `optionIds` |
+| `RATING` | Um número inteiro de 1 a 5 | O número |
+| `AUTO` | Não é aceito | O número ou código que o Bridge deu ao registro |
+| `CONTACT`, `USER` | Uma lista de ids de contatos ou Usuários do Bridge do workspace: um, ou até 20 quando o `allowSeveral` do atributo é `true` | Os ids |
+| `TEAM` | Não é aceito: as equipes são atribuídas no Bridge | Uma lista com o id de uma equipe, nunca o seu nome |
+| `RECORD` | A lista completa de registros que o valor mostra: até 20 ids de registros do `targetPipelineId` do atributo | Os ids dos registros a que ele se vincula |
+| `FILE` | Não é aceito | Uma lista com um arquivo: `fileId`, `name`, `mimeType`, `size` em bytes, `url` e `expiresAt` |
+
+Na criação, um valor `null`, um texto vazio, uma lista vazia e um endereço sem nenhuma parte preenchida são ignorados. Em um `PATCH`, eles removem o valor, e os atributos que você omite mantêm o seu. Um valor recusado faz toda a requisição falhar com `422` `BRIDGE_PIPELINE_0311`: cada item de `extra.errors` indica o atributo em `path`, como `values.<attributeId>`, e o motivo em `code`. Os valores de um registro ocupam no máximo 65.536 bytes em JSON; acima disso, são recusados com `errRecordValuesSize`.
+
+Um valor igual ao que o registro já tem é aceito como está: uma opção arquivada, enviada pelo id ou pelo rótulo, um número `AUTO`, um arquivo devolvido com a sua `url` e o seu `expiresAt`, a equipe que o registro tem, ou um contato ou Usuário do Bridge que não está mais ativo. Assim você pode devolver os valores de um registro que leu, com as suas mudanças.
+
+`type` pode ganhar valores novos. Um tipo que a API não reconhece é retornado como `UNKNOWN`, o seu valor é retornado como está armazenado, e um valor novo para ele é recusado com `errRecordValue`.
+
+```json PATCH
+{
+  "expectedRevision": 3,
+  "values": {
+    "segment": "Retail",
+    "products": ["6d4a2f9c-1b7e-5c38-a0d5-9e3f7b1c8a26", "Support"],
+    "followUpAt": "2026-11-28T10:00:00-05:00",
+    "billingAddress": {
+      "city": "Bogotá",
+      "country": "co"
+    }
+  }
+}
+```
+
+```json 200
+{
+  "id": "record-1",
+  "revision": 4,
+  "values": {
+    "budget": 1500,
+    "segment": "Retail",
+    "products": ["Licenses", "Support"],
+    "followUpAt": "2026-11-28T15:00:00Z",
+    "billingAddress": {
+      "city": "Bogotá",
+      "country": "CO"
+    },
+    "caseNumber": "CASE-1042",
+    "contract": [
+      {
+        "fileId": "5b9d1c3e-2f4a-4e8b-9c7d-1a2b3c4d5e6f",
+        "name": "contract.pdf",
+        "mimeType": "application/pdf",
+        "size": 2048576,
+        "url": "https://media.bridge.new/accounts/contract.pdf?Expires=1795093200&Signature=...",
+        "expiresAt": "2026-11-11T15:15:00.000Z"
+      }
+    ]
+  },
+  "optionIds": {
+    "segment": "3f1c9a52-8d0e-5b7a-9c41-2e6d8f0b7a13",
+    "products": ["6d4a2f9c-1b7e-5c38-a0d5-9e3f7b1c8a26", "c7a1e5d3-4b9f-5e20-8d6c-0f2b7a9e4c18"]
+  }
+}
+```
+
+A resposta traz o registro completo; o exemplo mostra só alguns dos seus campos.
+
+O registro retornado por uma criação, uma atualização, uma movimentação ou uma reabertura, e o `currentRecord` de um `409`, têm os valores como estão armazenados quando o Bridge não conseguiu lê-los por completo naquele momento: ids de opção em vez de rótulos, um `optionIds` vazio, só os vínculos que o próprio registro escreveu e arquivos sem `url`. Obtenha o registro para vê-los.
+
+<a id="options"></a>
+
+### Opções
+
+As `options` de um atributo `LIST` ou `MULTI` são objetos com `id`, `label` e `status`; antes eram textos (consulte o [registro de mudanças](/pt-br/changelog#attribute-types-and-option-ids-in-pipelines)). O `id` se mantém quando a opção é renomeada, então armazene ids, não rótulos. Uma opção removida do atributo continua em `options` com `status` `ARCHIVED`: os registros que a têm a mantêm, e uma escrita não pode escolhê-la. Ofereça só as opções `ACTIVE`. `status` pode ganhar valores novos; um que a API não reconhece é retornado como `UNKNOWN`.
+
+```json options
+[
+  {
+    "id": "3f1c9a52-8d0e-5b7a-9c41-2e6d8f0b7a13",
+    "label": "Retail",
+    "status": "ACTIVE"
+  },
+  {
+    "id": "8b2e4d17-0c6f-5a39-b8e2-71d4c3a9f605",
+    "label": "Wholesale",
+    "status": "ARCHIVED"
+  }
+]
+```
+
+Um registro mostra uma escolha pelo rótulo em `values` e pelo id em `optionIds`, com o id do atributo como chave: um texto para `LIST` e, para `MULTI`, uma lista na ordem dos rótulos. Um valor que não nomeia nenhuma opção da versão do pipeline que o registro segue é retornado como está armazenado, e o seu atributo fica fora de `optionIds`.
+
+<a id="currencies-decimals-and-ratings"></a>
+
+### Moedas, decimais e avaliações
+
+Um atributo `CURRENCY` tem uma `currency`, o seu código ISO 4217, como `COP` ou `USD`, ou `null` quando não tem. `decimals` (0, 1 ou 2) limita os decimais de um valor `NUMBER`, `CURRENCY` ou `PERCENT`: um valor com mais é recusado com `errRecordValue`, nunca arredondado. `decimals` em `null` não impõe limite. Um valor `RATING` é um número inteiro de estrelas de 1 a 5.
+
+<a id="auto-numbers"></a>
+
+### Números automáticos
+
+Um atributo `AUTO` numera cada registro criado no pipeline, seja qual for a forma de criação, como diz o seu `autoNumber`:
+
+| `autoNumber.format` | Valores |
+| --- | --- |
+| `SEQUENTIAL` | `prefix` seguido de números consecutivos a partir de `start`: `CASE-1000`, `CASE-1001`… |
+| `RANDOM_CODE` | `prefix` seguido de um código de `length` caracteres (6, 8 ou 10), letras maiúsculas e dígitos sem 0, O, 1 nem I: `CASE-7KQ2MX` |
+
+O número de um registro nunca muda, e um atributo nunca dá o mesmo número duas vezes; uma criação que falha pode deixar um salto. Os registros criados antes de o atributo ser adicionado não têm número. Uma escrita que define ou muda o número é recusada com `errRecordValueReadOnly`. Quando o Bridge não consegue dar o número a um registro novo, a criação falha com `503` `BRIDGE_PIPELINE_0327` e não cria nada: repita-a com a mesma `Idempotency-Key`. `format` pode ganhar valores novos; um que a API não reconhece é retornado como `UNKNOWN`.
+
+<a id="contacts-bridge-users-and-teams"></a>
+
+### Contatos, Usuários do Bridge e equipes
+
+Os valores `CONTACT`, `USER` e `TEAM` são listas de ids, nunca de nomes. Cada id que você escreve deve ser um contato do workspace ou um Usuário do Bridge ativo; caso contrário, a escrita é recusada com `errRecordReference`. Um contato mesclado com outro é armazenado como o contato em que se transformou. As equipes são atribuídas no Bridge: a API retorna apenas o id da equipe de um valor `TEAM`, sem o seu nome nem se a equipe continua ativa, e uma escrita que nomeia uma equipe que o registro não tem é recusada com `errRecordValueReadOnly`. Os ids que um registro já tem não são verificados de novo, então continuam lá depois que o contato, o Usuário do Bridge ou a equipe é removido ou desativado, e você pode devolvê-los.
+
+<a id="record-links"></a>
+
+### Vínculos entre registros
+
+Um valor `RECORD` vincula o registro a registros do pipeline `targetPipelineId`. Quando o atributo tem um `pairAttributeId`, o vínculo é de mão dupla: esse atributo do pipeline de destino o mostra do outro lado, e o valor lista tanto os registros a que este se vincula quanto os registros que se vinculam a ele pelo atributo pareado.
+
+Escreva a lista completa que o valor mostra: um id que você omite remove o seu vínculo, também quando foi o outro registro que o criou. Cada id deve ser um registro de `targetPipelineId`, e esse pipeline deve estar ativo; caso contrário, a escrita é recusada com `errRecordReference`. Uma mudança em um vínculo de mão dupla também muda o registro do outro lado: a sua `revision` aumenta e ele envia um [webhook `pipeline_record.updated`](/pt-br/webhooks/pipeline-records#record-values). Um `PATCH` falha com `409` `BRIDGE_PIPELINE_0101` quando esse registro muda no mesmo momento: leia o registro de novo e repita.
+
+A API não busca registros por nome. Encontre os ids a vincular [listando os registros](/pt-br/api-reference/pipeline-records-api/listar-registros-de-pipeline) do pipeline de destino com `pipelineId`, ou o que tem o seu `externalId`.
+
+<a id="files"></a>
+
+### Arquivos
+
+Um valor `FILE` lista um arquivo anexado no Bridge: `fileId`, `name`, `mimeType`, `size` em bytes e um link de download, `url`, válido até `expiresAt`, 15 minutos depois da leitura. Baixe o arquivo antes disso, ou leia o registro de novo para obter um link novo. A API nunca anexa nem remove um arquivo: uma escrita que muda um valor `FILE` é recusada com `errRecordValueReadOnly`. Os [webhooks](/pt-br/webhooks/pipeline-records#record-values) descrevem o arquivo sem link.
 
 <a id="retry-safely-with-idempotency-key"></a>
 
