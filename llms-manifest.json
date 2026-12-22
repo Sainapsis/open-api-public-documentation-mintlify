@@ -32,14 +32,14 @@
     "api-reference/openapi.yaml": "2d26096ab2514b347c07b479d196b83e2105df3ef76915b0bac8f19670300b4b",
     "changelog.mdx": "4953401d3e4ad456aadd7625e10851f95924df6264f5d0346d34dff48511e0b0",
     "connect-your-agent.mdx": "b6890e6a3dba6e3b7a392c5ba36de172b55fbeb885bf64f89afcff46b587563e",
-    "credentials.mdx": "4b47b9a9ed971bd8f415cb9836dfc54b5cab5f578013c2ad7911a4f3febd0996",
+    "credentials.mdx": "d718108b8e142d548ca739b4e7edc78048334ed63e44dcf0cfa962e806456709",
     "docs.json": "7905fd0f8861221905ec9b8e84b29cfdebef3e4fe84415697082b2409c31802a",
     "error-codes.mdx": "ecd94bacd57b58e6c4a2929a7674f01b74e2938fb4a127017fd593885a75d92f",
     "es/api-reference/campaign-leads.openapi.yaml": "c61aff8fb930f63919dfbfcd6a790dcee3e6071e88369ef367f0ddd5c79b1831",
     "es/api-reference/openapi.yaml": "4e2541b1690cec021de81863c183c59777d1ce57cdae3a04b00f91576f052550",
     "es/changelog.mdx": "abcfce3248cc415baa620131e3e95e9fe72d24b8ad9f06c75bfc4431a894f17d",
     "es/connect-your-agent.mdx": "5567cd04e04cab74fa9ba896b5a9d0230c724ea5f7537e5e3ad0beb32bedb3cf",
-    "es/credentials.mdx": "342078b1c291962130f3adc19fe6ef5d7cd7b9ce1a6fd5594cb669d3da753927",
+    "es/credentials.mdx": "f4d0879a107e3314cbbe37fad8af940e04867dffeb25e5cba317e1b64a6def55",
     "es/error-codes.mdx": "36bb736429ecd87fb049931fe5d8d38dbbd5cfc4e2e5576defac5e2ec3c494c4",
     "es/guides/agent-outbound.mdx": "68ef33f00c336082d71913afbeab9d52ef562d6f018572aef6b5b5fdb25a64c9",
     "es/guides/first-conversation.mdx": "eb152c9a23454466b70b82cba98fa7755a720db6edbed22ab382aac1130af147",
@@ -85,7 +85,7 @@
     "pt-br/api-reference/openapi.yaml": "eff32f97b023a5ac7b627522b298353ac47eaa33e58c1fa4df51cfe4c9841c8e",
     "pt-br/changelog.mdx": "1f60641981d638819b011790587ce8e6c0e4a87208af41c5f4c6271ae2960159",
     "pt-br/connect-your-agent.mdx": "9ae15d36219589d7aa2de202fe6874fda36aa20242ef9bdebbfa941703b68de6",
-    "pt-br/credentials.mdx": "203ec7211b632f7d983d81823ec99bd0770b6e51b8313ef4f1538d5c2e432aba",
+    "pt-br/credentials.mdx": "41d1753e415477529d3fad520c8265e567848f52ae2f078e288afafaaf21a499",
     "pt-br/error-codes.mdx": "bd1706d3a7705120c95b2cd11f23ea9686b630ad17d5382646209fb65982844d",
     "pt-br/guides/agent-outbound.mdx": "390a6fcb5ec8cae4ea606d1bcd426ea4a99d8faa021912f0a1525154ccd90fe4",
     "pt-br/guides/first-conversation.mdx": "d21f83a729a307d4a2d18e2e6c719854da15f222d3d4dc93071d02466340356c",
@@ -1744,32 +1744,32 @@
       "sha256": "d265bc295be29e6b5abe7fd6c06921c23fff1a3032ccef63549fbc2cbb4f4174"
     },
     "llms-full-en.json": {
-      "bytes": 411688,
-      "sha256": "617dc2636242b8361870c320b3a78e696330550c7e7f0cbf214f4c374033c4d2"
+      "bytes": 412070,
+      "sha256": "b5cc2e22254b25115c23d92f97a763b9915bb2d405a20dbc87fe37a46d7a3f84"
     },
     "llms-es.json": {
       "bytes": 45651,
       "sha256": "6857b3e28ffa0df82c9a2e6477cc46363a486be86fea5c58a4f4ebaf1ec8e49d"
     },
     "llms-full-es.json": {
-      "bytes": 440728,
-      "sha256": "81262e923324a4067c2c010c841b0b0c208a005af4ab3479180a0d902d42f54d"
+      "bytes": 441129,
+      "sha256": "ef75affa7bf2c41ec4da502222268102e03508fd235f2c6678d2786f2cc827fd"
     },
     "llms-pt-br.json": {
       "bytes": 45554,
       "sha256": "fcf5b49a64aa7e02764aeba31b5809b94c1ad11e30eeecf8dd96fef0f2993eec"
     },
     "llms-full-pt-br.json": {
-      "bytes": 438531,
-      "sha256": "9d80b7c20391db05655fae77c51445f6f8bdd6e948c19db80f37ad16ac9887c9"
+      "bytes": 438921,
+      "sha256": "7c3ac991b740e5f048292f8cdf6d78ab4c5f64dcd5b380988a6dcfd00c8a1d7a"
     },
     "llms.txt": {
       "bytes": 51557,
       "sha256": "930c93125939f2e7d369f9edfe60d03f0d94ff43141b7634eb55486ad1f51134"
     },
     "llms-full.txt": {
-      "bytes": 1157417,
-      "sha256": "edfda0e94028e21e9a84f09e742bf76a0ef6666e12ed01b20cc249cb62d60f78"
+      "bytes": 1158578,
+      "sha256": "b2b026f54c3643ddbf4149dbbbf0e1f21ea317bae4ddea784b0af254aa209eb1"
     },
     "sitemap.xml": {
       "bytes": 119596,
