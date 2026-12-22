@@ -177,6 +177,7 @@ Values recorded before Bridge described the attributes arrive with `label` and `
 | `CONTACT_MERGE` | A merge of two contacts: the record moved to the contact the merge kept, and `record.contactId` is that contact |
 | `TIME_RULE` | A time rule of the stage, which runs after some days in the stage or around a date of the record. Its `pipeline_action.*` events and the moves it makes have this trigger. See [Time rules](#time-rules) |
 | `RELOCATION` | The deletion of the stage or the pipeline the record was open in: Bridge moved the record to another stage, or closed it and continued it in another pipeline. See [Deleted stages and pipelines](#deleted-stages-and-pipelines) |
+| `AI_AGENT` | An AI agent of Bridge, such as LeadScout, which created or changed the record. For example: in `pipeline_record.created`, when the agent creates the record, which can already have an owner; in `pipeline_record.updated`, when the agent, on a hand-off, assigns the single eligible Bridge User as owner of a record without one, whether the record is open or already closed; in `pipeline_record.stage_changed` and `pipeline_record.closed`, when the session drops and the agent closes the record in the first unfavourable final stage. A `pipeline_action.*` event that follows a move by the agent has the trigger `ACTION`, and the changes of the agent's internal session marker are not sent |
 | `PLAYBOOK_ACTIVITY` | Bridge counting a Bridge User's activity or a contact's reply for a playbook: `pipeline_playbook.completed` when the activity finished the cycle, and `pipeline_playbook.ended`. See [Playbook events](#playbook-events) |
 | `UNKNOWN` | A cause this payload does not name yet. New triggers can be added |
 
@@ -270,6 +271,8 @@ A skipped action is a normal outcome: the action did not apply to this record, s
 | `NO_RECIPIENT` | `NOTIFY` of a time rule: nobody attends the contact's conversation and the record has no owner, so nobody was notified |
 | `REQUIRED_DATA_MISSING` | `MOVE_TO_STAGE`: the new stage needs data that the record or its contact lacks. The rule keeps waiting and moves the record once the data is complete; this event is sent only the first time |
 | `NO_SENDING_WINDOW` | `SEND_WHATSAPP_TEMPLATE` or `SEND_MESSAGE` waiting for the [contact hours](#contact-hours): they have no opening in the next 14 days, so nothing was sent |
+| `MOVED_BY_AI_AGENT` | Any action except `NOTIFY` and `CREATE_TASK`: an AI agent of Bridge made the move into the stage, so the action did not run and the agent keeps the conversation |
+| `RECORD_WORKED_BY_AI_AGENT` | Any action except `NOTIFY` and `CREATE_TASK`, or a `SEND_WHATSAPP_TEMPLATE` of a time rule: an AI agent of Bridge is still working the record and a Bridge User did not make the move, so the action did not run and the agent keeps the conversation |
 
 ### Failure reasons
 
