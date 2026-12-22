@@ -119,7 +119,7 @@ Recibe una notificación cuando se ha procesado un correo y está disponible su 
 
 <span className="bridge-version-badge">v1</span>
 
-Recibe una notificación por cada cambio de un registro de pipeline y por el resultado de cada acción de etapa y regla de tiempo. Consulta [Eventos de registros de pipeline](/es/webhooks/pipeline-records).
+Recibe una notificación por cada cambio de un registro de pipeline, por el resultado de cada acción de etapa y regla de tiempo, y por cómo termina el playbook de cada etapa. Consulta [Eventos de registros de pipeline](/es/webhooks/pipeline-records).
 
 - `pipeline_record.created`
 - `pipeline_record.stage_changed`
@@ -131,6 +131,9 @@ Recibe una notificación por cada cambio de un registro de pipeline y por el res
 - `pipeline_action.executed`
 - `pipeline_action.failed`
 - `pipeline_action.skipped`
+- `pipeline_playbook.completed`
+- `pipeline_playbook.skipped`
+- `pipeline_playbook.ended`
 
 <a id="conversation-updates"></a>
 

@@ -1,8 +1,8 @@
 ---
 title: "Crea y mueve registros de pipeline"
 sidebarTitle: "Registros de pipeline"
-description: "Crea registros de pipeline para contactos existentes, reintenta con seguridad con Idempotency-Key, evita perder cambios con expectedRevision y cierra o reabre registros."
-keywords: ["pipeline", "registro de pipeline", "oportunidad", "etapa", "Idempotency-Key", "expectedRevision", "externalId", "motivo de cierre", "reasonId", "reabrir", "acciones de etapa"]
+description: "Crea registros de pipeline para contactos existentes, escribe y lee sus valores según el tipo de atributo, reintenta con seguridad con Idempotency-Key, evita perder cambios con expectedRevision y cierra o reabre registros."
+keywords: ["pipeline", "registro de pipeline", "oportunidad", "etapa", "atributo", "opción", "optionIds", "número automático", "enlace entre registros", "archivo", "Idempotency-Key", "expectedRevision", "externalId", "motivo de cierre", "reasonId", "reabrir", "acciones de etapa"]
 ---
 
 Un registro de pipeline sigue un trabajo con un contacto, como una oportunidad de venta, a lo largo de las etapas de un pipeline. Usa esta receta para llevar los registros de tu sistema a un pipeline de Bridge: créalos, cambia sus valores, muévelos entre etapas, ciérralos con un motivo y reábrelos. Para recibir los cambios hechos en Bridge, suscríbete a los [eventos de registros de pipeline](/es/webhooks/pipeline-records).
@@ -13,7 +13,7 @@ Un registro de pipeline sigue un trabajo con un contacto, como una oportunidad d
 
 - Obtén una API Key de servidor en [Autenticación](/es/credentials) y envíala en `x-api-key`, como en cualquier otra operación. El `workspaceId` de la ruta debe ser el workspace de esa key. Cualquier otro workspace se rechaza con `403` `BRIDGE_CORE_0301`, y no se lee ni se escribe nada.
 - Los pipelines deben estar habilitados para el workspace. Si no, todas las operaciones responden `403` `BRIDGE_PIPELINE_0301`.
-- [Obtén el pipeline](/es/api-reference/pipelines-api/obtener-un-pipeline-con-sus-etapas-y-atributos) en el que escribes. Lista los valores de `stageId`, los ids de atributo que usas como claves de `values` y, en cada etapa final, los motivos de cierre que acepta un movimiento a ella. [Lista los pipelines](/es/api-reference/pipelines-api/listar-los-pipelines-de-un-workspace) para encontrar su id.
+- [Obtén el pipeline](/es/api-reference/pipelines-api/obtener-un-pipeline-con-sus-etapas-y-atributos) en el que escribes. Lista los valores de `stageId`, los ids de atributo que usas como claves de `values`, con el `type` y los ajustes de cada atributo, y, en cada etapa final, los motivos de cierre que acepta un movimiento a ella. [Lista los pipelines](/es/api-reference/pipelines-api/listar-los-pipelines-de-un-workspace) para encontrar su id.
 
 ```json 403 BRIDGE_CORE_0301
 {
@@ -73,6 +73,7 @@ Un registro creado responde `201` con un header `Location` y el registro. Guarda
   "values": {
     "budget": 1500
   },
+  "optionIds": {},
   "contact": {
     "id": "contact-1"
   },
@@ -142,6 +143,155 @@ Un pipeline puede configurarse en Bridge para que un contacto tenga un solo regi
   }
 }
 ```
+
+<a id="write-and-read-values"></a>
+
+## Escribe y lee valores
+
+`values` guarda los valores de los atributos del registro, con el id de cada atributo como clave. [Obtén el pipeline](/es/api-reference/pipelines-api/obtener-un-pipeline-con-sus-etapas-y-atributos) para conocer el `type` de cada atributo y los ajustes que usa ese tipo. Una creación o un `PATCH` recibe cada valor como indica la columna "Escribes", y cada respuesta con un registro, incluidas las listas, lo muestra como indica la columna "Lees".
+
+| `type` | Escribes | Lees |
+| --- | --- | --- |
+| `TEXT` | Un texto de hasta 2.000 caracteres | El texto |
+| `LONGTEXT` | Un texto de hasta 10.000 caracteres | El texto |
+| `EMAIL` | Una dirección de correo electrónico | La dirección, sin espacios al inicio ni al final y en minúsculas |
+| `PHONE` | Un número de teléfono. Sin su código de país, se lee en el país predeterminado del workspace | El número en formato E.164, como `+573001234567` |
+| `URL` | Un enlace de hasta 2.000 caracteres que empieza por `http://` o `https://` | El enlace, sin espacios al inicio ni al final |
+| `ADDRESS` | Un objeto con cualquiera de `line1`, `line2`, `city`, `state`, `postalCode` y `country`, y ninguna otra clave, cada uno un texto de hasta 200 caracteres. `country` es un código de país de dos letras | Solo las claves llenas, con `country` en mayúsculas |
+| `BOOL` | `true` o `false` | Lo mismo. `false` es un valor, no un valor vacío |
+| `DATE` | `YYYY-MM-DD` | Lo mismo |
+| `DATETIME` | Una fecha y hora con su zona horaria, como `2026-11-28T10:00:00-05:00` | El mismo momento en UTC, al segundo: `2026-11-28T15:00:00Z` |
+| `NUMBER`, `CURRENCY` | Un número con hasta los `decimals` del atributo | El número. Un monto `CURRENCY` está en la `currency` del atributo |
+| `PERCENT` | Un número de 0 a 100 con hasta los `decimals` del atributo | El número |
+| `LIST` | El `id` o el `label` exacto de una opción `ACTIVE` | La etiqueta de la opción. Su id está en `optionIds` |
+| `MULTI` | Una lista de ids o etiquetas de opciones distintas, cada una de una opción `ACTIVE` | Las etiquetas, en el orden en que se escribieron. Sus ids están en `optionIds` |
+| `RATING` | Un número entero de 1 a 5 | El número |
+| `AUTO` | No se acepta | El número o código que Bridge le dio al registro |
+| `CONTACT`, `USER` | Una lista de ids de contactos o Usuarios de Bridge del workspace: uno, o hasta 20 cuando el `allowSeveral` del atributo es `true` | Los ids |
+| `TEAM` | No se acepta: los equipos se asignan en Bridge | Una lista con el id de un equipo, nunca su nombre |
+| `RECORD` | La lista completa de registros que muestra el valor: hasta 20 ids de registros del `targetPipelineId` del atributo | Los ids de los registros que enlaza |
+| `FILE` | No se acepta | Una lista con un archivo: `fileId`, `name`, `mimeType`, `size` en bytes, `url` y `expiresAt` |
+
+Al crear, se omiten un valor `null`, un texto vacío, una lista vacía y una dirección sin ninguna parte llena. En un `PATCH`, eliminan el valor, y los atributos que omites conservan el suyo. Un valor rechazado hace fallar toda la solicitud con `422` `BRIDGE_PIPELINE_0311`: cada elemento de `extra.errors` indica el atributo en `path`, como `values.<attributeId>`, y el motivo en `code`. Los valores de un registro ocupan como máximo 65.536 bytes en JSON; si ocupan más, se rechazan con `errRecordValuesSize`.
+
+Un valor igual al que el registro ya tiene se acepta tal como está: una opción archivada, enviada por su id o su etiqueta, un número `AUTO`, un archivo devuelto con su `url` y su `expiresAt`, el equipo que tiene el registro, o un contacto o Usuario de Bridge que ya no está activo. Así puedes devolver los valores de un registro que leíste, con tus cambios.
+
+`type` puede tener valores nuevos. Un tipo que la API no reconoce se devuelve como `UNKNOWN`, su valor se devuelve tal como está guardado, y un valor nuevo para él se rechaza con `errRecordValue`.
+
+```json PATCH
+{
+  "expectedRevision": 3,
+  "values": {
+    "segment": "Retail",
+    "products": ["6d4a2f9c-1b7e-5c38-a0d5-9e3f7b1c8a26", "Support"],
+    "followUpAt": "2026-11-28T10:00:00-05:00",
+    "billingAddress": {
+      "city": "Bogotá",
+      "country": "co"
+    }
+  }
+}
+```
+
+```json 200
+{
+  "id": "record-1",
+  "revision": 4,
+  "values": {
+    "budget": 1500,
+    "segment": "Retail",
+    "products": ["Licenses", "Support"],
+    "followUpAt": "2026-11-28T15:00:00Z",
+    "billingAddress": {
+      "city": "Bogotá",
+      "country": "CO"
+    },
+    "caseNumber": "CASE-1042",
+    "contract": [
+      {
+        "fileId": "5b9d1c3e-2f4a-4e8b-9c7d-1a2b3c4d5e6f",
+        "name": "contract.pdf",
+        "mimeType": "application/pdf",
+        "size": 2048576,
+        "url": "https://media.bridge.new/accounts/contract.pdf?Expires=1795093200&Signature=...",
+        "expiresAt": "2026-11-11T15:15:00.000Z"
+      }
+    ]
+  },
+  "optionIds": {
+    "segment": "3f1c9a52-8d0e-5b7a-9c41-2e6d8f0b7a13",
+    "products": ["6d4a2f9c-1b7e-5c38-a0d5-9e3f7b1c8a26", "c7a1e5d3-4b9f-5e20-8d6c-0f2b7a9e4c18"]
+  }
+}
+```
+
+La respuesta trae el registro completo; el ejemplo muestra solo algunos de sus campos.
+
+El registro que responden una creación, una actualización, un movimiento o una reapertura, y el `currentRecord` de un `409`, tienen sus valores tal como están guardados cuando Bridge no pudo leerlos completos en ese momento: ids de opción en lugar de etiquetas, un `optionIds` vacío, solo los enlaces que escribió el propio registro y archivos sin `url`. Obtén el registro para verlos.
+
+<a id="options"></a>
+
+### Opciones
+
+Las `options` de un atributo `LIST` o `MULTI` son objetos con `id`, `label` y `status`; antes eran textos (consulta el [registro de cambios](/es/changelog#attribute-types-and-option-ids-in-pipelines)). El `id` se mantiene cuando la opción se renombra, así que guarda ids y no etiquetas. Una opción que se quita del atributo sigue en `options` con `status` `ARCHIVED`: los registros que la tienen la conservan, y una escritura no puede elegirla. Ofrece solo las opciones `ACTIVE`. `status` puede tener valores nuevos; uno que la API no reconoce se devuelve como `UNKNOWN`.
+
+```json options
+[
+  {
+    "id": "3f1c9a52-8d0e-5b7a-9c41-2e6d8f0b7a13",
+    "label": "Retail",
+    "status": "ACTIVE"
+  },
+  {
+    "id": "8b2e4d17-0c6f-5a39-b8e2-71d4c3a9f605",
+    "label": "Wholesale",
+    "status": "ARCHIVED"
+  }
+]
+```
+
+Un registro muestra una opción elegida por su etiqueta en `values` y por su id en `optionIds`, con el id del atributo como clave: un texto para `LIST` y, para `MULTI`, una lista en el orden de las etiquetas. Un valor que no nombra ninguna opción de la versión del pipeline que sigue el registro se devuelve tal como está guardado, y su atributo no aparece en `optionIds`.
+
+<a id="currencies-decimals-and-ratings"></a>
+
+### Monedas, decimales y calificaciones
+
+Un atributo `CURRENCY` tiene una `currency`, su código ISO 4217 como `COP` o `USD`, o `null` cuando no tiene. `decimals` (0, 1 o 2) limita los decimales de un valor `NUMBER`, `CURRENCY` o `PERCENT`: un valor con más se rechaza con `errRecordValue`, nunca se redondea. `decimals` en `null` no pone límite. Un valor `RATING` es un número entero de estrellas de 1 a 5.
+
+<a id="auto-numbers"></a>
+
+### Números automáticos
+
+Un atributo `AUTO` numera cada registro que se crea en el pipeline, sin importar cómo se cree, como indica su `autoNumber`:
+
+| `autoNumber.format` | Valores |
+| --- | --- |
+| `SEQUENTIAL` | `prefix` seguido de números consecutivos desde `start`: `CASE-1000`, `CASE-1001`… |
+| `RANDOM_CODE` | `prefix` seguido de un código de `length` caracteres (6, 8 o 10), letras mayúsculas y dígitos sin 0, O, 1 ni I: `CASE-7KQ2MX` |
+
+El número de un registro nunca cambia, y un atributo nunca da dos veces el mismo número; una creación fallida puede dejar un salto. Los registros creados antes de que se agregara el atributo no tienen número. Una escritura que pone o cambia el número se rechaza con `errRecordValueReadOnly`. Cuando Bridge no puede darle su número a un registro nuevo, la creación falla con `503` `BRIDGE_PIPELINE_0327` y no crea nada: reinténtala con la misma `Idempotency-Key`. `format` puede tener valores nuevos; uno que la API no reconoce se devuelve como `UNKNOWN`.
+
+<a id="contacts-bridge-users-and-teams"></a>
+
+### Contactos, Usuarios de Bridge y equipos
+
+Los valores `CONTACT`, `USER` y `TEAM` son listas de ids, nunca de nombres. Cada id que escribes debe ser un contacto del workspace o un Usuario de Bridge activo; si no, la escritura se rechaza con `errRecordReference`. Un contacto fusionado con otro se guarda como el contacto en el que se convirtió. Los equipos se asignan en Bridge: la API devuelve solo el id del equipo de un valor `TEAM`, sin su nombre ni si el equipo sigue activo, y una escritura que nombra un equipo que el registro no tiene se rechaza con `errRecordValueReadOnly`. Los ids que un registro ya tiene no se vuelven a revisar, así que se mantienen aunque el contacto, el Usuario de Bridge o el equipo se elimine o se desactive, y puedes devolverlos.
+
+<a id="record-links"></a>
+
+### Enlaces entre registros
+
+Un valor `RECORD` enlaza el registro con registros del pipeline `targetPipelineId`. Cuando el atributo tiene un `pairAttributeId`, el enlace es de doble vía: ese atributo del pipeline destino lo muestra desde el otro lado, y el valor lista tanto los registros que este enlaza como los registros que lo enlazan a él con el atributo emparejado.
+
+Escribe la lista completa que muestra el valor: un id que omites elimina su enlace, también cuando lo creó el otro registro. Cada id debe ser un registro de `targetPipelineId`, y ese pipeline debe estar activo; si no, la escritura se rechaza con `errRecordReference`. Un cambio en un enlace de doble vía también cambia el registro del otro lado: su `revision` sube y envía un [webhook `pipeline_record.updated`](/es/webhooks/pipeline-records#record-values). Un `PATCH` falla con `409` `BRIDGE_PIPELINE_0101` cuando ese registro cambia en el mismo momento: vuelve a leer el registro y reintenta.
+
+La API no busca registros por nombre. Encuentra los ids que vas a enlazar [listando los registros](/es/api-reference/pipeline-records-api/listar-registros-de-pipeline) del pipeline destino con `pipelineId`, o el que tiene tu `externalId`.
+
+<a id="files"></a>
+
+### Archivos
+
+Un valor `FILE` lista un archivo adjuntado en Bridge: `fileId`, `name`, `mimeType`, `size` en bytes y un enlace de descarga, `url`, válido hasta `expiresAt`, 15 minutos después de la lectura. Descarga el archivo antes de esa hora, o vuelve a leer el registro para obtener un enlace nuevo. La API nunca adjunta ni quita un archivo: una escritura que cambia un valor `FILE` se rechaza con `errRecordValueReadOnly`. Los [webhooks](/es/webhooks/pipeline-records#record-values) describen el archivo sin enlace.
 
 <a id="retry-safely-with-idempotency-key"></a>
 
@@ -228,6 +378,24 @@ La respuesta es `200` con el registro. Un registro cerrado tiene `state: "FINAL"
 | El motivo de cierre de la etapa final está retirado | `422` `BRIDGE_PIPELINE_0314` |
 | `OTHER` sin `reasonNote` | `422` `BRIDGE_PIPELINE_0311`, con `errReasonNote` en `extra.errors` |
 | La etapa exige un contacto completo | `422` `BRIDGE_PIPELINE_0305`; `extra.missing` dice qué le falta al contacto |
+| Un `playbookSkipReason` de menos de 4 o más de 500 caracteres en un movimiento que omite pasos del playbook | `422` `BRIDGE_PIPELINE_0311`, con `errPlaybookSkipReason` en `extra.errors` |
+
+Una etapa puede tener un playbook, los pasos que siguen los Usuarios de Bridge mientras un registro está en ella. Cada respuesta con un registro trae `playbook`, el ciclo en curso del playbook de su etapa, o `null` cuando el registro está cerrado o su etapa no tiene. El registro que responden una creación, una actualización, un movimiento o una reapertura, y el `currentRecord` de un `409`, también tienen `null` cuando el playbook no se pudo leer en ese momento: obtén el registro para verlo.
+
+| Campo | Significado |
+| --- | --- |
+| `stageId` | La etapa a la que pertenece el playbook: la etapa en la que está el registro |
+| `mode` | `REQUIRED`: un Usuario de Bridge que mueve el registro hacia adelante en la app de Bridge con pasos contados pendientes debe dar un motivo. `MEASURED`: los pasos solo se miden |
+| `cycle` | `1`, o mayor para un playbook que se repite cada cierta cantidad de meses mientras el registro sigue en la etapa |
+| `status` | `OPEN` mientras hay pasos contados pendientes, `COMPLETED` cuando se hicieron todos los pasos contados, y `ENDED_BY_REPLY` cuando el contacto respondió y el playbook termina con una respuesta, lo que cuenta como completado |
+| `requiredDone` | Pasos contados hechos en este ciclo. Los pasos contados son los obligatorios o, cuando ninguno lo es, todos los pasos |
+| `requiredTotal` | Pasos contados del playbook |
+| `overdueCount` | Pasos de este ciclo sin hacer cuyo día ya pasó, contados o no; `0` cuando el ciclo está completado o terminado por una respuesta |
+| `cycleStartedAt` | Cuándo empezó este ciclo: cuando el registro entró a la etapa, más los meses de los ciclos anteriores. Un paso del día N vence N días de 24 horas después |
+
+`mode` y `status` pueden tener valores nuevos; un valor que Bridge no reconoce se devuelve como `UNKNOWN`.
+
+Un movimiento por la API nunca se detiene por pasos pendientes. Cuando el playbook es `REQUIRED`, hay pasos contados pendientes y el movimiento va hacia adelante, a una etapa abierta con un `order` mayor o a una etapa final cuyo `outcome` es `FAVORABLE`, puedes enviar `playbookSkipReason` con el movimiento: el historial del registro lo guarda con los pasos pendientes, y el [webhook `pipeline_playbook.skipped`](/es/webhooks/pipeline-records#playbook-events) lo trae. Se ignora cuando el movimiento no omite nada.
 
 [Reabre un registro cerrado](/es/api-reference/pipeline-records-api/reabrir-un-registro-de-pipeline-cerrado) para devolverlo a la etapa abierta en la que estaba antes de cerrarse; su motivo de cierre se borra. Cuando su historial no nombra ninguna etapa abierta de su versión, el registro va a la etapa inicial del pipeline. El cuerpo es opcional y solo acepta `expectedRevision`. Reabrir un registro abierto falla con `409` `BRIDGE_PIPELINE_0307`.
 

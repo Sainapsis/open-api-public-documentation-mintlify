@@ -695,7 +695,7 @@ Los campos sin valor no se incluyen en el cuerpo. `recipientsCC` y `recipientsBC
 
 <span className="bridge-version-badge">v1</span>
 
-Se envían cuando cambia un registro de pipeline y cuando corre una acción de etapa o una regla de tiempo. [Eventos de registros de pipeline](/es/webhooks/pipeline-records) describe cada campo, `trigger`, motivo de cierre y código de resultado de las acciones, con un ejemplo de cada tipo de evento.
+Se envían cuando cambia un registro de pipeline, cuando corre una acción de etapa o una regla de tiempo, y cuando el ciclo del playbook de una etapa se completa, se omite o termina con una respuesta. [Eventos de registros de pipeline](/es/webhooks/pipeline-records) describe cada campo, `trigger`, motivo de cierre y código de resultado de las acciones, el valor de cada tipo de atributo y un ejemplo de cada tipo de evento.
 
 <Tabs>
   <Tab title="Tipos de eventos">
@@ -704,13 +704,16 @@ Se envían cuando cambia un registro de pipeline y cuando corre una acción de e
     | `pipeline_record.created` | Se creó un registro |
     | `pipeline_record.stage_changed` | Un registro pasó a otra etapa |
     | `pipeline_record.closed` | Un registro pasó a una etapa final; se envía justo después de su `pipeline_record.stage_changed` |
-    | `pipeline_record.updated` | Cambiaron los valores del registro, o el registro se cerró porque se eliminó su pipeline |
+    | `pipeline_record.updated` | Cambiaron los valores del registro, también cuando otro registro lo enlazó o quitó su enlace con un atributo de doble vía, o el registro se cerró porque se eliminó su pipeline |
     | `pipeline_record.reopened` | Un registro cerrado volvió a una etapa abierta |
     | `pipeline_record.linked` | Se vinculó una conversación al registro |
     | `pipeline_record.unlinked` | Se desvinculó una conversación del registro |
     | `pipeline_action.executed` | Corrió una acción de etapa o una regla de tiempo |
     | `pipeline_action.failed` | Falló una acción de etapa o una regla de tiempo |
     | `pipeline_action.skipped` | Una acción de etapa o una regla de tiempo no aplicaba y no corrió |
+    | `pipeline_playbook.completed` | Se hicieron todos los pasos contados de un ciclo del playbook de la etapa |
+    | `pipeline_playbook.skipped` | El registro dejó una etapa cuyo playbook es `REQUIRED` con pasos contados pendientes |
+    | `pipeline_playbook.ended` | El contacto respondió y el playbook de la etapa termina con una respuesta |
   </Tab>
   <Tab title="Ejemplo de cuerpo">
     ```json
@@ -742,13 +745,21 @@ Se envían cuando cambia un registro de pipeline y cuando corre una acción de e
               "id": "8d3f1a6c-2e7b-4c95-a1d4-6f0b9e3c7a28",
               "label": "Amount",
               "type": "CURRENCY",
-              "value": 12500000
+              "value": 12500000,
+              "currency": "COP"
             },
             {
               "id": "b5e9c2a7-4d1f-4b83-9e60-1c7a3f8d5b42",
               "label": "Probability",
               "type": "PERCENT",
               "value": 62.5
+            },
+            {
+              "id": "e6b3a9d2-5f1c-4e78-9a04-3c8d1f7b2e65",
+              "label": "Segment",
+              "type": "LIST",
+              "value": "Enterprise",
+              "optionId": "2a7d5e1f-9c3b-5f84-b6e0-4d1a8c3f7b92"
             }
           ]
         },

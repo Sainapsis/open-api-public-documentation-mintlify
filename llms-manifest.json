@@ -30,23 +30,23 @@
   "inputs": {
     "api-reference/campaign-leads.openapi.yaml": "35cc6e7b7bf5d21e3302de5004264f86a123bbd99056a5e019a37082bb1fbb23",
     "api-reference/openapi.yaml": "66293524dac3d27756800697acae5657d19b72200a5ccfc3de98756c82f9157c",
-    "changelog.mdx": "73123143286abbee751b83059582c2ba4ac3fe7bdae12971944243be8d0f15a1",
+    "changelog.mdx": "c1732de8f27f0a7a39b29b614c0950d5a932867b425950279710f7f49d4d72a3",
     "connect-your-agent.mdx": "b6890e6a3dba6e3b7a392c5ba36de172b55fbeb885bf64f89afcff46b587563e",
     "credentials.mdx": "93fb281661ac3ade418fd0282107ac3164ebf608ff8ed1fa72a671450b23d24c",
     "docs.json": "7905fd0f8861221905ec9b8e84b29cfdebef3e4fe84415697082b2409c31802a",
-    "error-codes.mdx": "072150f69104f45399801dc7f3e54846827040b4890356e37ff08f87c113a809",
+    "error-codes.mdx": "14d3d72e90cd57b7253761c9a47753b3d63651a93c69a415da3bf1b13654476a",
     "es/api-reference/campaign-leads.openapi.yaml": "c61aff8fb930f63919dfbfcd6a790dcee3e6071e88369ef367f0ddd5c79b1831",
     "es/api-reference/openapi.yaml": "9b1eaab67a7e3c153cb2b00ea7b85e4c5bc8c9e0144cf71d384d99fd80ebcd9c",
-    "es/changelog.mdx": "b88165dd7099be8d1687c84b479e65fcefeecda39a122662f0437529d922d2ba",
+    "es/changelog.mdx": "b6d68ad1347cb22add9a86da11a964feba7a03698d8080b380795cc80132a8de",
     "es/connect-your-agent.mdx": "5567cd04e04cab74fa9ba896b5a9d0230c724ea5f7537e5e3ad0beb32bedb3cf",
     "es/credentials.mdx": "0ba9a38cf594d3d5c4a6f5a5e4651abed6c607ae6c92504b86bdb515400ed686",
-    "es/error-codes.mdx": "b2919d6822fc2e79aea487f23fe076a3baf2657055436d1a95fc00e7c51f31bc",
+    "es/error-codes.mdx": "6d8c388bb052d0b2cf6284b1f1fc7924098b5ce0951284de5e4f4441fd0e72a0",
     "es/guides/agent-outbound.mdx": "68ef33f00c336082d71913afbeab9d52ef562d6f018572aef6b5b5fdb25a64c9",
     "es/guides/first-conversation.mdx": "eb152c9a23454466b70b82cba98fa7755a720db6edbed22ab382aac1130af147",
     "es/guides/identifiers.mdx": "37f2d9c262c127c55adbcbcc81d26ed92efab5c7aa5c942de2ed855b06c4d5b1",
     "es/guides/odata-feed.mdx": "1f8dc0ac0fb8b5caa5f96c01c403752905166519c14e922fe35c16575aeb99cb",
     "es/guides/pagination.mdx": "9c78dffb8fd89eacd6075b434b161f525eb916a6c5fb144583e1c3837fc13623",
-    "es/guides/pipeline-records.mdx": "353446fc0398e9cd9640becdae5ffcb50d58018c83087495929bc1b0b57cb66e",
+    "es/guides/pipeline-records.mdx": "e93beee9bcb185358881543226c4c6094c5c3f01e860833f1434be0a177d1574",
     "es/guides/responses.mdx": "204fca81cb373fdc113666ccc59260273ec436334f4a1e6bcccebd71359c4a81",
     "es/guides/send-attachments.mdx": "276f2588132bb36f8d2af0615e78f7a5e945439c9318c81aac0aa7de6a8e53b1",
     "es/guides/send-template.mdx": "1e8e7dd71ed7abea157cc2f8174a9e27dc4a586d8b11d6d36670b9cb9a2491f6",
@@ -59,11 +59,11 @@
     "es/rate-limits.mdx": "b7cceb649a38f60f5c4c657f3b6e3f0d4157ba91de8b0f7e867bb92b7f05a2aa",
     "es/templates-and-parameters.mdx": "b84d3a81604d3a21781225e3b79c72ee65044d43eb42641eb334356a43f7da3b",
     "es/webhooks.mdx": "1c793a756a4e3b57244c441718d9e02346c5938a6e6bd0ac2b4a5e1bfe6d7000",
-    "es/webhooks/configuration.mdx": "dd432a60cc6dd4bb45c71bd16d1fd0c8d4f7d89ee46dc1e525871ea84b36e59c",
-    "es/webhooks/conversations.mdx": "9edacb3c421bc1f16d775792383448276c9e9004379faf61599ec4e9e524fc59",
-    "es/webhooks/events.mdx": "608364fda56903de28e5a7522d6f371d52965780121e8eefdbc46a04b7c90dec",
+    "es/webhooks/configuration.mdx": "d2c3e5f8d907c68b98579b1ffb44f1686825ed460ded05437ae4cdde5e298635",
+    "es/webhooks/conversations.mdx": "9c158222af792f852f1291b369090e3ce5bf667204561d3f667858f69b8a484c",
+    "es/webhooks/events.mdx": "96fe0e358de13b52e5d2cd9d3e103a879bbfaa2204fa21634aaa0a8310a163ca",
     "es/webhooks/leadscout-sessions.mdx": "9e81fe3a15d2f4876d8b938776c56e077708699e5438d029bc1b91922aa226d4",
-    "es/webhooks/pipeline-records.mdx": "95ad023da0c1781fb7b2f568764366b8e5a9374790aea0e21142bfbc92cc7f2f",
+    "es/webhooks/pipeline-records.mdx": "38e334bcc9e581d1d9fb9704bb0d258a8a8bb04ec6e1820f2f2e2d202c983bf8",
     "es/webhooks/receive-events.mdx": "6426f01837079dc070dfa4f78f168e51a91ca38b175cf029b47488621afe02df",
     "es/webhooks/verifying-signatures.mdx": "d25a001254bb25140355c8b742ff6f154a1ba1b6b0e23359f23327bf043600e8",
     "guides/agent-outbound.mdx": "fa8948520fb972cb5f8ecc9f1c99fa4faaabf856c200be41b4bcbb7e0b72d148",
@@ -71,7 +71,7 @@
     "guides/identifiers.mdx": "f967fb51a2ba79a076942e8eaba7a5bae4ed11c3190f5e20106f769e4ade9fa8",
     "guides/odata-feed.mdx": "47baaaaf4a5cfffd8ab7e26f4be49a10d7ce51f16e9359b784f3d5bdf96be494",
     "guides/pagination.mdx": "c70a4379c586cad69317f93854b32755ff818b29ff7c747619b58d29b2a42a49",
-    "guides/pipeline-records.mdx": "0ed61b3bf23f465b72fdecebb9d04e3e76af8c107a767d139e6f335650fe7372",
+    "guides/pipeline-records.mdx": "8aacc76bb2ce1036ae404e7212c3e043e2d60e30fb3359e33a606ca1a0e560b6",
     "guides/responses.mdx": "0c36c7496c0767a8145ec7d77d4a67ac16fb256e80f5bbfdb4042d2bca7fc88a",
     "guides/send-attachments.mdx": "e87bffcc0533e84c06a6597ec4178861df02e1020079a7913251af249ca8e350",
     "guides/send-template.mdx": "ca416f4c3d7baf734eefd47b0cf019270d8dc77dfc7c2c43fd1a7c6ca2a07aa7",
@@ -83,16 +83,16 @@
     "lead-capture/templates.mdx": "506d2ef49287c95004fcd43150af114e6ced5f39cc32caaa9e2566fcc101f66f",
     "pt-br/api-reference/campaign-leads.openapi.yaml": "e14bf143e575442f46977e908619a75d1904ba6b4defa7481e281d916edca52f",
     "pt-br/api-reference/openapi.yaml": "ace98d2f440572719acdc77b95e30e62c52b56551954e111e08a4f2585566262",
-    "pt-br/changelog.mdx": "a65ef702c9fd794d440a554fbc1c88f2c14cff7ac112701583726e9c5a9aa915",
+    "pt-br/changelog.mdx": "165ad27b4a81442b863a2279454d3c307f70a75eb5bad405a7a90f0d239d1010",
     "pt-br/connect-your-agent.mdx": "9ae15d36219589d7aa2de202fe6874fda36aa20242ef9bdebbfa941703b68de6",
     "pt-br/credentials.mdx": "35dc44985ab97f0dde71a64b180d18a764f3557f6366401862c0fcf4c8993f5b",
-    "pt-br/error-codes.mdx": "a3e04e4bbda717018ba362558c39438472cd98eca9b54b93c5994f8660341955",
+    "pt-br/error-codes.mdx": "f932936dc007c0572b37797a5cd99a5a9d8070fb176421f73dbfc437d0b261ac",
     "pt-br/guides/agent-outbound.mdx": "390a6fcb5ec8cae4ea606d1bcd426ea4a99d8faa021912f0a1525154ccd90fe4",
     "pt-br/guides/first-conversation.mdx": "d21f83a729a307d4a2d18e2e6c719854da15f222d3d4dc93071d02466340356c",
     "pt-br/guides/identifiers.mdx": "8ecdc23140b6dc32301e7c9ea461686cf71d21bbbba9f69fe3b728a1b6783d04",
     "pt-br/guides/odata-feed.mdx": "5c323ea47a15834205866fd5cfdde328781590ad6147f8a224710013a557ce1d",
     "pt-br/guides/pagination.mdx": "8151f6c79ced7b50a7649afdd5d586aade0a064f2db0ea98512057da5b1cf937",
-    "pt-br/guides/pipeline-records.mdx": "52d83014934e8eb75e3a251f083a354f594f00a26f7041094de6e8ad7b88f915",
+    "pt-br/guides/pipeline-records.mdx": "2353fd1863d9e99d0b8ae7aa9301936cdd8881b1b4a762f0efd378d5d8fc610f",
     "pt-br/guides/responses.mdx": "fbf468a5c6fc8bbebf5af6f8fa67d681742be594e1c0d0a66c0b692d383c8e93",
     "pt-br/guides/send-attachments.mdx": "3e10ccd0c205762541af94297e30ec16b60a2d71ddb0a1e1543d3d77713905ef",
     "pt-br/guides/send-template.mdx": "b1d3ef247291f205d719e2c7454f7da23d492d277642f4ef3b58fbc4233cec2d",
@@ -105,22 +105,22 @@
     "pt-br/rate-limits.mdx": "c7d62081a9aa7030d6f9b340cca06048fae61b630485464f48d0d758b0191fe5",
     "pt-br/templates-and-parameters.mdx": "27b76d089945a1b5312bd925d5a5dd85631d8e55aacaca3cd7018f5f12d9faff",
     "pt-br/webhooks.mdx": "30c6bdff5c113b29818fb8afd531ee5455969f9b00d08298ddd327d9e12423f9",
-    "pt-br/webhooks/configuration.mdx": "fbb33de2bbddd8d97138c81601146d441024bea96b4c02c196e806f90d49d862",
-    "pt-br/webhooks/conversations.mdx": "a7714d7840a3183d99ae6e510a073e68567c40862577c7184f94dc0d725eab54",
-    "pt-br/webhooks/events.mdx": "63eca9ff7a616d1c10ad2fb23fc06a0f11f2ebbb7164204bb3ee33050e30ef4f",
+    "pt-br/webhooks/configuration.mdx": "cc96e70f0a858dbd8b22976792a1d655fb3e22987a5c653e1e83db8d54df77bb",
+    "pt-br/webhooks/conversations.mdx": "da307df8accd7fa0dd907b26cbcc08c9fb4fa801aab2a2b47c410abbd78a2907",
+    "pt-br/webhooks/events.mdx": "733d52ed0cf5d1e322112568f542e67c0f30a66e5a7f03fb409148a433abce9d",
     "pt-br/webhooks/leadscout-sessions.mdx": "86a14bd113c2177cd9a7f23c34144ebbc59b47c550fe615f1d187bf797c7c362",
-    "pt-br/webhooks/pipeline-records.mdx": "4b6e187b2ef573100e99092cd1e02a15ca8865c49b2deb03e40b329889d0a1e1",
+    "pt-br/webhooks/pipeline-records.mdx": "7140f2bb718fadd9b9bd41840dbaccc9e247dd30f7bb57677533c531a93452cd",
     "pt-br/webhooks/receive-events.mdx": "186a1f3f71b4201e071bd66989867c64665a379f3c06e1b4cf18e60918932e75",
     "pt-br/webhooks/verifying-signatures.mdx": "27e126d6edbe017da7116c4001bafe6e555e3bd7d762eebae303177fedfa0dc0",
     "rate-limits.mdx": "2086bce51e2186c53bf59abd724cbb063efe81b7714c4e31317c3c3ab78c63d1",
     "skill.md": "795f34cc9bb5db600966a1a3c21f3e784fd41c5273e2c603b7fb7bdf8410e810",
     "templates-and-parameters.mdx": "aefdd33cb1660afc4b21aaa98570397534235989695177ed4bfe7808f46d1565",
     "webhooks.mdx": "8203de4edaaf8f317455300f712403850c7bab280d84d34b31fe3cd8ecdb88ab",
-    "webhooks/configuration.mdx": "3e92d3b6b85057d1a5be5d4f09838f7c1a6815a986122d1e97573037e530d21e",
-    "webhooks/conversations.mdx": "275e8a5f6d86a184b968dca1e7492bda69f3d447fa604f5c4409ced4dc839cda",
-    "webhooks/events.mdx": "1b86a0df5c23c438af4baa825df5fe5eb38a0d993f984c307d11286055940f2f",
+    "webhooks/configuration.mdx": "f526b65e713048cef25bde978f1f2368cee350492e9b46a6ab6ed6139d0ae3c2",
+    "webhooks/conversations.mdx": "793936c6929e4833397a4b94d23934c2c6a0c38bb9f5c9b6a39a899e7022a270",
+    "webhooks/events.mdx": "729bcac5f56a25fab9262b62d7067b95ee2822df89d6ad2a16f7dadfc49737a3",
     "webhooks/leadscout-sessions.mdx": "1f265f7d05eb3531c7c8571866e1b589a6d16f01154aa11ddc9a71f794352914",
-    "webhooks/pipeline-records.mdx": "5dade1b186ad7da0da3614d94ae9fa525606c21522b661e80601e46db95627d9",
+    "webhooks/pipeline-records.mdx": "6053e00d62b6a8401ac0cbe8576c6606bd87d91937df6a51d89fa69e45783294",
     "webhooks/receive-events.mdx": "336ad11bc338a39e8a560f34b7fb4b3db22ce77eb9a7ae36fca4ad3f3ad4e9ec",
     "webhooks/verifying-signatures.mdx": "d4dae049067563b56268f8c231b65136d75c8098b612c5b1184ea97f616392d3"
   },
@@ -1740,36 +1740,36 @@
   ],
   "outputs": {
     "llms-en.json": {
-      "bytes": 42401,
-      "sha256": "bb999f1d3ea77d513adc24f1881d016269a93be4ea697b7bb6306ca9852a17f3"
+      "bytes": 42492,
+      "sha256": "f9231ec58fcefea0f414f5166c49822e599b37e99d6b4a4764f6faf1cd9317cd"
     },
     "llms-full-en.json": {
-      "bytes": 398826,
-      "sha256": "1ddbb152a21c96cddb090734b4cf6552ad4766bb14fcd2b5774b4328f1b24a7e"
+      "bytes": 435300,
+      "sha256": "459219f60abbc3a04c5e2e0a1e37855752bb5356552811da098009621c003878"
     },
     "llms-es.json": {
-      "bytes": 45640,
-      "sha256": "33b653eda83fe97054559a48c32c64787e07e251dbadeb89b0d00a5a8c8454ff"
+      "bytes": 45748,
+      "sha256": "67b1ee25b5b47f7a9448a5369c8a1bf98569332fa6648bc3a870cb464b1ab216"
     },
     "llms-full-es.json": {
-      "bytes": 426988,
-      "sha256": "1359134322781329ba486b6f9dc5481e7a08b9e195101249109dc44b1a9792f0"
+      "bytes": 465584,
+      "sha256": "c30533ded5a749d89e13f7e13c1b984d4b9137d5e7a69fc798854669eaa3dc31"
     },
     "llms-pt-br.json": {
-      "bytes": 45543,
-      "sha256": "113e3a5e92e06d20da1bf90ae77092a2611c730e03ec94a9ca8c765113cd1bab"
+      "bytes": 45656,
+      "sha256": "d652c3c6eb4a4da018e7d96d1d310be14a1a4079b9dc728daf82583b8aae799d"
     },
     "llms-full-pt-br.json": {
-      "bytes": 424731,
-      "sha256": "6ca5d0d3955735d01df268d5275eeabdce410de0ee14e7b16022d7bd8ebd7416"
+      "bytes": 463355,
+      "sha256": "8497131d40f08e17f716037620be564c2a833dfa9767055aefee6afb224689c6"
     },
     "llms.txt": {
-      "bytes": 51524,
-      "sha256": "718b2dc03571b3076f745465f837f024f8e2d06694ae5aa72285a8c4fb459ff0"
+      "bytes": 51836,
+      "sha256": "02453f7092d9ad5fed32e3346b34efb11352d4ab447cdaf3bd6910f9f87aca79"
     },
     "llms-full.txt": {
-      "bytes": 1118926,
-      "sha256": "0f8dfb86217f259e43bccd1c0d0510cf939453eb64d6fc8192a9dc626e54b295"
+      "bytes": 1227829,
+      "sha256": "0587cf5939b6e08f3deb296471ca4d2171027b937626b40875ea6738aa767b31"
     },
     "sitemap.xml": {
       "bytes": 119596,

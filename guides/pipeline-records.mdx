@@ -1,8 +1,8 @@
 ---
 title: "Create and move pipeline records"
 sidebarTitle: "Pipeline records"
-description: "Create pipeline records for existing Contacts, retry safely with Idempotency-Key, avoid lost updates with expectedRevision, and close or reopen records."
-keywords: ["pipeline", "pipeline record", "opportunity", "stage", "Idempotency-Key", "expectedRevision", "externalId", "close reason", "reasonId", "reopen", "stage actions"]
+description: "Create pipeline records for existing Contacts, write and read their values by attribute type, retry safely with Idempotency-Key, avoid lost updates with expectedRevision, and close or reopen records."
+keywords: ["pipeline", "pipeline record", "opportunity", "stage", "attribute", "option", "optionIds", "auto number", "record link", "file", "Idempotency-Key", "expectedRevision", "externalId", "close reason", "reasonId", "reopen", "stage actions"]
 ---
 
 A pipeline record follows one piece of work for a Contact, such as a sales opportunity, through the stages of a pipeline. Use this recipe to keep the records of your system in a Bridge pipeline: create them, change their values, move them between stages, close them with a reason and reopen them. To receive the changes made in Bridge, subscribe to [pipeline record events](/webhooks/pipeline-records).
@@ -11,7 +11,7 @@ A pipeline record follows one piece of work for a Contact, such as a sales oppor
 
 - Get a server-side API Key from [Authentication](/credentials) and send it in `x-api-key`, as with every other operation. The `workspaceId` in the path must be the workspace of that key. Any other workspace is refused with `403` `BRIDGE_CORE_0301`, and nothing is read or written.
 - Pipelines must be enabled for the workspace. Otherwise every operation answers `403` `BRIDGE_PIPELINE_0301`.
-- [Retrieve the pipeline](/api-reference/pipelines-api/retrieve-a-pipeline-with-its-stages-and-attributes) you write to. It lists the `stageId` values, the attribute ids you use as `values` keys and, on each final stage, the close reasons a move there accepts. [List the pipelines](/api-reference/pipelines-api/list-the-pipelines-of-a-workspace) to find its id.
+- [Retrieve the pipeline](/api-reference/pipelines-api/retrieve-a-pipeline-with-its-stages-and-attributes) you write to. It lists the `stageId` values, the attribute ids you use as `values` keys with the `type` and settings of each attribute, and, on each final stage, the close reasons a move there accepts. [List the pipelines](/api-reference/pipelines-api/list-the-pipelines-of-a-workspace) to find its id.
 
 ```json 403 BRIDGE_CORE_0301
 {
@@ -67,6 +67,7 @@ A created record answers `201` with a `Location` header and the record. Keep its
   "values": {
     "budget": 1500
   },
+  "optionIds": {},
   "contact": {
     "id": "contact-1"
   },
@@ -132,6 +133,141 @@ A pipeline can be set in Bridge to allow a Contact only one open record at a tim
   }
 }
 ```
+
+## Write and read values
+
+`values` holds the record's attribute values, keyed by attribute id. [Retrieve the pipeline](/api-reference/pipelines-api/retrieve-a-pipeline-with-its-stages-and-attributes) to learn each attribute's `type` and the settings that type uses. A create or a `PATCH` takes each value as the "You write" column says, and every record answer, lists included, shows it as the "You read" column says.
+
+| `type` | You write | You read |
+| --- | --- | --- |
+| `TEXT` | A string of up to 2,000 characters | The string |
+| `LONGTEXT` | A string of up to 10,000 characters | The string |
+| `EMAIL` | An email address | The address, trimmed and in lower case |
+| `PHONE` | A phone number. Without its country code, it is read in the workspace's default country | The number in E.164 format, such as `+573001234567` |
+| `URL` | A link of up to 2,000 characters that starts with `http://` or `https://` | The link, trimmed |
+| `ADDRESS` | An object with any of `line1`, `line2`, `city`, `state`, `postalCode` and `country`, and no other key, each a string of up to 200 characters. `country` is a two-letter country code | Only the filled keys, with `country` in capitals |
+| `BOOL` | `true` or `false` | The same. `false` is a value, not an empty one |
+| `DATE` | `YYYY-MM-DD` | The same |
+| `DATETIME` | A date and time with its time zone, such as `2026-11-28T10:00:00-05:00` | The same moment in UTC, to the second: `2026-11-28T15:00:00Z` |
+| `NUMBER`, `CURRENCY` | A number with at most the attribute's `decimals` | The number. A `CURRENCY` amount is in the attribute's `currency` |
+| `PERCENT` | A number from 0 to 100 with at most the attribute's `decimals` | The number |
+| `LIST` | The `id` or the exact `label` of an `ACTIVE` option | The option's label. Its id is in `optionIds` |
+| `MULTI` | A list of distinct option ids or labels, each of an `ACTIVE` option | The labels, in the order written. Their ids are in `optionIds` |
+| `RATING` | A whole number from 1 to 5 | The number |
+| `AUTO` | Not accepted | The number or code Bridge gave the record |
+| `CONTACT`, `USER` | A list of ids of Contacts or Bridge Users of the workspace: one, or up to 20 when the attribute's `allowSeveral` is `true` | The ids |
+| `TEAM` | Not accepted: teams are assigned in Bridge | A list with the id of one team, never its name |
+| `RECORD` | The whole list of records the value shows: up to 20 ids of records of the attribute's `targetPipelineId` | The ids of the records it links to |
+| `FILE` | Not accepted | A list with one file: `fileId`, `name`, `mimeType`, `size` in bytes, `url` and `expiresAt` |
+
+On a create, a `null` value, a blank text, an empty list and an address without a filled part are left out. On a `PATCH`, they remove the value, and the attributes you leave out keep theirs. A refused value fails the whole request with `422` `BRIDGE_PIPELINE_0311`: each item of `extra.errors` names the attribute in `path`, as `values.<attributeId>`, and says why in `code`. The values of a record take at most 65,536 bytes as JSON; more is refused with `errRecordValuesSize`.
+
+A value equal to the one the record already holds is accepted as it is: an archived option, sent by its id or its label, an `AUTO` number, a file sent back with its `url` and `expiresAt`, the team the record holds, or a Contact or Bridge User that is no longer active. So you can send back the values of a record you read, with your changes.
+
+`type` can gain new values. A type the API does not recognize is returned as `UNKNOWN`, its value is returned as stored, and a new value for it is refused with `errRecordValue`.
+
+```json PATCH
+{
+  "expectedRevision": 3,
+  "values": {
+    "segment": "Retail",
+    "products": ["6d4a2f9c-1b7e-5c38-a0d5-9e3f7b1c8a26", "Support"],
+    "followUpAt": "2026-11-28T10:00:00-05:00",
+    "billingAddress": {
+      "city": "Bogotá",
+      "country": "co"
+    }
+  }
+}
+```
+
+```json 200
+{
+  "id": "record-1",
+  "revision": 4,
+  "values": {
+    "budget": 1500,
+    "segment": "Retail",
+    "products": ["Licenses", "Support"],
+    "followUpAt": "2026-11-28T15:00:00Z",
+    "billingAddress": {
+      "city": "Bogotá",
+      "country": "CO"
+    },
+    "caseNumber": "CASE-1042",
+    "contract": [
+      {
+        "fileId": "5b9d1c3e-2f4a-4e8b-9c7d-1a2b3c4d5e6f",
+        "name": "contract.pdf",
+        "mimeType": "application/pdf",
+        "size": 2048576,
+        "url": "https://media.bridge.new/accounts/contract.pdf?Expires=1795093200&Signature=...",
+        "expiresAt": "2026-11-11T15:15:00.000Z"
+      }
+    ]
+  },
+  "optionIds": {
+    "segment": "3f1c9a52-8d0e-5b7a-9c41-2e6d8f0b7a13",
+    "products": ["6d4a2f9c-1b7e-5c38-a0d5-9e3f7b1c8a26", "c7a1e5d3-4b9f-5e20-8d6c-0f2b7a9e4c18"]
+  }
+}
+```
+
+The answer holds the whole record; the example shows only some of its fields.
+
+The record answered by a create, an update, a move or a reopening, and the `currentRecord` of a `409`, have their values as stored when Bridge could not read them whole at that moment: option ids instead of labels, an empty `optionIds`, only the links the record wrote itself and files without `url`. Retrieve the record to get them.
+
+### Options
+
+`options` of a `LIST` or `MULTI` attribute are objects with `id`, `label` and `status`; they used to be strings (see the [changelog](/changelog#attribute-types-and-option-ids-in-pipelines)). The `id` stays when the option is renamed, so store ids rather than labels. An option removed from the attribute stays in `options` with `status` `ARCHIVED`: the records that hold it keep it, and a write cannot choose it. Offer only the `ACTIVE` options. `status` can gain new values; one the API does not recognize is returned as `UNKNOWN`.
+
+```json options
+[
+  {
+    "id": "3f1c9a52-8d0e-5b7a-9c41-2e6d8f0b7a13",
+    "label": "Retail",
+    "status": "ACTIVE"
+  },
+  {
+    "id": "8b2e4d17-0c6f-5a39-b8e2-71d4c3a9f605",
+    "label": "Wholesale",
+    "status": "ARCHIVED"
+  }
+]
+```
+
+A record shows a choice by its label in `values` and by its id in `optionIds`, keyed by attribute id: a string for `LIST`, and for `MULTI` a list in the order of the labels. A value that names no option of the pipeline version the record follows is returned as stored, and its attribute is left out of `optionIds`.
+
+### Currencies, decimals and ratings
+
+A `CURRENCY` attribute has a `currency`, its ISO 4217 code such as `COP` or `USD`, or `null` when it has none. `decimals` (0, 1 or 2) limits the decimals of a `NUMBER`, `CURRENCY` or `PERCENT` value: a value with more is refused with `errRecordValue`, never rounded. With `decimals` `null`, there is no limit. A `RATING` value is a whole number of stars from 1 to 5.
+
+### Auto numbers
+
+An `AUTO` attribute numbers every record created in the pipeline, whichever way it is created, as its `autoNumber` says:
+
+| `autoNumber.format` | Values |
+| --- | --- |
+| `SEQUENTIAL` | `prefix` followed by consecutive numbers from `start`: `CASE-1000`, `CASE-1001`… |
+| `RANDOM_CODE` | `prefix` followed by a code of `length` characters (6, 8 or 10), capital letters and digits without 0, O, 1 or I: `CASE-7KQ2MX` |
+
+The number of a record never changes, and an attribute never gives the same number twice; a failed creation can leave a gap. Records created before the attribute was added have none. A write that sets or changes the number is refused with `errRecordValueReadOnly`. When Bridge cannot give a new record its number, the creation fails with `503` `BRIDGE_PIPELINE_0327` and creates nothing: retry it with the same `Idempotency-Key`. `format` can gain new values; one the API does not recognize is returned as `UNKNOWN`.
+
+### Contacts, Bridge Users and teams
+
+`CONTACT`, `USER` and `TEAM` values are lists of ids, never names. Each id you write must be a Contact of the workspace or an active Bridge User; otherwise the write is refused with `errRecordReference`. A Contact merged into another one is stored as the Contact it became. Teams are assigned in Bridge: the API returns only the id of a `TEAM` value's team, not its name nor whether the team is still active, and a write that names a team the record does not hold is refused with `errRecordValueReadOnly`. The ids a record already holds are not checked again, so they stay after the Contact, Bridge User or team is removed or disabled, and you can send them back.
+
+### Record links
+
+A `RECORD` value links the record to records of the pipeline `targetPipelineId`. When the attribute has a `pairAttributeId`, the link is two-way: that attribute of the target pipeline shows it from the other side, and the value lists both the records this one links to and the records that link to it through the paired attribute.
+
+Write the whole list the value shows: an id you leave out removes its link, also when the other record created it. Each id must be a record of `targetPipelineId`, and that pipeline must be active; otherwise the write is refused with `errRecordReference`. A change to a two-way link also changes the record on the other side: its `revision` goes up and it sends a [`pipeline_record.updated` webhook](/webhooks/pipeline-records#record-values). A `PATCH` fails with `409` `BRIDGE_PIPELINE_0101` when that record changes at the same moment: read the record again and retry.
+
+The API has no search by record name. Find the ids to link by [listing the records](/api-reference/pipeline-records-api/list-pipeline-records) of the target pipeline with `pipelineId`, or the one that has your `externalId`.
+
+### Files
+
+A `FILE` value lists one file attached in Bridge: `fileId`, `name`, `mimeType`, `size` in bytes, and a download link, `url`, valid until `expiresAt`, 15 minutes after the read. Download the file before then, or read the record again for a new link. The API never attaches or removes a file: a write that changes a `FILE` value is refused with `errRecordValueReadOnly`. [Webhooks](/webhooks/pipeline-records#record-values) describe the file without a link.
 
 ## Retry safely with Idempotency-Key
 
@@ -212,6 +348,24 @@ The answer is `200` with the record. A closed record has `state: "FINAL"`, `clos
 | The close reason of the final stage is retired | `422` `BRIDGE_PIPELINE_0314` |
 | `OTHER` without a `reasonNote` | `422` `BRIDGE_PIPELINE_0311`, with `errReasonNote` in `extra.errors` |
 | The stage requires a complete Contact | `422` `BRIDGE_PIPELINE_0305`; `extra.missing` names what the Contact lacks |
+| A `playbookSkipReason` shorter than 4 or longer than 500 characters on a move that skips playbook steps | `422` `BRIDGE_PIPELINE_0311`, with `errPlaybookSkipReason` in `extra.errors` |
+
+A stage can have a playbook, the steps Bridge Users follow while a record is in it. Every record answer carries `playbook`, the running cycle of the playbook of its stage, or `null` when the record is closed or its stage has none. The record answered by a create, an update, a move or a reopening, and the `currentRecord` of a `409`, also have `null` when the playbook could not be read at that moment: retrieve the record to get it.
+
+| Field | Meaning |
+| --- | --- |
+| `stageId` | The stage whose playbook it is: the stage the record is in |
+| `mode` | `REQUIRED`: a Bridge User who moves the record forward in the Bridge app with counted steps pending must give a reason. `MEASURED`: the steps are only measured |
+| `cycle` | `1`, or higher for a playbook that repeats every few months while the record stays in the stage |
+| `status` | `OPEN` while counted steps are pending, `COMPLETED` once every counted step is done, and `ENDED_BY_REPLY` when the contact replied and the playbook ends on a reply, which counts as completed |
+| `requiredDone` | Counted steps done in this cycle. The counted steps are the required ones, or every step when none is required |
+| `requiredTotal` | Counted steps of the playbook |
+| `overdueCount` | Steps of this cycle not done whose day has passed, counted or not; `0` once the cycle is completed or ended by a reply |
+| `cycleStartedAt` | When this cycle started: when the record entered the stage, plus the months of the earlier cycles. A step of day N is due N days of 24 hours after it |
+
+`mode` and `status` can gain new values; a value Bridge does not recognize is returned as `UNKNOWN`.
+
+A move through the API never stops on pending steps. When the playbook is `REQUIRED`, counted steps are pending and the move goes forward, to an open stage with a greater `order` or to a final stage whose `outcome` is `FAVORABLE`, you can send `playbookSkipReason` with the move: the record's history keeps it with the pending steps, and the [`pipeline_playbook.skipped` webhook](/webhooks/pipeline-records#playbook-events) carries it. It is ignored when the move skips nothing.
 
 [Reopen a closed record](/api-reference/pipeline-records-api/reopen-a-closed-pipeline-record) to take it back to the open stage it was in before it was closed; its close reason is cleared. When its history names no open stage of its version, the record goes to the pipeline's initial stage. The body is optional and only takes `expectedRevision`. Reopening an open record fails with `409` `BRIDGE_PIPELINE_0307`.
 

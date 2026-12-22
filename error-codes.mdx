@@ -286,6 +286,7 @@ Error codes for the pipelines and pipeline records operations. See [Create and m
 | `BRIDGE_PIPELINE_0317` | 403 | Pipeline Entry Disabled | The pipeline does not accept records created through the API |
 | `BRIDGE_PIPELINE_0318` | 409 | Contact Has Open Record | The pipeline allows one open record per Contact and the Contact already has one. `extra.openRecordId` is that record: work on it instead |
 | `BRIDGE_PIPELINE_0320` | 422 | Default Pipeline Not Set | The request names no pipeline and no pipeline of the workspace receives new conversations started by Contacts. Send `pipelineId` |
+| `BRIDGE_PIPELINE_0327` | 503 | Pipeline Auto Number Unavailable | Bridge could not give the new record the number of an `AUTO` attribute, and nothing was created. Retry with the same `Idempotency-Key` |
 | `BRIDGE_PIPELINE_0401` | 409 | Idempotency Request In Progress | A request with this `Idempotency-Key` is still running. Retry after a pause; if it keeps failing, retry with a new key |
 | `BRIDGE_PIPELINE_0402` | 422 | Idempotency Key Reused | The `Idempotency-Key` was already used with a different request. Use a new key for a new change |
 
@@ -295,11 +296,16 @@ Error codes for the pipelines and pipeline records operations. See [Create and m
 | ---- | ------- |
 | `errRecordStage` | The stage is not in the record's pipeline version, or is a final stage at creation |
 | `errRecordName` | The name is missing, blank or longer than 200 characters |
-| `errRecordValue` | A value does not match its attribute's type |
+| `errRecordValue` | A value does not match its attribute's type, names an option that is not `ACTIVE`, or has more decimals than the attribute's `decimals` |
+| `errRecordValueReadOnly` | A value of an `AUTO` attribute, which Bridge gives, a change to a `FILE` value, which is attached in Bridge, or a team the record does not hold in a `TEAM` value, which is assigned in Bridge |
+| `errRecordReference` | A `CONTACT`, `USER` or `RECORD` value names a Contact that is not in the workspace, a Bridge User that is not active, or a record that is not in the attribute's `targetPipelineId` or whose pipeline is not active |
+| `errRecordFile` | A `FILE` value is not a list with one file |
+| `errRecordValuesSize` | The record's values would take more than 65,536 bytes as JSON |
 | `errRecordValueKey` | A `values` key is not an attribute of the record in the pipeline version |
 | `errRecordNoChange` | The update changes nothing |
 | `errReasonNote` | `reasonNote` is too long or was sent without `reasonId`, or `reasonId` is `OTHER` and `reasonNote` is missing or blank |
 | `errReasonOnlyFinal` | A close reason or note was sent on a move to an open stage |
+| `errPlaybookSkipReason` | The `playbookSkipReason` of a move that skips playbook steps has fewer than 4 or more than 500 characters once trimmed |
 
 The pipelines operations also return `403` `BRIDGE_CORE_0301` when the `workspaceId` in the path is not the workspace of the API Key, `404` `BRIDGE_EXTERNAL_0001` when the Contact does not exist, `404` `BRIDGE_WORKSPACE_0001`, `400` `BRIDGE_CORE_0104` for an invalid cursor, and `429` `BRIDGE_RATE_LIMIT_0001`.
 

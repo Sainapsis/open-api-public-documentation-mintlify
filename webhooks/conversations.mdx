@@ -48,7 +48,7 @@ Fields without a value are left out of the payload. No other conversation attrib
 | `conversationStateType` | All | State type of the conversation, for example `ACTIVE` |
 | `status` | All | Conversation status, for example `ACTIVE`, `NOT_ASSIGNED_TO_HUMAN` or `RELEASED` |
 | `participants` | All | `{ "internals": [...], "externals": [...] }`: sorted ids of the Bridge Users and of the contacts in the conversation. Both lists are always present |
-| `releasedAt`, `releasedByType`, `releasedReason`, `releasedRecoverable` | When the conversation has `releasedAt` | When it was released, by which kind of actor, why, and whether the release can be recovered |
+| `releasedAt`, `releasedByType`, `releasedReason`, `releasedRecoverable` | When the conversation has `releasedAt`; `releasedReason` only when the release gave a reason | When it was released, by which kind of actor, why, and whether the release can be recovered. A release made by a Bridge User in the Bridge app gives no reason |
 | `recreatedIntoConversationId` | When the conversation was recreated | The conversation that replaced this one |
 | `recreatedFromConversationId` | When this conversation replaced another | The conversation it replaced |
 | `changedFields` | `conversation.updated` | Payload fields whose value changed. A field that was removed counts as changed |

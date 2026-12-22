@@ -2,7 +2,7 @@
 title: "Registro de cambios"
 sidebarTitle: "Registro de cambios"
 description: "Cambios de la API de Bridge que afectan tu integración, del más reciente al más antiguo."
-keywords: ["registro de cambios", "cambio incompatible", "obsolescencia", "migración", "lookup", "filtros de listados"]
+keywords: ["registro de cambios", "cambio incompatible", "obsolescencia", "migración", "lookup", "filtros de listados", "tipos de atributo", "opciones"]
 ---
 
 <a id="overview"></a>
@@ -23,6 +23,39 @@ En la API de registros de pipeline y en los webhooks `pipeline_records` (`v1`), 
 - Se pueden agregar valores nuevos a `source` y a `trigger`, así que maneja los que no reconozcas.
 
 Consulta [Triggers](/es/webhooks/pipeline-records#triggers).
+
+---
+
+<a id="attribute-types-and-option-ids-in-pipelines"></a>
+
+## Tipos de atributo e ids de opción en los pipelines
+
+Los atributos de los pipelines tienen 14 tipos nuevos, y las opciones de los atributos `LIST` y `MULTI` tienen ids. Esto cambia la API de pipelines, la API de registros de pipeline y los webhooks `pipeline_records` (`v1`).
+
+- **Cambió:** en [`GET /pipelines/{pipelineId}`](/es/api-reference/pipelines-api/obtener-un-pipeline-con-sus-etapas-y-atributos), las `options` de un atributo `LIST` o `MULTI` son objetos `{ "id", "label", "status" }` en lugar de textos. Lee `label` donde leías el texto, y guarda `id`: se mantiene cuando la opción se renombra.
+- **Cambió:** una opción que se quita de un atributo sigue en `options` con `status: "ARCHIVED"`. Los registros que la tienen la conservan, también cuando Bridge los mueve a otra etapa o a otro pipeline, y una escritura no puede elegirla. Ofrece solo las opciones `ACTIVE`.
+- **Cambió:** el `type` de un atributo también puede ser `LONGTEXT`, `EMAIL`, `PHONE`, `URL`, `ADDRESS`, `BOOL`, `DATETIME`, `RATING`, `AUTO`, `CONTACT`, `USER`, `TEAM`, `RECORD` o `FILE`, cada uno con su propia forma de valor. La API devuelve un tipo que no reconoce como `UNKNOWN`, y los webhooks envían `type` tal como está guardado: maneja los tipos que no reconozcas.
+- **Nuevo:** los ajustes de atributo `currency`, `decimals`, `allowSeveral`, `targetPipelineId`, `pairAttributeId` y `autoNumber`.
+- **Nuevo:** `optionIds` en cada registro de pipeline de la API. Los valores `LIST` y `MULTI` conservan sus etiquetas, y una escritura acepta el `id` de una opción o su `label` exacto.
+- **Nuevo:** en el `record.values` de los webhooks, `optionId` en los elementos `LIST`, `optionIds` en los elementos `MULTI` y `currency` en los elementos `CURRENCY`.
+- **Nuevo:** una escritura de un valor `AUTO` o `FILE`, o de un equipo que el registro no tiene, se rechaza con `422` `BRIDGE_PIPELINE_0311` y `errRecordValueReadOnly`, y una creación falla con `503` `BRIDGE_PIPELINE_0327` cuando Bridge no puede darle su número al registro: reinténtala. Los equipos se asignan en Bridge, y la API lee un valor `TEAM` solo como ids de equipos. `extra.errors` también suma `errRecordReference` y `errRecordValuesSize`.
+
+Consulta [Escribe y lee valores](/es/guides/pipeline-records#write-and-read-values) y [Valores del registro](/es/webhooks/pipeline-records#record-values).
+
+---
+
+<a id="playbooks-in-pipeline-records"></a>
+
+## Playbooks en los registros de pipeline
+
+Ahora una etapa puede tener un playbook: los pasos que siguen los Usuarios de Bridge mientras un registro está en esa etapa. En los webhooks `pipeline_records` (`v1`) y en la API de registros de pipeline, Bridge informa cómo termina cada ciclo de un playbook.
+
+- **Cambió:** una suscripción a `pipeline_records` también entrega `pipeline_playbook.completed`, `pipeline_playbook.skipped` y `pipeline_playbook.ended`, con `entity` `pipeline_playbook`. Si lees cada evento de la suscripción como `pipeline_record.*` o `pipeline_action.*`, revisa `eventType` o `entity`.
+- **Cambió:** un movimiento que deja un playbook `REQUIRED` con pasos contados pendientes envía `pipeline_playbook.skipped` además de su `pipeline_record.stage_changed`, con el mismo `timestamp`.
+- **Nuevo:** el trigger `PLAYBOOK_ACTIVITY`, en `pipeline_playbook.completed` y `pipeline_playbook.ended` cuando Bridge contó una actividad de un Usuario de Bridge o una respuesta de un contacto.
+- **Nuevo:** `playbook` en cada registro de pipeline de la API, `null` cuando el registro está cerrado o su etapa no tiene playbook, y un `playbookSkipReason` opcional en un movimiento, que se guarda con los pasos omitidos. Un movimiento por la API nunca se rechaza por tener pasos pendientes.
+
+Consulta [Eventos de playbooks](/es/webhooks/pipeline-records#playbook-events) y [Mueve, cierra y reabre](/es/guides/pipeline-records#move-close-and-reopen).
 
 ---
 

@@ -90,7 +90,7 @@
       "title": "Create and move pipeline records",
       "source": "https://docs.bridge.new/guides/pipeline-records",
       "markdownUrl": "https://docs.bridge.new/guides/pipeline-records.md",
-      "description": "Create pipeline records for existing Contacts, retry safely with Idempotency-Key, avoid lost updates with expectedRevision, and close or reopen records.",
+      "description": "Create pipeline records for existing Contacts, write and read their values by attribute type, retry safely with Idempotency-Key, avoid lost updates with expectedRevision, and close or reopen records.",
       "kind": "page"
     },
     {
@@ -174,7 +174,7 @@
       "title": "Pipeline record events",
       "source": "https://docs.bridge.new/webhooks/pipeline-records",
       "markdownUrl": "https://docs.bridge.new/webhooks/pipeline-records.md",
-      "description": "Webhook events for pipeline records, stage actions and time rules: event types, payload fields, triggers, close reasons, deleted stages and pipelines, and action result codes.",
+      "description": "Webhook events for pipeline records, stage actions, time rules and playbooks: event types, payload fields, record values by attribute type, triggers, close reasons, deleted stages and pipelines, and action result codes.",
       "kind": "page"
     },
     {
