@@ -21,7 +21,7 @@ Usa la [API REST de integraciones](/es/credentials) cuando tu sistema necesite l
     Sigue [Verificar firmas](/es/webhooks/verifying-signatures) para la serialización HMAC exacta y [Recepción de eventos](/es/webhooks/receive-events) para un ejemplo de almacenamiento duradero.
   </Step>
   <Step title="Configura y prueba la recepción">
-    Introduce la URL, la clave de API del webhook y el secreto de cliente en la [consola de administración de Bridge](/es/webhooks/configuration). Comprueba el webhook de prueba antes de habilitar el flujo de negocio.
+    Introduce el destino HTTPS en la [consola de administración de Bridge](/es/webhooks/configuration) y guarda el secreto de firma que genera Bridge. Envía un evento de prueba antes de habilitar el flujo de negocio.
   </Step>
 </Steps>
 
@@ -32,7 +32,7 @@ sequenceDiagram
     participant I as Bandeja de entrada duradera
     participant W as Tu proceso de trabajo
     B->>R: POST de un evento JSON y encabezados de autenticación
-    R->>R: Verifica la clave de API, el HMAC y la política de vigencia
+    R->>R: Verifica el HMAC y la política de vigencia
     R->>I: Guarda el evento verificado o confirma el duplicado exacto
     I-->>R: Aceptación duradera
     R-->>B: Confirmación 2xx
@@ -46,11 +46,11 @@ sequenceDiagram
 
 | Encabezado | Finalidad |
 | --- | --- |
-| `X-Bridge-API-Key` | Clave de API del webhook configurada para esta URL de recepción. Compárala con el valor esperado. |
-| `X-Bridge-Signature` | `sha256=` seguido del HMAC-SHA256 de la representación canónica del evento de Bridge, calculado con tu secreto de cliente del webhook. |
+| `X-Bridge-Signature` | `sha256=` seguido del HMAC-SHA256 de la representación canónica del evento de Bridge, calculado con tu secreto de firma. Durante las 24 horas siguientes a una rotación lleva dos entradas separadas por coma, primero la nueva. |
 | `X-Bridge-Timestamp` | Segundos Unix para comprobar la vigencia en el receptor. El HMAC **no** incluye este encabezado. |
+| `X-Bridge-API-Key` | Solo para destinos configurados con una clave de API del webhook antes de que Bridge generara el secreto de firma. Compárala con el valor esperado. |
 
-Estas credenciales de webhook son distintas de la `x-api-key` de la API REST y de la `captureKey` de Custom Connections usada en el navegador. Guarda el secreto de cliente del webhook en tu servidor.
+Estas credenciales de webhook son distintas de la `x-api-key` de la API REST y de la `captureKey` de Custom Connections usada en el navegador. Guarda el secreto de firma en tu servidor.
 
 <a id="what-an-acknowledgement-means"></a>
 

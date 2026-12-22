@@ -11,7 +11,7 @@ Un receptor de webhooks tiene dos tareas: aceptar rápidamente un evento autenti
 ## Recibe → verifica → guarda → confirma
 
 1. Lee el cuerpo y los encabezados de la solicitud.
-2. Verifica la clave de API del webhook, el HMAC canónico y la política de marcas de tiempo con [el verificador](/es/webhooks/verifying-signatures).
+2. Verifica el HMAC canónico, la política de marcas de tiempo y, en los destinos que la tienen, la clave de API del webhook con [el verificador](/es/webhooks/verifying-signatures).
 3. Guarda atómicamente el evento verificado en una bandeja de entrada duradera o confirma que ese evento exacto ya esté almacenado.
 4. Devuelve una respuesta `2xx` rápidamente. Procesa los eventos almacenados en un proceso de trabajo y haz que cada acción de negocio sea idempotente.
 
@@ -21,7 +21,7 @@ Devuelve éxito solo después de la aceptación duradera. Si el almacenamiento n
 
 ## Comportamiento de reintentos
 
-El emisor actual hace hasta **tres intentos HTTP** para una operación de entrega. Espera **un segundo** y luego **dos segundos** antes de los intentos restantes. Cualquier respuesta `2xx` detiene esos intentos. Una respuesta distinta de `2xx`, un fallo de conexión o una excepción de solicitud pueden activar el siguiente intento. El tiempo de espera de socket predeterminado es de **10 segundos** por intento: confirma la recepción en pocos segundos en lugar de depender de un margen de 30 segundos.
+El emisor actual hace hasta **tres intentos HTTP** para una operación de entrega. Espera **un segundo** y luego **dos segundos** antes de los intentos restantes. Cualquier respuesta `2xx` detiene esos intentos. Una respuesta distinta de `2xx`, un fallo de conexión o una excepción de solicitud pueden activar el siguiente intento. Bridge no sigue redirecciones: una respuesta `3xx` cuenta como intento fallido, así que configura la dirección HTTPS final. El tiempo de espera de socket predeterminado es de **10 segundos** por intento: confirma la recepción en pocos segundos en lugar de depender de un margen de 30 segundos.
 
 El cuerpo y los encabezados de firma y marca de tiempo se reutilizan dentro de esa operación de entrega. Esos tres intentos limitan una operación de envío. El mismo evento puede llegar más de una vez, por ejemplo cuando se vuelve a entregar en una etapa anterior: deduplícalo como se explica en [Duplicados e identidad del evento](#duplicates-and-event-identity). No dependas de un encabezado de respuesta `Retry-After` para establecer los tiempos de reintento de Bridge.
 
@@ -77,7 +77,7 @@ class SQLiteInbox:
         return inserted
 
 
-def make_wsgi_app(inbox, webhook_api_key, client_secret):
+def make_wsgi_app(inbox, webhook_api_key, signing_secret):
     """Verify, commit an inbox record, then acknowledge; workers process it later."""
     def app(environ, start_response):
         if environ.get("REQUEST_METHOD") != "POST":
@@ -93,7 +93,7 @@ def make_wsgi_app(inbox, webhook_api_key, client_secret):
                 "x-bridge-signature": environ.get("HTTP_X_BRIDGE_SIGNATURE", ""),
                 "x-bridge-timestamp": environ.get("HTTP_X_BRIDGE_TIMESTAMP", ""),
             }
-            event = verify_webhook(raw_body, headers, webhook_api_key, client_secret)
+            event = verify_webhook(raw_body, headers, webhook_api_key, signing_secret)
             inbox.accept(event)  # A duplicate exact event is also acknowledged.
         except (VerificationError, ValueError):
             status, body = "400 Bad Request", b'{"accepted":false}'
@@ -107,7 +107,7 @@ def make_wsgi_app(inbox, webhook_api_key, client_secret):
 
 ```
 
-Crea la aplicación WSGI en la configuración de tu servidor:
+Crea la aplicación WSGI en la configuración de tu servidor. Define `BRIDGE_WEBHOOK_API_KEY` solo si tu destino tiene clave de API del webhook:
 
 ```python
 import os
@@ -116,8 +116,8 @@ from bridge_webhooks import SQLiteInbox, make_wsgi_app
 
 application = make_wsgi_app(
     SQLiteInbox(os.environ["WEBHOOK_INBOX_PATH"]),
-    os.environ["BRIDGE_WEBHOOK_API_KEY"],
-    os.environ["BRIDGE_WEBHOOK_CLIENT_SECRET"],
+    os.environ.get("BRIDGE_WEBHOOK_API_KEY"),
+    os.environ["BRIDGE_WEBHOOK_SIGNING_SECRET"],
 )
 ```
 
@@ -139,6 +139,6 @@ No exijas un campo `version` universal en todos los sobres de evento. Para las f
 
 ## Comprueba el receptor antes de pasar a producción
 
-Prueba el vector de firma proporcionado, un cuerpo modificado, una clave de API incorrecta, marcas de tiempo vencidas y futuras, una entrega duplicada después de reiniciar el proceso, un fallo de almacenamiento y dos cuerpos distintos con el mismo ID. Reenviar un cuerpo firmado anteriormente con una nueva marca de tiempo demuestra por qué necesitas una bandeja duradera además de la comprobación de vigencia.
+Prueba el vector de firma proporcionado, el encabezado de rotación con cada secreto de firma, un cuerpo modificado, una clave de API incorrecta, marcas de tiempo vencidas y futuras, una entrega duplicada después de reiniciar el proceso, un fallo de almacenamiento y dos cuerpos distintos con el mismo ID. Reenviar un cuerpo firmado anteriormente con una nueva marca de tiempo demuestra por qué necesitas una bandeja duradera además de la comprobación de vigencia.
 
-Usa el webhook de prueba de la consola de Bridge para validar la conexión y las credenciales configuradas después de desplegar el receptor. Una prueba exitosa demuestra que funciona la ruta de recepción; no establece garantías de entrega u orden para todos los eventos de negocio.
+Usa **Send a test event** en la consola para validar la conexión y tu secreto de firma después de desplegar el receptor. Una prueba exitosa demuestra que funciona la ruta de recepción; no establece garantías de entrega u orden para todos los eventos de negocio.

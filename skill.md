@@ -46,7 +46,7 @@ Read the task guide and the relevant operation/schema before generating a reques
 ## Keep the three integration surfaces separate
 
 - **REST Integrations API:** the server origin is `https://api-connect-us.bridge.new`. Use the exact path from OpenAPI and the `x-api-key` header, including for health checks. Keep the key on your server. The health path is `/bridge/api/health`; do not construct it under a workspace or invent a `/v1` prefix for it.
-- **Webhooks:** Bridge posts events to the receiver you configure. Authenticate the webhook API key and validate the HMAC and timestamp using the signature guide. The webhook client secret and API key are separate from REST credentials.
+- **Webhooks:** Bridge posts events to the receiver you configure. Validate the HMAC and timestamp using the signature guide, and the webhook API key only for destinations configured with one. During the 24 hours after a signing secret rotation the signature header carries two entries; accept either. The webhook signing secret and API key are separate from REST credentials.
 - **Custom Connections:** use its separate OpenAPI server, public `captureKey`, workspace configuration, consent and reCAPTCHA flow. It is designed for the visitor's browser and does not use `x-api-key` or a REST authentication header. **Custom Connections** is the current product name. Existing `/lead-capture` documentation URLs, `captureKey`, campaign-leads paths and `BRIDGE.CAMPAIGN_LEADS` error identifiers remain unchanged.
 
 ## Preserve the published contract

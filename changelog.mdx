@@ -9,6 +9,20 @@ keywords: ["changelog", "breaking change", "deprecation", "migration", "lookup",
 
 Changes that affect the calls you already make, newest first. Additive changes — a new endpoint, a new optional field — are not listed here unless they replace something being removed; they appear in the [REST API](/api-reference/health/health-check) reference when they ship.
 
+## Webhook signing secret and rotation
+
+Bridge now generates the webhook signing secret and lets you rotate it in the Admin Console.
+
+- **Changed:** the first time you save a destination, Bridge generates its signing secret and shows it once. A destination configured before this change keeps its current secret until you rotate it.
+- **Changed:** for 24 hours after a rotation, `X-Bridge-Signature` carries two comma-separated entries, `sha256=<new>,sha256=<previous>`. A verifier that accepts a single `sha256=` entry only rejects those requests: update it before you rotate the signing secret.
+- **Changed:** `X-Bridge-API-Key` is sent only to destinations configured with a webhook API key before this change. New destinations do not receive it, so treat the API key check as optional.
+- **Changed:** a `3xx` answer is not followed and counts as a failed attempt.
+- **Fixed:** the request body is exactly the signed string, so an HMAC of the raw body gives the same digest as the canonical serialization.
+
+See [Signing secret rotation](/webhooks/verifying-signatures#signing-secret-rotation) and [Configure webhooks](/webhooks/configuration).
+
+---
+
 ## AI agent as the source of pipeline records
 
 In the pipeline records API and in `pipeline_records` webhooks (`v1`), a record can now come from an AI agent of Bridge, such as LeadScout.

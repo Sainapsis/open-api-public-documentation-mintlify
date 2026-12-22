@@ -11,7 +11,7 @@ Um receptor de webhooks tem duas responsabilidades: aceitar rapidamente um event
 ## Receba → verifique → persista → confirme
 
 1. Leia o corpo e os cabeçalhos da requisição.
-2. Verifique a chave de API do webhook, o HMAC canônico e a política de timestamp com o [verificador](/pt-br/webhooks/verifying-signatures).
+2. Verifique o HMAC canônico, a política de timestamp e, nos destinos que a têm, a chave de API do webhook com o [verificador](/pt-br/webhooks/verifying-signatures).
 3. Armazene atomicamente o evento verificado em uma caixa de entrada persistente ou confirme que esse evento exato já está armazenado.
 4. Retorne uma resposta `2xx` prontamente. Processe os eventos armazenados em um worker e torne cada ação de negócio idempotente.
 
@@ -21,7 +21,7 @@ Retorne sucesso somente após a aceitação persistente. Se o armazenamento esti
 
 ## Regras de novas tentativas
 
-O emissor atual faz até **três tentativas HTTP** para uma operação de entrega. Ele espera **um segundo** e depois **dois segundos** antes das tentativas restantes. Qualquer resposta `2xx` encerra essas tentativas. Uma resposta diferente de `2xx`, uma falha de conexão ou uma exceção na requisição pode acionar a próxima tentativa. O timeout padrão do socket é de **10 segundos** por tentativa; confirme em poucos segundos, em vez de contar com uma tolerância de 30 segundos.
+O emissor atual faz até **três tentativas HTTP** para uma operação de entrega. Ele espera **um segundo** e depois **dois segundos** antes das tentativas restantes. Qualquer resposta `2xx` encerra essas tentativas. Uma resposta diferente de `2xx`, uma falha de conexão ou uma exceção na requisição pode acionar a próxima tentativa. O Bridge não segue redirecionamentos: uma resposta `3xx` conta como tentativa com falha, então configure o endereço HTTPS final. O timeout padrão do socket é de **10 segundos** por tentativa; confirme em poucos segundos, em vez de contar com uma tolerância de 30 segundos.
 
 O payload, a assinatura e os cabeçalhos de timestamp são reutilizados nessa operação de entrega. Essas três tentativas limitam uma operação de envio. O mesmo evento pode chegar mais de uma vez, por exemplo quando é entregue novamente em uma etapa anterior: desduplique-o como explicado em [Duplicatas e identidade do evento](#duplicates-and-event-identity). Não conte com o cabeçalho de resposta `Retry-After` para definir o intervalo das tentativas do Bridge.
 
@@ -77,7 +77,7 @@ class SQLiteInbox:
         return inserted
 
 
-def make_wsgi_app(inbox, webhook_api_key, client_secret):
+def make_wsgi_app(inbox, webhook_api_key, signing_secret):
     """Verify, commit an inbox record, then acknowledge; workers process it later."""
     def app(environ, start_response):
         if environ.get("REQUEST_METHOD") != "POST":
@@ -93,7 +93,7 @@ def make_wsgi_app(inbox, webhook_api_key, client_secret):
                 "x-bridge-signature": environ.get("HTTP_X_BRIDGE_SIGNATURE", ""),
                 "x-bridge-timestamp": environ.get("HTTP_X_BRIDGE_TIMESTAMP", ""),
             }
-            event = verify_webhook(raw_body, headers, webhook_api_key, client_secret)
+            event = verify_webhook(raw_body, headers, webhook_api_key, signing_secret)
             inbox.accept(event)  # A duplicate exact event is also acknowledged.
         except (VerificationError, ValueError):
             status, body = "400 Bad Request", b'{"accepted":false}'
@@ -107,7 +107,7 @@ def make_wsgi_app(inbox, webhook_api_key, client_secret):
 
 ```
 
-Crie a aplicação WSGI na configuração do servidor:
+Crie a aplicação WSGI na configuração do servidor. Defina `BRIDGE_WEBHOOK_API_KEY` somente se o seu destino tiver chave de API do webhook:
 
 ```python
 import os
@@ -116,8 +116,8 @@ from bridge_webhooks import SQLiteInbox, make_wsgi_app
 
 application = make_wsgi_app(
     SQLiteInbox(os.environ["WEBHOOK_INBOX_PATH"]),
-    os.environ["BRIDGE_WEBHOOK_API_KEY"],
-    os.environ["BRIDGE_WEBHOOK_CLIENT_SECRET"],
+    os.environ.get("BRIDGE_WEBHOOK_API_KEY"),
+    os.environ["BRIDGE_WEBHOOK_SIGNING_SECRET"],
 )
 ```
 
@@ -139,6 +139,6 @@ Não exija um campo universal `version` em todos os envelopes. Para as famílias
 
 ## Teste o receptor antes de colocar em produção
 
-Verifique o vetor de assinatura fornecido, payload alterado, chave de API incorreta, timestamps expirados e futuros, entrega duplicada após reiniciar o processo, falha de armazenamento e dois payloads diferentes com o mesmo ID. O reenvio de um payload previamente assinado com um novo timestamp demonstra por que a caixa de entrada persistente é necessária além da verificação temporal.
+Verifique o vetor de assinatura fornecido, o cabeçalho de rotação com cada segredo de assinatura, payload alterado, chave de API incorreta, timestamps expirados e futuros, entrega duplicada após reiniciar o processo, falha de armazenamento e dois payloads diferentes com o mesmo ID. O reenvio de um payload previamente assinado com um novo timestamp demonstra por que a caixa de entrada persistente é necessária além da verificação temporal.
 
-Use o webhook de teste do console do Bridge para validar a conexão e as credenciais configuradas depois de implantar o receptor. Um teste bem-sucedido demonstra que o caminho de callback funciona; não estabelece garantias de entrega ou ordem para todos os eventos de negócio.
+Use **Send a test event** no console para validar a conexão e o seu segredo de assinatura depois de implantar o receptor. Um teste bem-sucedido demonstra que o caminho de callback funciona; não estabelece garantias de entrega ou ordem para todos os eventos de negócio.

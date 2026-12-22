@@ -21,7 +21,7 @@ Use a [API REST de integrações](/pt-br/credentials) quando seu sistema precisa
     Siga o guia de [verificação de assinaturas](/pt-br/webhooks/verifying-signatures) para a serialização HMAC exata e o de [recebimento de eventos](/pt-br/webhooks/receive-events) para um exemplo de caixa de entrada persistente.
   </Step>
   <Step title="Configure e teste o callback">
-    Informe a URL, a chave de API do webhook e o segredo do cliente no [console administrativo do Bridge](/pt-br/webhooks/configuration). Verifique o callback de teste antes de ativar seu fluxo de negócio.
+    Informe o destino HTTPS no [console administrativo do Bridge](/pt-br/webhooks/configuration) e guarde o segredo de assinatura que o Bridge gera. Envie um evento de teste antes de ativar seu fluxo de negócio.
   </Step>
 </Steps>
 
@@ -32,7 +32,7 @@ sequenceDiagram
     participant I as Caixa de entrada persistente
     participant W as Seu processador
     B->>R: POST do evento JSON e cabeçalhos de autenticação
-    R->>R: Verifica a chave de API, o HMAC e a política de validade
+    R->>R: Verifica o HMAC e a política de validade
     R->>I: Grava o evento verificado ou confirma a duplicata exata
     I-->>R: Aceitação persistente
     R-->>B: Confirmação 2xx
@@ -46,11 +46,11 @@ sequenceDiagram
 
 | Cabeçalho | Finalidade |
 | --- | --- |
-| `X-Bridge-API-Key` | Chave de API do webhook configurada para esse callback. Compare-a com o valor esperado. |
-| `X-Bridge-Signature` | `sha256=` seguido do HMAC-SHA256 da representação canônica do evento do Bridge, usando o segredo do cliente do webhook. |
+| `X-Bridge-Signature` | `sha256=` seguido do HMAC-SHA256 da representação canônica do evento do Bridge, usando o segredo de assinatura. Nas 24 horas seguintes a uma rotação, traz duas entradas separadas por vírgula, a nova primeiro. |
 | `X-Bridge-Timestamp` | Segundos Unix usados na verificação de validade temporal pelo receptor. O HMAC **não** inclui esse cabeçalho. |
+| `X-Bridge-API-Key` | Somente para destinos configurados com uma chave de API do webhook antes de o Bridge gerar o segredo de assinatura. Compare-a com o valor esperado. |
 
-Essas credenciais de webhook são separadas da `x-api-key` da API REST e da `captureKey` de Custom Connections usada no navegador. Mantenha o segredo do cliente do webhook no servidor.
+Essas credenciais de webhook são separadas da `x-api-key` da API REST e da `captureKey` de Custom Connections usada no navegador. Mantenha o segredo de assinatura no servidor.
 
 <a id="what-an-acknowledgement-means"></a>
 

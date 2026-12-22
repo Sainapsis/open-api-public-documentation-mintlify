@@ -1,10 +1,10 @@
 ---
 title: "Verifique requisições de webhook"
 sidebarTitle: "Verificação de assinaturas"
-description: "Verifique a chave de API do webhook e a representação HMAC exata usada pelo Bridge e elimine eventos aceitos repetidos."
+description: "Verifique a assinatura HMAC que o Bridge envia em cada webhook, aceite as duas assinaturas durante uma rotação do segredo e elimine eventos aceitos repetidos."
 ---
 
-Verifique cada requisição antes de aceitá-la no seu sistema. Use a chave de API e o segredo do cliente do **webhook** configurados para esse callback; eles são separados da chave da API REST de integrações.
+Verifique cada requisição antes de aceitá-la no seu sistema. Use o **segredo de assinatura** desse callback; ele é separado da chave da API REST de integrações. O Bridge gera o segredo de assinatura e o mostra uma única vez no console. Destinos configurados antes de o Bridge gerar o segredo o chamam de segredo do cliente; ele funciona da mesma forma.
 
 <a id="authentication-headers"></a>
 
@@ -12,9 +12,9 @@ Verifique cada requisição antes de aceitá-la no seu sistema. Use a chave de A
 
 | Cabeçalho | Verificação |
 | --- | --- |
-| `X-Bridge-API-Key` | Comparação em tempo constante com a chave de API do webhook configurada |
-| `X-Bridge-Signature` | `sha256=` seguido do digest hexadecimal HMAC-SHA256 em letras minúsculas |
-| `X-Bridge-Timestamp` | Segundos Unix dentro da janela temporal aceita; o exemplo permite cinco minutos para o passado ou para o futuro |
+| `X-Bridge-Signature` | Uma ou duas entradas `sha256=` separadas por vírgula, cada uma seguida do resumo hexadecimal HMAC-SHA256 em minúsculas. Aceite a requisição se qualquer uma coincidir. |
+| `X-Bridge-Timestamp` | Segundos Unix dentro da janela de validade aceita; o exemplo permite cinco minutos em qualquer direção |
+| `X-Bridge-API-Key` | Enviado somente a destinos configurados com uma chave de API do webhook antes de o Bridge gerar o segredo de assinatura. Se você configurou uma, compare-a em tempo constante. Destinos criados com um segredo de assinatura gerado não recebem esse cabeçalho. |
 
 Os nomes dos cabeçalhos não diferenciam maiúsculas de minúsculas.
 
@@ -28,19 +28,35 @@ O Bridge constrói a entrada do HMAC a partir do evento JSON usando a expressão
 json.dumps(event, sort_keys=True).encode("utf-8")
 ```
 
-Ela ordena recursivamente as chaves dos objetos, preserva a ordem dos arrays, aplica escapes a caracteres não ASCII e usa os espaços padrão do Python após vírgulas e dois-pontos. Não acrescenta uma quebra de linha. A chave é o segredo do cliente codificado em UTF-8. Essa é uma convenção de serialização JSON do Python, não RFC 8785 / JCS.
+Ela ordena recursivamente as chaves dos objetos, preserva a ordem dos arrays, aplica escapes a caracteres não ASCII e usa os espaços padrão do Python após vírgulas e dois-pontos. Não acrescenta uma quebra de linha. A chave é o segredo de assinatura codificado em UTF-8. Essa é uma convenção de serialização JSON do Python, não RFC 8785 / JCS.
 
-Não a substitua por um digest dos bytes brutos arbitrários da requisição, JSON compacto, um `JSON.stringify` genérico do JavaScript ou uma string prefixada pelo timestamp. Espaços, escapes Unicode e formatação de números podem mudar a entrada do HMAC mesmo quando o objeto interpretado parece equivalente. Use o verificador Python abaixo ou teste outra implementação com o vetor antes de conectá-la.
+O corpo da requisição é exatamente essa string. Por isso um HMAC dos bytes brutos da requisição gera o mesmo resumo, desde que nada entre o Bridge e o seu código reescreva o corpo. Reconstruir a string a partir do objeto interpretado, como faz o verificador abaixo, gera o mesmo resultado mesmo quando um proxy reformata o JSON. Não use JSON compacto, um `JSON.stringify` genérico de JavaScript nem uma string com um timestamp como prefixo: espaços, escapes Unicode e formatação de números mudam a entrada do HMAC mesmo quando o objeto interpretado parece equivalente. Use o verificador Python abaixo ou teste outra implementação com o vetor antes de conectá-la.
 
 <Warning>
-  A entrada atual do HMAC contém apenas o JSON do evento. **`X-Bridge-Timestamp` não está incluído na assinatura.** Verifique a validade temporal, mas não trate o timestamp sozinho como proteção criptográfica contra reenvio: um payload e uma assinatura anteriormente válidos podem ser apresentados com outro timestamp. Autentique a chave de API do webhook e use uma caixa de entrada persistente e processamento idempotente de negócio, conforme o guia de [recebimento de eventos](/pt-br/webhooks/receive-events).
+  A entrada atual do HMAC contém apenas o JSON do evento. **`X-Bridge-Timestamp` não está incluído na assinatura.** Verifique a validade temporal, mas não trate o timestamp sozinho como proteção criptográfica contra reenvio: um payload e uma assinatura anteriormente válidos podem ser apresentados com outro timestamp. Use uma caixa de entrada persistente e processamento idempotente de negócio, conforme o guia de [recebimento de eventos](/pt-br/webhooks/receive-events).
+</Warning>
+
+<a id="signing-secret-rotation"></a>
+
+## Rotação do segredo de assinatura
+
+Quando o segredo de assinatura é rotacionado no console, o Bridge mostra o novo segredo uma única vez e mantém o anterior válido por **24 horas**. Durante essa janela, `X-Bridge-Signature` traz uma assinatura por segredo, a nova primeiro:
+
+```http
+X-Bridge-Signature: sha256=<signature with the new secret>,sha256=<signature with the previous secret>
+```
+
+Separe o cabeçalho pelas vírgulas e aceite a requisição se qualquer entrada coincidir com o segredo que o seu receptor tem. O receptor continua funcionando com o segredo anterior até você instalar o novo; depois da janela, só a assinatura nova é enviada. Rotacionar de novo antes do fim da janela substitui o segredo anterior imediatamente, então um receptor que ainda tenha o segredo mais antigo falha a partir desse momento. Não compare o cabeçalho inteiro como uma única string.
+
+<Warning>
+  Um verificador copiado de uma versão anterior desta página aceita uma única entrada `sha256=` e rejeita a requisição enquanto duas assinaturas são enviadas. Atualize-o antes de rotacionar o segredo de assinatura, ou as entregas ao seu endpoint falham até o fim da janela de 24 horas.
 </Warning>
 
 <a id="python-verifier"></a>
 
 ## Verificador Python
 
-Salve como `bridge_webhooks.py`. Ele retorna o objeto interpretado e verificado para que o código posterior use a mesma interpretação que foi autenticada. Obtenha os segredos de variáveis de ambiente do servidor ou do seu armazenamento de segredos.
+Salve como `bridge_webhooks.py`. Ele retorna o objeto interpretado e verificado para que o código posterior use a mesma interpretação que foi autenticada. Obtenha os segredos de variáveis de ambiente do servidor ou do seu armazenamento de segredos. Passe `None` como `webhook_api_key` quando o seu destino não tiver chave de API do webhook.
 
 ```python
 import hashlib
@@ -70,17 +86,27 @@ def _unique_object(pairs):
     return result
 
 
-def verify_webhook(raw_body, headers, webhook_api_key, client_secret, *, now=None, tolerance=300):
-    headers = {key.lower(): value for key, value in headers.items()}
-    received_key = headers.get("x-bridge-api-key", "")
-    if not received_key or not webhook_api_key or not client_secret:
-        raise VerificationError("Missing webhook credentials")
-    if not hmac.compare_digest(received_key.encode("utf-8"), webhook_api_key.encode("utf-8")):
-        raise VerificationError("Invalid webhook API key")
-
-    received_signature = headers.get("x-bridge-signature", "")
-    if not re.fullmatch(r"sha256=[0-9a-f]{64}", received_signature):
+def _received_signatures(header_value):
+    # One entry, or two while a rotated signing secret is still valid.
+    entries = header_value.split(",")
+    if not 1 <= len(entries) <= 2:
         raise VerificationError("Invalid signature format")
+    for entry in entries:
+        if not re.fullmatch(r"sha256=[0-9a-f]{64}", entry):
+            raise VerificationError("Invalid signature format")
+    return entries
+
+
+def verify_webhook(raw_body, headers, webhook_api_key, signing_secret, *, now=None, tolerance=300):
+    headers = {key.lower(): value for key, value in headers.items()}
+    if not signing_secret:
+        raise VerificationError("Missing signing secret")
+    if webhook_api_key:
+        received_key = headers.get("x-bridge-api-key", "")
+        if not hmac.compare_digest(received_key.encode("utf-8"), webhook_api_key.encode("utf-8")):
+            raise VerificationError("Invalid webhook API key")
+
+    received_signatures = _received_signatures(headers.get("x-bridge-signature", ""))
     timestamp = headers.get("x-bridge-timestamp", "")
     if not re.fullmatch(r"[0-9]+", timestamp):
         raise VerificationError("Invalid timestamp")
@@ -95,15 +121,16 @@ def verify_webhook(raw_body, headers, webhook_api_key, client_secret, *, now=Non
     if not isinstance(event, dict):
         raise VerificationError("Expected a JSON object")
     expected = "sha256=" + hmac.new(
-        client_secret.encode("utf-8"), canonical_payload(event), hashlib.sha256
+        signing_secret.encode("utf-8"), canonical_payload(event), hashlib.sha256
     ).hexdigest()
-    if not hmac.compare_digest(expected, received_signature):
+    matches = [hmac.compare_digest(expected, received) for received in received_signatures]
+    if not any(matches):
         raise VerificationError("Invalid webhook signature")
     return event
 
 ```
 
-A janela de cinco minutos é uma política do receptor; mantenha o relógio do servidor sincronizado. O verificador também rejeita chaves JSON duplicadas e ambíguas. Não desative a autenticação ao investigar uma divergência: confira as credenciais configuradas e compare a entrada canônica com os dados de teste abaixo.
+A janela de cinco minutos é uma política do receptor; mantenha o relógio do servidor sincronizado. O verificador também rejeita chaves JSON duplicadas e ambíguas. Não desative a autenticação ao investigar uma divergência: confira o segredo de assinatura configurado e compare a entrada canônica com os dados de teste abaixo.
 
 <a id="reproducible-signature-vector"></a>
 
@@ -113,10 +140,12 @@ Estes valores são dados de teste sintéticos, não credenciais reais nem um eve
 
 | Valor | Dado de teste |
 | --- | --- |
-| Segredo do cliente | `bridge-docs-test-secret` |
-| Chave de API do webhook | `bridge-docs-test-key` |
+| Segredo de assinatura | `bridge-docs-test-secret` |
+| Segredo de assinatura anterior, durante uma rotação | `bridge-docs-previous-test-secret` |
+| Chave de API do webhook, somente destinos anteriores | `bridge-docs-test-key` |
 | Cabeçalho de timestamp | `1800000000` |
 | Assinatura esperada | `sha256=5536c29fd98baab6ffe46dd9517adb185b32202864cbb5a76146172fc0b39423` |
+| Cabeçalho esperado durante uma rotação | `sha256=5536c29fd98baab6ffe46dd9517adb185b32202864cbb5a76146172fc0b39423,sha256=92dee2a13edf52bb563649b2135bb3996144593f50af57bb9451cb7eb4128515` |
 
 Objeto do evento:
 
@@ -145,7 +174,7 @@ String JSON exata assinada (as sequências `\u` abaixo são barras invertidas AS
 {"entity": "contact", "eventId": "evt_docs_001", "eventType": "contact.updated", "payload": {"active": true, "count": 2, "name": "Jos\u00e9", "tags": ["caf\u00e9", "one"]}, "timestamp": "2026-01-01T00:00:00Z", "workspaceId": "ws_docs"}
 ```
 
-Alterar um campo deve fazer a verificação falhar. Mudar apenas a ordem das chaves de entrada ou enviar Unicode literal em vez de escapes Unicode JSON ainda deve ser validado após interpretar e reconstruir a mesma representação canônica.
+Alterar um campo deve fazer a verificação falhar. Mudar apenas a ordem das chaves de entrada ou enviar Unicode literal em vez de escapes Unicode JSON ainda deve ser validado após interpretar e reconstruir a mesma representação canônica. O cabeçalho de rotação deve verificar com qualquer um dos dois segredos de assinatura.
 
 <a id="after-verification"></a>
 

@@ -57,7 +57,12 @@ def load_examples(source_root, locale):
     event = json.loads(one([body for language, body in verifier_blocks if language == "json"], "JSON vector"))
     canonical = one([body.rstrip("\n") for language, body in verifier_blocks if language == "text"], "canonical text vector")
     signature = one(re.findall(r"`(sha256=[0-9a-f]{64})`", verifier_text), "signature vector")
-    secret = one(re.findall(r"`(bridge-docs-[^`\n]*secret)`", verifier_text), "synthetic secret")
+    secrets = re.findall(r"`(bridge-docs-[^`\n]*secret)`", verifier_text)
+    if len(secrets) != 2:
+        raise AssertionError("Expected the signing secret and the previous signing secret, found " + str(len(secrets)))
+    secret, previous_secret = secrets
+    rotation_header = one(re.findall(r"`(sha256=[0-9a-f]{64},sha256=[0-9a-f]{64})`", verifier_text),
+                          "rotation signature header")
     key = one(re.findall(r"`(bridge-docs-[^`\n]*key)`", verifier_text), "synthetic API key")
     timestamps = set(re.findall(r"`([0-9]{10})`", verifier_text))
     now = int(one(list(timestamps), "timestamp vector"))
@@ -67,6 +72,7 @@ def load_examples(source_root, locale):
     exec(compile(receiver, str(receiver_path), "exec"), module.__dict__)
     return types.SimpleNamespace(module=module, event=event, canonical=canonical,
                                  signature=signature, secret=secret, key=key, now=now,
+                                 previous_secret=previous_secret, rotation_header=rotation_header,
                                  configuration=configuration, receiver_path=receiver_path)
 
 
@@ -162,6 +168,68 @@ def make_test_case(locale):
             with self.assertRaises(self.module.VerificationError):
                 self.verify(raw=raw, headers={**self.headers, "X-Bridge-Signature": signature})
 
+        def test_rotation_header_verifies_with_the_new_and_the_previous_signing_secret(self):
+            headers = {**self.headers, "X-Bridge-Signature": self.examples.rotation_header}
+            for secret in (self.examples.secret, self.examples.previous_secret):
+                with self.subTest(secret=secret):
+                    raw = json.dumps(self.event, ensure_ascii=False).encode()
+                    self.assertEqual(self.module.verify_webhook(raw, headers, self.examples.key, secret,
+                                                                now=self.examples.now), self.event)
+
+        def test_rotation_header_puts_the_new_signature_first(self):
+            new, previous = self.examples.rotation_header.split(",")
+            canonical = self.module.canonical_payload(self.event)
+            self.assertEqual(new, self.examples.signature)
+            self.assertEqual(previous, "sha256=" + hmac.new(self.examples.previous_secret.encode(), canonical,
+                                                            hashlib.sha256).hexdigest())
+
+        def test_rotation_header_is_rejected_by_an_unrelated_secret(self):
+            headers = {**self.headers, "X-Bridge-Signature": self.examples.rotation_header}
+            with self.assertRaises(self.module.VerificationError):
+                self.module.verify_webhook(json.dumps(self.event).encode(), headers, self.examples.key,
+                                           "unrelated-secret", now=self.examples.now)
+
+        def test_malformed_signature_lists_are_rejected(self):
+            valid = self.examples.signature
+            for value in [valid + "," + valid + "," + valid, valid + ",", "," + valid, valid + ", " + valid,
+                          valid + ";" + valid, ""]:
+                with self.subTest(signature=value), self.assertRaises(self.module.VerificationError):
+                    self.verify(headers={**self.headers, "X-Bridge-Signature": value})
+
+        def test_destination_without_api_key_verifies_without_the_header(self):
+            headers = {name: value for name, value in self.headers.items() if name != "X-Bridge-API-Key"}
+            raw = json.dumps(self.event, ensure_ascii=False).encode()
+            for webhook_api_key in (None, ""):
+                with self.subTest(webhook_api_key=webhook_api_key):
+                    self.assertEqual(self.module.verify_webhook(raw, headers, webhook_api_key, self.examples.secret,
+                                                                now=self.examples.now), self.event)
+
+        def test_configured_api_key_still_requires_the_header(self):
+            headers = {name: value for name, value in self.headers.items() if name != "X-Bridge-API-Key"}
+            with self.assertRaises(self.module.VerificationError):
+                self.verify(headers=headers)
+
+        def test_missing_signing_secret_is_rejected(self):
+            for secret in (None, ""):
+                with self.subTest(secret=secret), self.assertRaises(self.module.VerificationError):
+                    self.module.verify_webhook(json.dumps(self.event).encode(), self.headers, self.examples.key,
+                                               secret, now=self.examples.now)
+
+        def test_raw_body_bytes_sent_by_bridge_verify(self):
+            raw = self.module.canonical_payload(self.event)
+            self.assertEqual(hmac.new(self.examples.secret.encode(), raw, hashlib.sha256).hexdigest(),
+                             self.examples.signature.removeprefix("sha256="))
+            self.assertEqual(self.verify(raw=raw), self.event)
+
+        def test_published_wsgi_configuration_runs_without_an_api_key(self):
+            environment = {"WEBHOOK_INBOX_PATH": str(self.database),
+                           "BRIDGE_WEBHOOK_SIGNING_SECRET": self.examples.secret}
+            namespace = {}
+            with patch.dict(sys.modules, {"bridge_webhooks": self.module}), \
+                    patch.dict(os.environ, environment, clear=True):
+                exec(compile(self.examples.configuration, str(self.examples.receiver_path), "exec"), namespace)
+            self.assertTrue(callable(namespace["application"]))
+
         def test_invalid_json_unicode_duplicate_keys_and_non_objects_are_rejected(self):
             for raw in [b"{", b"\xff", b'{"eventId":"first","eventId":"second"}', b"[]"]:
                 with self.subTest(raw=raw), self.assertRaises(self.module.VerificationError):
@@ -217,7 +285,7 @@ def make_test_case(locale):
         def test_published_wsgi_configuration_runs_with_synthetic_environment(self):
             environment = {"WEBHOOK_INBOX_PATH": str(self.database),
                            "BRIDGE_WEBHOOK_API_KEY": self.examples.key,
-                           "BRIDGE_WEBHOOK_CLIENT_SECRET": self.examples.secret}
+                           "BRIDGE_WEBHOOK_SIGNING_SECRET": self.examples.secret}
             namespace = {}
             with patch.dict(sys.modules, {"bridge_webhooks": self.module}), patch.dict(os.environ, environment):
                 exec(compile(self.examples.configuration, str(self.examples.receiver_path), "exec"), namespace)
