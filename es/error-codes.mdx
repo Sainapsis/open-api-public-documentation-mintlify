@@ -318,6 +318,7 @@ Errores de las operaciones de pipelines y registros de pipeline. Consulta [Crea 
 | `BRIDGE_PIPELINE_0317` | 403 | Pipeline Entry Disabled | El pipeline no acepta registros creados con la API |
 | `BRIDGE_PIPELINE_0318` | 409 | Contact Has Open Record | El pipeline permite un registro abierto por contacto y el contacto ya tiene uno. `extra.openRecordId` es ese registro: trabaja sobre él |
 | `BRIDGE_PIPELINE_0320` | 422 | Default Pipeline Not Set | La solicitud no indica un pipeline y ningún pipeline del workspace recibe las conversaciones nuevas que inician los contactos. Envía `pipelineId` |
+| `BRIDGE_PIPELINE_0327` | 503 | Pipeline Auto Number Unavailable | Bridge no pudo darle al registro nuevo el número de un atributo `AUTO`, y no se creó nada. Reintenta con la misma `Idempotency-Key` |
 | `BRIDGE_PIPELINE_0401` | 409 | Idempotency Request In Progress | Una solicitud con esta `Idempotency-Key` sigue en curso. Reintenta después de una pausa; si sigue fallando, reintenta con una key nueva |
 | `BRIDGE_PIPELINE_0402` | 422 | Idempotency Key Reused | La `Idempotency-Key` ya se usó con otra solicitud. Usa una key nueva para un cambio nuevo |
 
@@ -327,7 +328,11 @@ Códigos de `BRIDGE_PIPELINE_0311` en `extra.errors[].code`:
 | --- | --- |
 | `errRecordStage` | La etapa no está en la versión del pipeline del registro, o es una etapa final al crear |
 | `errRecordName` | El nombre falta, está en blanco o tiene más de 200 caracteres |
-| `errRecordValue` | Un valor no coincide con el tipo de su atributo |
+| `errRecordValue` | Un valor no coincide con el tipo de su atributo, nombra una opción que no está `ACTIVE`, o tiene más decimales que los `decimals` del atributo |
+| `errRecordValueReadOnly` | Un valor de un atributo `AUTO`, que da Bridge, un cambio en un valor `FILE`, que se adjunta en Bridge, o un equipo que el registro no tiene en un valor `TEAM`, que se asigna en Bridge |
+| `errRecordReference` | Un valor `CONTACT`, `USER` o `RECORD` nombra un contacto que no está en el workspace, un Usuario de Bridge que no está activo, o un registro que no está en el `targetPipelineId` del atributo o cuyo pipeline no está activo |
+| `errRecordFile` | Un valor `FILE` no es una lista con un archivo |
+| `errRecordValuesSize` | Los valores del registro ocuparían más de 65.536 bytes en JSON |
 | `errRecordValueKey` | Una clave de `values` no es un atributo del registro en la versión del pipeline |
 | `errRecordNoChange` | La actualización no cambia nada |
 | `errReasonNote` | `reasonNote` es demasiado largo o se envió sin `reasonId`, o `reasonId` es `OTHER` y `reasonNote` falta o está en blanco |

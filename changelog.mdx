@@ -2,7 +2,7 @@
 title: "Changelog"
 sidebarTitle: "Changelog"
 description: "Changes to the Bridge API that affect your integration, newest first."
-keywords: ["changelog", "breaking change", "deprecation", "migration", "lookup", "list filters"]
+keywords: ["changelog", "breaking change", "deprecation", "migration", "lookup", "list filters", "attribute types", "options"]
 ---
 
 ## Overview
@@ -20,6 +20,35 @@ Bridge now generates the webhook signing secret and lets you rotate it in the Ad
 - **Fixed:** the request body is exactly the signed string, so an HMAC of the raw body gives the same digest as the canonical serialization.
 
 See [Signing secret rotation](/webhooks/verifying-signatures#signing-secret-rotation) and [Configure webhooks](/webhooks/configuration).
+
+---
+
+## AI agent as the source of pipeline records
+
+In the pipeline records API and in `pipeline_records` webhooks (`v1`), a record can now come from an AI agent of Bridge, such as LeadScout.
+
+- **Added:** the values `AI_AGENT` and `UNKNOWN` in `source`, the `PipelineRecordSource` of the pipeline records API. `AI_AGENT` is a record created by an AI agent of Bridge. `UNKNOWN` is what Bridge returns for a source it does not recognize; Bridge never writes it.
+- **Added:** the trigger `AI_AGENT` in `pipeline_record.*` webhooks, sent when an AI agent of Bridge such as LeadScout creates or changes a record: in `pipeline_record.created` when it creates the record, in `pipeline_record.updated` when it assigns the owner on a hand-off, and in `pipeline_record.stage_changed` and `pipeline_record.closed` when it closes the record because the session dropped.
+- **Added:** the skip reasons `MOVED_BY_AI_AGENT` and `RECORD_WORKED_BY_AI_AGENT` in `action.skipReason` of `pipeline_action.skipped`: a stage action did not run because an AI agent of Bridge made the move or is still working the record.
+- New values can be added to `source` and to `trigger`, so handle the ones you do not recognize.
+
+See [Triggers](/webhooks/pipeline-records#triggers).
+
+---
+
+## Attribute types and option ids in pipelines
+
+Pipeline attributes have 14 new types, and the options of `LIST` and `MULTI` attributes have ids. This changes the pipelines API, the pipeline records API and `pipeline_records` webhooks (`v1`).
+
+- **Changed:** in [`GET /pipelines/{pipelineId}`](/api-reference/pipelines-api/retrieve-a-pipeline-with-its-stages-and-attributes), the `options` of a `LIST` or `MULTI` attribute are objects `{ "id", "label", "status" }` instead of strings. Read `label` where you read the string, and store `id`: it stays when the option is renamed.
+- **Changed:** an option removed from an attribute stays in `options` with `status: "ARCHIVED"`. The records that hold it keep it, also when Bridge moves them to another stage or pipeline, and a write cannot choose it. Offer only the `ACTIVE` options.
+- **Changed:** an attribute's `type` can also be `LONGTEXT`, `EMAIL`, `PHONE`, `URL`, `ADDRESS`, `BOOL`, `DATETIME`, `RATING`, `AUTO`, `CONTACT`, `USER`, `TEAM`, `RECORD` or `FILE`, each with its own value shape. The API returns a type it does not recognize as `UNKNOWN`, and webhooks send `type` as stored: handle the types you do not recognize.
+- **Added:** the attribute settings `currency`, `decimals`, `allowSeveral`, `targetPipelineId`, `pairAttributeId` and `autoNumber`.
+- **Added:** `optionIds` on every pipeline record of the API. `LIST` and `MULTI` values keep their labels, and a write accepts an option's `id` or its exact `label`.
+- **Added:** in the `record.values` of webhooks, `optionId` on `LIST` items, `optionIds` on `MULTI` items and `currency` on `CURRENCY` items.
+- **Added:** a write of an `AUTO` or `FILE` value, or of a team the record does not hold, is refused with `422` `BRIDGE_PIPELINE_0311` and `errRecordValueReadOnly`, and a create fails with `503` `BRIDGE_PIPELINE_0327` when Bridge cannot give the record its number: retry it. Teams are assigned in Bridge, and the API reads a `TEAM` value as team ids only. `extra.errors` also gains `errRecordReference` and `errRecordValuesSize`.
+
+See [Write and read values](/guides/pipeline-records#write-and-read-values) and [Record values](/webhooks/pipeline-records#record-values).
 
 ---
 

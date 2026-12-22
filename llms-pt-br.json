@@ -90,7 +90,7 @@
       "title": "Crie e mova registros de pipeline",
       "source": "https://docs.bridge.new/pt-br/guides/pipeline-records",
       "markdownUrl": "https://docs.bridge.new/pt-br/guides/pipeline-records.md",
-      "description": "Crie registros de pipeline para contatos existentes, repita com segurança com Idempotency-Key, evite perder mudanças com expectedRevision e feche ou reabra registros.",
+      "description": "Crie registros de pipeline para contatos existentes, escreva e leia os seus valores conforme o tipo de atributo, repita com segurança com Idempotency-Key, evite perder mudanças com expectedRevision e feche ou reabra registros.",
       "kind": "page"
     },
     {
@@ -174,7 +174,7 @@
       "title": "Eventos de registros de pipeline",
       "source": "https://docs.bridge.new/pt-br/webhooks/pipeline-records",
       "markdownUrl": "https://docs.bridge.new/pt-br/webhooks/pipeline-records.md",
-      "description": "Eventos de webhook de registros de pipeline, ações de etapa, regras de tempo e playbooks: tipos de evento, campos do payload, triggers, motivos de fechamento, etapas e pipelines excluídos, e códigos de resultado das ações.",
+      "description": "Eventos de webhook de registros de pipeline, ações de etapa, regras de tempo e playbooks: tipos de evento, campos do payload, valores do registro por tipo de atributo, triggers, motivos de fechamento, etapas e pipelines excluídos, e códigos de resultado das ações.",
       "kind": "page"
     },
     {

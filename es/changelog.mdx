@@ -2,7 +2,7 @@
 title: "Registro de cambios"
 sidebarTitle: "Registro de cambios"
 description: "Cambios de la API de Bridge que afectan tu integración, del más reciente al más antiguo."
-keywords: ["registro de cambios", "cambio incompatible", "obsolescencia", "migración", "lookup", "filtros de listados"]
+keywords: ["registro de cambios", "cambio incompatible", "obsolescencia", "migración", "lookup", "filtros de listados", "tipos de atributo", "opciones"]
 ---
 
 <a id="overview"></a>
@@ -24,6 +24,39 @@ Bridge ahora genera el secreto de firma de los webhooks y permite rotarlo en la 
 - **Corregido:** el body de la solicitud es exactamente la cadena firmada, así que un HMAC del body crudo da el mismo digest que la serialización canónica.
 
 Consulta [Rotación del secreto de firma](/es/webhooks/verifying-signatures#signing-secret-rotation) y [Configura los webhooks](/es/webhooks/configuration).
+
+---
+
+<a id="ai-agent-as-the-source-of-pipeline-records"></a>
+
+## Agente de IA como origen de los registros de pipeline
+
+En la API de registros de pipeline y en los webhooks `pipeline_records` (`v1`), un registro ahora puede venir de un agente de IA de Bridge, como LeadScout.
+
+- **Nuevo:** los valores `AI_AGENT` y `UNKNOWN` en `source`, el `PipelineRecordSource` de la API de registros de pipeline. `AI_AGENT` es un registro creado por un agente de IA de Bridge. `UNKNOWN` es lo que Bridge devuelve para un origen que no reconoce; Bridge nunca lo escribe.
+- **Nuevo:** el trigger `AI_AGENT` en los webhooks `pipeline_record.*`, que se envía cuando un agente de IA de Bridge, como LeadScout, crea o cambia un registro: en `pipeline_record.created` cuando crea el registro, en `pipeline_record.updated` cuando asigna el responsable al traspasar, y en `pipeline_record.stage_changed` y `pipeline_record.closed` cuando cierra el registro porque la sesión se cayó.
+- **Nuevo:** los motivos de omisión `MOVED_BY_AI_AGENT` y `RECORD_WORKED_BY_AI_AGENT` en `action.skipReason` de `pipeline_action.skipped`: una acción de etapa no se ejecutó porque un agente de IA de Bridge hizo el movimiento o todavía trabaja el registro.
+- Se pueden agregar valores nuevos a `source` y a `trigger`, así que maneja los que no reconozcas.
+
+Consulta [Triggers](/es/webhooks/pipeline-records#triggers).
+
+---
+
+<a id="attribute-types-and-option-ids-in-pipelines"></a>
+
+## Tipos de atributo e ids de opción en los pipelines
+
+Los atributos de los pipelines tienen 14 tipos nuevos, y las opciones de los atributos `LIST` y `MULTI` tienen ids. Esto cambia la API de pipelines, la API de registros de pipeline y los webhooks `pipeline_records` (`v1`).
+
+- **Cambió:** en [`GET /pipelines/{pipelineId}`](/es/api-reference/pipelines-api/obtener-un-pipeline-con-sus-etapas-y-atributos), las `options` de un atributo `LIST` o `MULTI` son objetos `{ "id", "label", "status" }` en lugar de textos. Lee `label` donde leías el texto, y guarda `id`: se mantiene cuando la opción se renombra.
+- **Cambió:** una opción que se quita de un atributo sigue en `options` con `status: "ARCHIVED"`. Los registros que la tienen la conservan, también cuando Bridge los mueve a otra etapa o a otro pipeline, y una escritura no puede elegirla. Ofrece solo las opciones `ACTIVE`.
+- **Cambió:** el `type` de un atributo también puede ser `LONGTEXT`, `EMAIL`, `PHONE`, `URL`, `ADDRESS`, `BOOL`, `DATETIME`, `RATING`, `AUTO`, `CONTACT`, `USER`, `TEAM`, `RECORD` o `FILE`, cada uno con su propia forma de valor. La API devuelve un tipo que no reconoce como `UNKNOWN`, y los webhooks envían `type` tal como está guardado: maneja los tipos que no reconozcas.
+- **Nuevo:** los ajustes de atributo `currency`, `decimals`, `allowSeveral`, `targetPipelineId`, `pairAttributeId` y `autoNumber`.
+- **Nuevo:** `optionIds` en cada registro de pipeline de la API. Los valores `LIST` y `MULTI` conservan sus etiquetas, y una escritura acepta el `id` de una opción o su `label` exacto.
+- **Nuevo:** en el `record.values` de los webhooks, `optionId` en los elementos `LIST`, `optionIds` en los elementos `MULTI` y `currency` en los elementos `CURRENCY`.
+- **Nuevo:** una escritura de un valor `AUTO` o `FILE`, o de un equipo que el registro no tiene, se rechaza con `422` `BRIDGE_PIPELINE_0311` y `errRecordValueReadOnly`, y una creación falla con `503` `BRIDGE_PIPELINE_0327` cuando Bridge no puede darle su número al registro: reinténtala. Los equipos se asignan en Bridge, y la API lee un valor `TEAM` solo como ids de equipos. `extra.errors` también suma `errRecordReference` y `errRecordValuesSize`.
+
+Consulta [Escribe y lee valores](/es/guides/pipeline-records#write-and-read-values) y [Valores del registro](/es/webhooks/pipeline-records#record-values).
 
 ---
 

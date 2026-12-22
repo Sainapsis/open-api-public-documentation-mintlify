@@ -3,7 +3,7 @@
   "projection_version": 2,
   "contracts": {
     "api-reference/openapi.yaml": {
-      "whole_contract": "f94bc2bdee0d9295fdb504d84cc626cf7f49f71fbfc633421c3b5997199e87ca",
+      "whole_contract": "d1cff10660ff2cea9bf331b5c055e019424bad44a283ab69c3934b1f59604090",
       "operation:GET /bridge/api/health": "90aa8cdfdb920e56a643bedf7bfa526f59c62b792ca1907c337c5116312f4d62",
       "operation:GET /bridge/api/v1/workspaces/{workspaceId}/conversations/{conversationId}": "bc59b0427a905cd8b6a590f1a1def3a7e4b8485460c41f477441c89151184451",
       "operation:PATCH /bridge/api/v1/workspaces/{workspaceId}/conversations/{conversationId}": "e081ca6d9487e6a1382d92254e47e3203f13c19739234d70153f4dabd922ae46",
@@ -111,7 +111,7 @@
       "schema:PipelineResponse": "4106e790e6cee6894f7db2ffeaaa2fec1837bd4f378b778100671a5c19480dfe",
       "schema:PipelineRecordsResponseList": "65c8ed185f2ccbdde15ed6323b7488270b630c3fb3eec079cd38d8ad2ed86fed",
       "schema:PipelineRecordState": "ebd9592d5f8f664f9d383d47c88e00ec2ecdc6b8cca06686ce523b9702f5b9a0",
-      "schema:PipelineRecordSource": "a19eec59a7898597761c6974a54238c438ff7eedae04bde50ea27fdc5ce1b226",
+      "schema:PipelineRecordSource": "d99a7708e837af36c29823a771b2f5225f79b7a8b4c814167e82898a2623ede3",
       "schema:PipelineRecordResponse": "798acc10488c5d55e1acb0ff9f9a26380e5a081d14dc00f130c2889c615013de",
       "schema:PipelineDetailResponse": "a3471ff6a39437cde53d2a48214ea7931c0bdbf9e8944268dade73c6cbb89d69",
       "schema:PipelineCloseReasonResponse": "7be82257e853c772c5abe0c82ee458bf99749b02a10403a51393f5c5741c0abb",
