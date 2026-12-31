@@ -9,6 +9,17 @@ keywords: ["changelog", "breaking change", "deprecation", "migration", "lookup",
 
 Changes that affect the calls you already make, newest first. Additive changes — a new endpoint, a new optional field — are not listed here unless they replace something being removed; they appear in the [REST API](/api-reference/health/health-check) reference when they ship.
 
+## Documented errors when updating a conversation and starting a LeadScout outbound
+
+Two errors now match the API reference. If your integration checks the previous status or code, update it.
+
+- **Fixed:** [`PATCH /conversations/{conversationId}`](/api-reference/conversations-api/update-conversation) returns `409` instead of `400` when you add a Bridge User who is already in the conversation (`BRIDGE_CONVERSATION_0101`), or when removing a participant would leave the conversation without an administrator (`BRIDGE_CONVERSATION_0204`). The codes do not change.
+- **Fixed:** [`POST /leadscout/outbound`](/api-reference/leadscout-api/initiate-a-leadscout-outbound-conversation-with-a-known-lead) returns `BRIDGE_AI_LEADSCOUT_0012` instead of `BRIDGE_AI_AGENT_CONFIG_0005` when no LeadScout is assigned to the line, to its brand or to the workspace. The status is still `404`.
+
+See [Error codes](/error-codes).
+
+---
+
 ## Webhook signing secret and rotation
 
 Bridge now generates the webhook signing secret and lets you rotate it in the Admin Console.
