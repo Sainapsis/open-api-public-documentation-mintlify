@@ -11,6 +11,19 @@ keywords: ["histórico de alterações", "mudança incompatível", "descontinua�
 
 Mudanças que afetam as chamadas que você já faz, das mais recentes para as mais antigas. Alterações aditivas, como um novo endpoint ou campo opcional, não são listadas aqui, exceto quando substituem algo que será removido; elas aparecem na referência da [API REST](/pt-br/api-reference/health/verificar-integridade) quando são disponibilizadas.
 
+<a id="documented-errors-when-updating-a-conversation-and-starting-a-leadscout-outbound"></a>
+
+## Erros documentados ao atualizar uma conversa e iniciar uma conversa de saída do LeadScout
+
+Dois erros agora correspondem à referência da API. Se a sua integração verifica o status ou o código anterior, atualize-a.
+
+- **Corrigido:** [`PATCH /conversations/{conversationId}`](/pt-br/api-reference/conversations-api/atualizar-conversa) retorna `409` em vez de `400` quando você adiciona um usuário do Bridge que já está na conversa (`BRIDGE_CONVERSATION_0101`), ou quando remover um participante deixaria a conversa sem administrador (`BRIDGE_CONVERSATION_0204`). Os códigos não mudam.
+- **Corrigido:** [`POST /leadscout/outbound`](/pt-br/api-reference/leadscout-api/iniciar-conversa-de-sa%C3%ADda-do-leadscout-com-um-lead-conhecido) retorna `BRIDGE_AI_LEADSCOUT_0012` em vez de `BRIDGE_AI_AGENT_CONFIG_0005` quando não há um LeadScout atribuído à linha, à sua marca nem ao workspace. O status continua sendo `404`.
+
+Consulte [Códigos de erro](/pt-br/error-codes).
+
+---
+
 <a id="webhook-signing-secret-and-rotation"></a>
 
 ## Segredo de assinatura de webhooks e rotação

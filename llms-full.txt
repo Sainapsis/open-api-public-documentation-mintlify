@@ -2691,6 +2691,17 @@ Changes to the Bridge API that affect your integration, newest first.
 
 Changes that affect the calls you already make, newest first. Additive changes — a new endpoint, a new optional field — are not listed here unless they replace something being removed; they appear in the [REST API](https://docs.bridge.new/api-reference/health/health-check.md) reference when they ship.
 
+## Documented errors when updating a conversation and starting a LeadScout outbound
+
+Two errors now match the API reference. If your integration checks the previous status or code, update it.
+
+- **Fixed:** [`PATCH /conversations/{conversationId}`](https://docs.bridge.new/api-reference/conversations-api/update-conversation.md) returns `409` instead of `400` when you add a Bridge User who is already in the conversation (`BRIDGE_CONVERSATION_0101`), or when removing a participant would leave the conversation without an administrator (`BRIDGE_CONVERSATION_0204`). The codes do not change.
+- **Fixed:** [`POST /leadscout/outbound`](https://docs.bridge.new/api-reference/leadscout-api/initiate-a-leadscout-outbound-conversation-with-a-known-lead.md) returns `BRIDGE_AI_LEADSCOUT_0012` instead of `BRIDGE_AI_AGENT_CONFIG_0005` when no LeadScout is assigned to the line, to its brand or to the workspace. The status is still `404`.
+
+See [Error codes](https://docs.bridge.new/error-codes.md).
+
+---
+
 ## Webhook signing secret and rotation
 
 Bridge now generates the webhook signing secret and lets you rotate it in the Admin Console.
@@ -9973,6 +9984,17 @@ Cambios de la API de Bridge que afectan tu integración, del más reciente al m�
 
 Aquí se muestran los cambios que afectan las llamadas que ya haces, del más reciente al más antiguo. Los cambios aditivos —un endpoint nuevo o un campo opcional nuevo— no se incluyen salvo que reemplacen algo que se retirará; aparecen en la [referencia de la API REST](https://docs.bridge.new/es/api-reference/health/comprobar-estado.md) cuando se publican.
 
+## Errores documentados al actualizar una conversación e iniciar una conversación saliente de LeadScout
+
+Dos errores ahora coinciden con la referencia de la API. Si tu integración revisa el estado o el código anterior, actualízala.
+
+- **Corregido:** [`PATCH /conversations/{conversationId}`](https://docs.bridge.new/es/api-reference/conversations-api/actualizar-conversaci%C3%B3n.md) devuelve `409` en lugar de `400` cuando agregas un usuario de Bridge que ya está en la conversación (`BRIDGE_CONVERSATION_0101`), o cuando quitar un participante dejaría la conversación sin administrador (`BRIDGE_CONVERSATION_0204`). Los códigos no cambian.
+- **Corregido:** [`POST /leadscout/outbound`](https://docs.bridge.new/es/api-reference/leadscout-api/iniciar-conversaci%C3%B3n-saliente-de-leadscout-con-un-lead-conocido.md) devuelve `BRIDGE_AI_LEADSCOUT_0012` en lugar de `BRIDGE_AI_AGENT_CONFIG_0005` cuando no hay un LeadScout asignado a la línea, a su marca ni al espacio de trabajo. El estado sigue siendo `404`.
+
+Consulta [Códigos de error](https://docs.bridge.new/es/error-codes.md).
+
+---
+
 ## Secreto de firma de webhooks y rotación
 
 Bridge ahora genera el secreto de firma de los webhooks y permite rotarlo en la consola de administración.
@@ -17157,6 +17179,17 @@ Mudanças da API Bridge que afetam sua integração, das mais recentes para as m
 ## Visão geral
 
 Mudanças que afetam as chamadas que você já faz, das mais recentes para as mais antigas. Alterações aditivas, como um novo endpoint ou campo opcional, não são listadas aqui, exceto quando substituem algo que será removido; elas aparecem na referência da [API REST](https://docs.bridge.new/pt-br/api-reference/health/verificar-integridade.md) quando são disponibilizadas.
+
+## Erros documentados ao atualizar uma conversa e iniciar uma conversa de saída do LeadScout
+
+Dois erros agora correspondem à referência da API. Se a sua integração verifica o status ou o código anterior, atualize-a.
+
+- **Corrigido:** [`PATCH /conversations/{conversationId}`](https://docs.bridge.new/pt-br/api-reference/conversations-api/atualizar-conversa.md) retorna `409` em vez de `400` quando você adiciona um usuário do Bridge que já está na conversa (`BRIDGE_CONVERSATION_0101`), ou quando remover um participante deixaria a conversa sem administrador (`BRIDGE_CONVERSATION_0204`). Os códigos não mudam.
+- **Corrigido:** [`POST /leadscout/outbound`](https://docs.bridge.new/pt-br/api-reference/leadscout-api/iniciar-conversa-de-sa%C3%ADda-do-leadscout-com-um-lead-conhecido.md) retorna `BRIDGE_AI_LEADSCOUT_0012` em vez de `BRIDGE_AI_AGENT_CONFIG_0005` quando não há um LeadScout atribuído à linha, à sua marca nem ao workspace. O status continua sendo `404`.
+
+Consulte [Códigos de erro](https://docs.bridge.new/pt-br/error-codes.md).
+
+---
 
 ## Segredo de assinatura de webhooks e rotação
 
